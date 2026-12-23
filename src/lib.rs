@@ -1345,25 +1345,7 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
 }
 
 fn read_limited_markdown(path: &Path, maximum: u64) -> Result<String, String> {
-    let mut file = fs::File::open(path)
-        .map_err(|error| format!("{}: cannot open Markdown: {error}", path.display()))?;
-    let before = file.metadata()
-        .map_err(|error| format!("{}: cannot inspect Markdown: {error}", path.display()))?;
-    if before.len() > maximum {
-        return Err(format!("{}: Markdown exceeds the bounded read limit of {maximum} bytes", path.display()));
-    }
-    let mut bytes = Vec::new();
-    file.by_ref()
-        .take(maximum)
-        .read_to_end(&mut bytes)
-        .map_err(|error| format!("{}: cannot read bounded Markdown: {error}", path.display()))?;
-    let after = file.metadata()
-        .map_err(|error| format!("{}: cannot recheck Markdown size: {error}", path.display()))?;
-    if after.len() > maximum {
-        return Err(format!("{}: Markdown changed beyond the bounded read limit", path.display()));
-    }
-    String::from_utf8(bytes)
-        .map_err(|_| format!("{}: Markdown is not valid UTF-8", path.display()))
+    read_utf8_limited(path, maximum, "Markdown")
 }
 
 pub fn validate_instance_with_limits(
