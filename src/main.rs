@@ -673,7 +673,7 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
             let mut entries = Vec::new();
             let mut problems = Vec::new();
             for entry in &registry.instances {
-                let registered_path = PathBuf::from(&entry.path);
+                let registered_path = PathBuf::from(entry.path.as_str());
                 let entry_result = match registered_path.canonicalize() {
                     Err(error) => Err(format!(
                         "registered path is unavailable ({error}); move the instance back or re-register its current path"
