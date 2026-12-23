@@ -31,7 +31,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
     let init = run(
-        bin,
+        &bin,
         temp.path(),
         &config,
         &["init", vault.to_str().unwrap()],
@@ -72,7 +72,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     }
 
     let capture = run(
-        bin,
+        &bin,
         &vault,
         &config,
         &["capture", "First note from a new user"],
@@ -98,7 +98,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     assert_eq!(parsed.body, "First note from a new user");
     assert!(engcrate::validate_document(&parsed, &capture_path).is_empty());
     let second_capture = run(
-        bin,
+        &bin,
         &vault,
         &config,
         &["capture", "First note from a new user"],
@@ -130,7 +130,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     assert!(vault.join("projects/orbit-ledger/notes/.gitkeep").is_file());
 
     let decision = run(
-        bin,
+        &bin,
         &vault,
         &config,
         &["decision", "new", "orbit-ledger", "use-postgresql"],
@@ -184,7 +184,7 @@ fn instance_commands_register_list_use_and_show_current() {
     let config = temp.path().join("config");
     let bin = env!("CARGO_BIN_EXE_engcrate");
     let init = run(
-        bin,
+        &bin,
         temp.path(),
         &config,
         &["init", vault.to_str().unwrap()],
@@ -226,7 +226,7 @@ fn instance_commands_register_list_use_and_show_current() {
         String::from_utf8_lossy(&use_default.stderr)
     );
     let current = run(
-        bin,
+        &bin,
         temp.path(),
         &config,
         &["instance", "current", "--json"],
