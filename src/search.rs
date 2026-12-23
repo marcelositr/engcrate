@@ -14,8 +14,8 @@ use super::{
 /// the product version and the Markdown content-format version.
 pub const INDEX_SCHEMA_VERSION: i64 = 1;
 const INDEX_RELATIVE_PATH: &str = ".engcrate/index.sqlite";
-const DEFAULT_LIMIT: usize = 10;
-const MAX_LIMIT: usize = 100;
+pub const DEFAULT_SEARCH_LIMIT: usize = 10;
+pub const MAX_SEARCH_LIMIT: usize = 100;
 
 #[derive(Debug, Clone)]
 struct SearchDocument {
@@ -592,9 +592,9 @@ fn validate_filters(project: Option<&str>, doc_type: Option<&str>, limit: usize)
             ));
         }
     }
-    if !(1..=MAX_LIMIT).contains(&limit) {
+    if !(1..=MAX_SEARCH_LIMIT).contains(&limit) {
         return Err(format!(
-            "search limit must be between 1 and {MAX_LIMIT}"
+            "search limit must be between 1 and {MAX_SEARCH_LIMIT}"
         ));
     }
     Ok(())
