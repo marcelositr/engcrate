@@ -77,7 +77,7 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     let first_json: Value = serde_json::from_slice(&first.stdout).unwrap();
     assert_eq!(first_json["results"].as_array().unwrap().len(), 1);
     assert_eq!(first_json["index_rebuilt"], true);
-    assert_eq!(first_json["index_schema_version"], 1);
+    assert_eq!(first_json["index_schema_version"], 2);
     assert!(vault.join(".engcrate/index.sqlite").is_file());
 
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
@@ -177,7 +177,7 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     let rebuilt = run(&bin, &vault, &config, &["index", "rebuild", "--json"]);
     assert!(rebuilt.status.success(), "{}", stdout(&rebuilt));
     let rebuild_json: Value = serde_json::from_slice(&rebuilt.stdout).unwrap();
-    assert_eq!(rebuild_json["index_schema_version"], 1);
+    assert_eq!(rebuild_json["index_schema_version"], 2);
     assert!(rebuild_json["indexed_documents"].as_u64().unwrap() >= 3);
 
     let deletable = vault.join("inbox/deletion-check.md");
@@ -226,7 +226,7 @@ fn search_handles_empty_and_hostile_queries_and_enforces_limit() {
         .as_str()
         .unwrap()
         .contains("no searchable terms"));
-    assert_eq!(empty_json["index_schema_version"], 1);
+    assert_eq!(empty_json["index_schema_version"], 2);
 
     let missing_option = run(
         &bin,
@@ -240,12 +240,12 @@ fn search_handles_empty_and_hostile_queries_and_enforces_limit() {
         .as_str()
         .unwrap()
         .contains("--project requires"));
-    assert_eq!(missing_option_json["index_schema_version"], 1);
+    assert_eq!(missing_option_json["index_schema_version"], 2);
 
     let version = run(&bin, &vault, &config, &["version", "--json"]);
     assert!(version.status.success(), "{}", stdout(&version));
     let version_json: Value = serde_json::from_slice(&version.stdout).unwrap();
-    assert_eq!(version_json["index_schema_version"], 1);
+    assert_eq!(version_json["index_schema_version"], 2);
 
     let hostile = run(
         &bin,
