@@ -230,17 +230,124 @@ fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
     }
 }
 
+fn resolve_projects_root(root: &Path) -> Result<PathBuf, String> {
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let projects = root.join("projects");
+    let metadata = fs::symlink_metadata(&projects).map_err(|e| {
+        format!(
+            "{}: projects directory is unavailable: {e}; restore it with engcrate init or repair the instance layout",
+            projects.display()
+        )
+    })?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(format!(
+            "{}: projects path must be a real directory inside the instance, not a symlink or file; restore the directory",
+            projects.display()
+        ));
+    }
+    let canonical_projects = projects
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve projects directory: {e}", projects.display()))?;
+    if !canonical_projects.starts_with(&canonical_root)
+        || canonical_projects.parent() != Some(canonical_root.as_path())
+    {
+        return Err(format!(
+            "{}: projects directory is not the direct projects/ child of this instance; restore the instance layout",
+            projects.display()
+        ));
+    }
+    Ok(projects)
+}
+
+fn resolve_existing_project_dir(root: &Path, slug: &str) -> Result<PathBuf, String> {
+    let projects = resolve_projects_root(root)?;
+    let project_dir = projects.join(slug);
+    let metadata = fs::symlink_metadata(&project_dir).map_err(|e| {
+        format!(
+            "{}: project does not exist or cannot be inspected: {e}; create it with engcrate project new {}",
+            project_dir.display(),
+            slug
+        )
+    })?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(format!(
+            "{}: project path must be a real directory, not a symlink or file; restore the project directory inside projects/",
+            project_dir.display()
+        ));
+    }
+    let canonical_projects = projects
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve projects directory: {e}", projects.display()))?;
+    let canonical_project = project_dir
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve project directory: {e}", project_dir.display()))?;
+    if canonical_project.parent() != Some(canonical_projects.as_path()) {
+        return Err(format!(
+            "{}: project directory resolves outside its direct projects/<slug> location; remove the symlink and restore a regular directory",
+            project_dir.display()
+        ));
+    }
+    Ok(project_dir)
+}
+
+fn resolve_existing_project_child(
+    project_dir: &Path,
+    child: &str,
+) -> Result<PathBuf, String> {
+    let path = project_dir.join(child);
+    let metadata = fs::symlink_metadata(&path).map_err(|e| {
+        format!(
+            "{}: project {} directory is unavailable: {e}; restore it before creating content",
+            path.display(),
+            child
+        )
+    })?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(format!(
+            "{}: project {} path must be a real directory, not a symlink or file; restore the directory",
+            path.display(),
+            child
+        ));
+    }
+    let canonical_project = project_dir
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve project directory: {e}", project_dir.display()))?;
+    let canonical_child = path
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve project {} directory: {e}", path.display(), child))?;
+    if canonical_child.parent() != Some(canonical_project.as_path()) {
+        return Err(format!(
+            "{}: project {} directory resolves outside its expected location; remove the symlink and restore a regular directory",
+            path.display(),
+            child
+        ));
+    }
+    Ok(path)
+}
+
 fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String> {
     let slug = slugify(input_slug);
     if slug.is_empty() || slug != input_slug {
         return Err("project slug must already be lowercase ASCII kebab-case; choose a stable slug such as orbit-ledger".to_string());
     }
-    let dir = root.join("projects").join(&slug);
-    if dir.exists() {
-        return Err(format!(
-            "{}: project already exists; choose another slug instead of overwriting it",
-            dir.display()
-        ));
+    let projects = resolve_projects_root(root)?;
+    let dir = projects.join(&slug);
+    match fs::symlink_metadata(&dir) {
+        Ok(_) => {
+            return Err(format!(
+                "{}: project already exists or is a symlink; choose another slug instead of overwriting it",
+                dir.display()
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect project destination ({error}); check the projects directory",
+                dir.display()
+            ));
+        }
     }
     let decisions_dir = dir.join("decisions");
     fs::create_dir_all(&decisions_dir)
@@ -270,18 +377,12 @@ fn command_decision_new(
             "project and decision identifiers must be lowercase ASCII kebab-case".to_string(),
         );
     }
-    let project_dir = root.join("projects").join(&project);
-    if !project_dir.is_dir() {
-        return Err(format!(
-            "{}: project does not exist; create it first with engcrate project new {}",
-            project_dir.display(),
-            project
-        ));
-    }
+    let project_dir = resolve_existing_project_dir(root, &project)?;
+    let decisions_dir = resolve_existing_project_child(&project_dir, "decisions")?;
     let title = title_from_slug(&slug);
     let body = "## Context\n\nDescribe the context and constraints.\n\n## Decision\n\nRecord the decision.\n\n## Consequences\n\nRecord positive and negative consequences.\n";
     let content = new_document("decision", &title, Some(&project), Some("proposed"), body)?;
-    let path = project_dir.join("decisions").join(format!("{slug}.md"));
+    let path = decisions_dir.join(format!("{slug}.md"));
     atomic_write(&path, content.as_bytes(), false)?;
     Ok(path)
 }
@@ -544,36 +645,7 @@ fn command_project_status(root: &Path, input_slug: &str) -> Result<serde_json::V
             input_slug
         ));
     }
-    let project_dir = root.join("projects").join(&slug);
-    let project_metadata = fs::symlink_metadata(&project_dir).map_err(|e| {
-        format!(
-            "{}: project does not exist or cannot be inspected: {e}; create it with engcrate project new {}",
-            project_dir.display(),
-            slug
-        )
-    })?;
-    if project_metadata.file_type().is_symlink() || !project_metadata.is_dir() {
-        return Err(format!(
-            "{}: project path must be a real directory, not a symlink or file; restore the project directory inside the instance",
-            project_dir.display()
-        ));
-    }
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
-    let canonical_project = project_dir.canonicalize().map_err(|e| {
-        format!(
-            "{}: project does not exist or cannot be resolved: {e}; create it with engcrate project new {}",
-            project_dir.display(),
-            slug
-        )
-    })?;
-    if !canonical_project.starts_with(&canonical_root) {
-        return Err(format!(
-            "{}: project path escapes the instance through a symlink; replace it with a directory inside the instance",
-            project_dir.display()
-        ));
-    }
+    let project_dir = resolve_existing_project_dir(root, &slug)?;
     let state_path = project_dir.join("state.md");
     let metadata = fs::symlink_metadata(&state_path).map_err(|e| {
         format!(
@@ -616,36 +688,7 @@ fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Resul
     if project.is_empty() || slug.is_empty() || project != project_input || slug != slug_input {
         return Err("project and note identifiers must be lowercase ASCII kebab-case".to_string());
     }
-    let project_dir = root.join("projects").join(&project);
-    let project_metadata = fs::symlink_metadata(&project_dir).map_err(|e| {
-        format!(
-            "{}: project does not exist or cannot be inspected: {e}; create it first with engcrate project new {}",
-            project_dir.display(),
-            project
-        )
-    })?;
-    if project_metadata.file_type().is_symlink() || !project_metadata.is_dir() {
-        return Err(format!(
-            "{}: project path must be a real directory, not a symlink or file; restore the project directory inside the instance",
-            project_dir.display()
-        ));
-    }
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
-    let canonical_project = project_dir.canonicalize().map_err(|e| {
-        format!(
-            "{}: project does not exist; create it first with engcrate project new {}",
-            project_dir.display(),
-            project
-        )
-    })?;
-    if !canonical_project.starts_with(&canonical_root) {
-        return Err(format!(
-            "{}: project path escapes the instance through a symlink; use a regular in-instance project directory",
-            project_dir.display()
-        ));
-    }
+    let project_dir = resolve_existing_project_dir(root, &project)?;
     let body = read_capture_body()?;
     if body.trim().is_empty() {
         return Err("project note body is empty; pipe Markdown on stdin or configure VISUAL/EDITOR".to_string());
