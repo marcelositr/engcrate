@@ -25,19 +25,17 @@ Any command may accept `--instance <PATH|UUID>` before the command. This overrid
 
 All keys below are stable API fields for the corresponding command. Additional fields require a documented compatibility decision.
 
-- `today --json`:
-  - `captures`: array of `{path, title, created_at}`, newest first, at most 10.
-  - `active_projects`: array of `{slug, path, title, body}`, sorted by project slug.
-  - `warnings`: array of diagnostic strings for malformed captures or unreadable/invalid project state files.
-- `project status <slug> --json`: `{project, path, title, body}`.
+- `today --json`: `{captures, active_projects, warnings}`; captures are `{path, title, created_at}` (newest first, at most 10), projects are `{slug, path, title, body}` (sorted by slug). When instance resolution or directory reading fails, the same arrays remain present and an `error` string is added.
+- `project status <slug> --json`: `{project, path, title, body}`. On error, the same keys remain present with null path/title/body and the object includes `error` and `suggested_action`.
 - `doctor --json`:
   - `healthy`: false if registry validation or instance resolution has a problem.
-  - `registry`: `{path, state, exists, valid, instance_count, active_instance_id, error, suggested_action}`.
+  - `registry`: `{path, state, exists, valid, instance_count, active_instance_id, entries, problems, error, suggested_action}`. Each entry reports its UUID, path, label, state, error and suggested action; stale paths and marker UUID mismatches are reported.
   - `resolution`: `{resolved, instance_path, instance_id, source, error, suggested_action}`.
 - `version --json`: `{product_version, content_format_version, index_schema_version}`.
 - `validate --json`: `{checked_files, errors, warnings, valid}`. Secret values are never included in diagnostics.
-- `instance list --json`: the validated registry object.
-- `instance current --json`: `{instance_id, path, source}`.
+- `instance list --json`: the validated registry object; on registry error, `{registry, error, suggested_action}`.
+- `instance current --json`: `{instance_id, path, source}`; on resolution error, the same keys are null and `error` and `suggested_action` are added.
+- If `validate --json` cannot resolve the instance or cannot complete the scan, it still emits `{checked_files, errors, warnings, valid}` with `valid: false`.
 
 Read/validation commands provide human output by default. Errors identify the relevant path and line when available, state the cause and suggest a correction. No command silently commits, pushes, deletes user data or overwrites a note.
 
