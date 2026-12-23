@@ -50,6 +50,8 @@ Phase 2 has local Linux evidence: 32 tests passed. Phase 3 local Linux evidence 
 - [CLI command contract — English](docs/en/commands.md)
 - [Comandos implementados — pt-BR](docs/pt-BR/comandos.md)
 - [ADR 0007: bundled rusqlite dependency](docs/en/adr/0007-rusqlite-bundled.md)
+- [MCP server contract — English](docs/en/mcp.md)
+- [Contrato do servidor MCP — pt-BR](docs/pt-BR/mcp.md)
 
 Pre-beta name actions: reserve `engcrate` on crates.io (owner check found sparse-index HTTP 404); manually verify `engcrate.com.br` (Registro.br RDAP automated request returned 403). `engcrate.com` RDAP returned 404.
 
