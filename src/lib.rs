@@ -638,6 +638,13 @@ pub fn safe_relative_target(
     if link.is_empty() {
         return Ok(None);
     }
+    if link.contains('\\\\') {
+        return Err(format!(
+            "{}: Markdown link '{}' uses a backslash separator; use portable forward slashes in a relative path",
+            source.display(),
+            target
+        ));
+    }
     let relative = Path::new(link);
     if relative.components().any(|component| {
         match component {
@@ -1439,6 +1446,16 @@ mod tests {
             "unexpected":true
         });
         assert!(validate_json_schema(&invalid, DOCUMENT_SCHEMA, "test").is_err());
+    }
+
+    #[test]
+    fn rejects_backslash_separators_as_nonportable_markdown_links() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("root");
+        fs::create_dir_all(root.join("inbox")).unwrap();
+        let source = root.join("inbox/note.md");
+        let error = safe_relative_target(&root, &source, r"..\\outside.pdf").unwrap_err();
+        assert!(error.contains("backslash separator"));
     }
 
     #[test]
