@@ -619,3 +619,39 @@ fn validate_rejects_project_directory_without_state_file() {
     assert_eq!(report["valid"], false);
     assert!(output.stdout.contains("missing state.md"));
 }
+
+
+#[cfg(unix)]
+#[test]
+fn today_does_not_follow_a_symlinked_inbox_outside_the_instance() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    std::fs::remove_file(vault.join("inbox").join(".gitkeep")).unwrap();
+    std::fs::remove_dir(vault.join("inbox")).unwrap();
+    let outside_inbox = temp.path().join("outside-inbox");
+    std::fs::create_dir_all(&outside_inbox).unwrap();
+    std::fs::write(
+        outside_inbox.join("outside-note.md"),
+        "---\nschema_version: 1\ntype: capture\ntitle: Outside Secret Note\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\n---\n\nThis file is outside the instance.\n",
+    )
+    .unwrap();
+    symlink(&outside_inbox, vault.join("inbox")).unwrap();
+
+    let output = run(&bin, &vault, &config, &["today", "--json"]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert!(report["captures"].as_array().unwrap().is_empty());
+    assert!(stdout.contains("managed directory is a symlink"));
+    assert!(!stdout.contains("Outside Secret Note"));
+}
