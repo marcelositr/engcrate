@@ -166,7 +166,7 @@ fn read_capture_body() -> Result<String, String> {
     let temporary_path = temporary_file.into_temp_path();
     let status = Command::new(&arguments[0])
         .args(&arguments[1..])
-        .arg(&temporary_path)
+        .arg(temporary_path.as_ref())
         .status()
         .map_err(|e| format!("cannot start configured editor '{}': {e}; check VISUAL/EDITOR", arguments[0]))?;
     if !status.success() {
