@@ -367,7 +367,14 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
             let kind = entry
                 .file_type()
                 .map_err(|e| format!("{}: cannot inspect project entry: {e}", project_dir.display()))?;
-            if !kind.is_dir() || kind.is_symlink() {
+            if kind.is_symlink() {
+                warnings.push(format!(
+                    "{}: project directory is a symlink and was skipped; keep projects inside the instance root",
+                    project_dir.display()
+                ));
+                continue;
+            }
+            if !kind.is_dir() {
                 continue;
             }
             let slug = project_dir
@@ -397,11 +404,14 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
                 .map_err(|e| format!("{}: cannot read project state: {e}", state_path.display()))?;
             match parse_frontmatter(&content, &state_path) {
                 Ok(document) => {
-                    if document.metadata["type"] != "project-state"
+                    let schema_errors = validate_document(&document, &state_path);
+                    if !schema_errors.is_empty()
+                        || document.metadata["type"] != "project-state"
                         || document.metadata["project"].as_str() != Some(slug)
                     {
+                        warnings.extend(schema_errors);
                         warnings.push(format!(
-                            "{}: project-state metadata does not match its directory; run validate and correct the project field",
+                            "{}: project-state metadata does not match its directory or schema; run engcrate validate and correct the reported fields",
                             state_path.display()
                         ));
                         continue;
@@ -471,6 +481,10 @@ fn command_project_status(root: &Path, input_slug: &str) -> Result<serde_json::V
     let text = fs::read_to_string(&state_path)
         .map_err(|e| format!("{}: cannot read project state: {e}", state_path.display()))?;
     let document = parse_frontmatter(&text, &state_path)?;
+    let schema_errors = validate_document(&document, &state_path);
+    if !schema_errors.is_empty() {
+        return Err(schema_errors.join("\n"));
+    }
     if document.metadata["type"] != "project-state"
         || document.metadata["project"].as_str() != Some(slug.as_str())
     {
@@ -556,25 +570,79 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
         .map(|path| path.exists())
         .unwrap_or(false);
 
-    let (registry_valid, registry_count, active_instance_id, registry_error, registry_action, registry_state) =
-        match registry_result {
-            Ok(registry) => (
+    let (
+        registry_valid,
+        registry_count,
+        active_instance_id,
+        registry_error,
+        registry_action,
+        registry_state,
+        registry_entries,
+        registry_problems,
+    ) = match registry_result {
+        Ok(registry) => {
+            let mut entries = Vec::new();
+            let mut problems = Vec::new();
+            for entry in &registry.instances {
+                let registered_path = PathBuf::from(&entry.path);
+                let entry_result = match registered_path.canonicalize() {
+                    Err(error) => Err(format!(
+                        "registered path is unavailable ({error}); move the instance back or re-register its current path"
+                    )),
+                    Ok(root) => match load_marker(&root) {
+                        Err(error) => Err(format!(
+                            "instance marker is invalid ({error}); repair the marker or remove/re-register this registry entry"
+                        )),
+                        Ok(marker) if marker.instance_id != entry.instance_id => Err(format!(
+                            "marker UUID {} does not match registry UUID {}; re-register the instance after verifying its identity",
+                            marker.instance_id, entry.instance_id
+                        )),
+                        Ok(_) if !root.is_dir() => Err(
+                            "registered path is not a directory; re-register the correct instance root".to_string()
+                        ),
+                        Ok(_) => Ok(()),
+                    },
+                };
+                let (state, error, suggested_action) = match entry_result {
+                    Ok(()) => ("valid", serde_json::Value::Null, serde_json::Value::Null),
+                    Err(error) => {
+                        let action = "Verify the instance root and marker, then run engcrate instance register <PATH> to refresh the registry entry.";
+                        problems.push(format!("{}: {}", entry.path, error));
+                        ("problem", json!(error), json!(action))
+                    }
+                };
+                entries.push(json!({
+                    "instance_id": entry.instance_id,
+                    "path": entry.path,
+                    "label": entry.label,
+                    "state": state,
+                    "error": error,
+                    "suggested_action": suggested_action
+                }));
+            }
+            (
                 true,
                 registry.instances.len(),
                 registry.active_instance_id,
                 serde_json::Value::Null,
                 serde_json::Value::Null,
                 if registry_exists { "valid" } else { "missing" },
-            ),
-            Err(error) => (
-                false,
-                0,
-                None,
-                json!(error),
-                json!("Correct the registry JSON/schema or re-register the affected instance; see the cause above."),
-                "invalid",
-            ),
-        };
+                entries,
+                problems,
+            )
+        }
+        Err(error) => (
+            false,
+            0,
+            None,
+            json!(error),
+            json!("Correct the registry JSON/schema or re-register the affected instance; see the cause above."),
+            "invalid",
+            Vec::new(),
+            Vec::new(),
+        ),
+    };
+
     let resolution = resolve_instance(explicit_instance, cwd);
     let (resolved, instance_path, instance_id, source, resolution_error, resolution_action) =
         match resolution {
@@ -595,7 +663,7 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                 json!("Run engcrate init <PATH>, or register an existing instance and select it with engcrate instance use <UUID>."),
             ),
         };
-    let healthy = registry_valid && resolved;
+    let healthy = registry_valid && registry_problems.is_empty() && resolved;
     json!({
         "healthy": healthy,
         "registry": {
@@ -605,6 +673,8 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
             "valid": registry_valid,
             "instance_count": registry_count,
             "active_instance_id": active_instance_id,
+            "entries": registry_entries,
+            "problems": registry_problems,
             "error": registry_error,
             "suggested_action": registry_action
         },
@@ -622,12 +692,29 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
 fn print_doctor(report: &serde_json::Value) {
     println!("Registry: {}", report["registry"]["path"].as_str().unwrap_or("(unavailable)"));
     println!("Registry state: {}", report["registry"]["state"].as_str().unwrap_or("unknown"));
-    println!("Registry valid: {}", report["registry"]["valid"]);
+    println!("Registry schema valid: {}", report["registry"]["valid"]);
     println!("Registered instances: {}", report["registry"]["instance_count"]);
     println!(
         "Default instance: {}",
         report["registry"]["active_instance_id"].as_str().unwrap_or("(none)")
     );
+    if let Some(entries) = report["registry"]["entries"].as_array() {
+        for entry in entries {
+            println!(
+                "  {}  {}  [{}]",
+                entry["instance_id"].as_str().unwrap_or(""),
+                entry["path"].as_str().unwrap_or(""),
+                entry["state"].as_str().unwrap_or("unknown")
+            );
+            if let Some(error) = entry["error"].as_str() {
+                println!("    Problem: {error}");
+                println!(
+                    "    Suggested correction: {}",
+                    entry["suggested_action"].as_str().unwrap_or("repair or re-register the instance")
+                );
+            }
+        }
+    }
     if !report["registry"]["error"].is_null() {
         println!("Registry problem: {}", report["registry"]["error"].as_str().unwrap_or("invalid registry"));
         println!("Suggested correction: {}", report["registry"]["suggested_action"].as_str().unwrap_or("repair the registry"));
