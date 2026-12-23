@@ -64,7 +64,7 @@ O MSRV declarado é Rust 1.88 porque a versão resolvida de `time 0.3.55` exige 
 
 - `serde` e `serde_json`: estruturas tipadas e JSON, MIT OR Apache-2.0.
 - `serde_yaml_ng 0.10.0`: parser YAML via Serde, MIT.
-- `jsonschema 0.63.1`: validação Draft 2020-12, MIT; recursos padrão desativados para não incluir resolução remota HTTP/arquivo.
+- `jsonschema` (restrição Cargo `0.63.1`, resolvida como `0.63.2` no lock gerado pela CI): validação Draft 2020-12, MIT; validação de formatos ativada e UUID conferido com a dependência `uuid`; recursos padrão desativados para não incluir resolução remota HTTP/arquivo.
 - `uuid`: geração de UUID, MIT OR Apache-2.0.
 - `time`: datas UTC RFC3339, MIT OR Apache-2.0.
 - `tempfile`: temporários seguros e persistência atômica, MIT OR Apache-2.0.
