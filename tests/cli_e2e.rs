@@ -705,7 +705,7 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
     );
     assert!(!status.status.success());
     let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
-    assert!(status_json["error"].as_str().unwrap().contains("escapes the instance"));
+    assert!(status_json["error"].as_str().unwrap().contains("projects path must be a real directory"));
 
     let note = run(
         &bin,
@@ -743,4 +743,57 @@ fn validate_rejects_attachment_symlink_that_escapes_instance() {
     assert!(!output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("attachment symlink escapes the instance root"));
+}
+
+
+#[cfg(unix)]
+#[test]
+fn note_and_decision_creation_reject_symlinked_project_subdirectories() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
+    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+
+    let project_dir = vault.join("projects").join("orbit-ledger");
+    let outside_notes = temp.path().join("outside-notes");
+    let outside_decisions = temp.path().join("outside-decisions");
+    std::fs::create_dir_all(&outside_notes).unwrap();
+    std::fs::create_dir_all(&outside_decisions).unwrap();
+
+    std::fs::remove_file(project_dir.join("notes").join(".gitkeep")).unwrap();
+    std::fs::remove_dir(project_dir.join("notes")).unwrap();
+    symlink(&outside_notes, project_dir.join("notes")).unwrap();
+
+    std::fs::remove_file(project_dir.join("decisions").join(".gitkeep")).unwrap();
+    std::fs::remove_dir(project_dir.join("decisions")).unwrap();
+    symlink(&outside_decisions, project_dir.join("decisions")).unwrap();
+
+    let note = run(
+        &bin,
+        &vault,
+        &config,
+        &["note", "new", "orbit-ledger", "must-not-escape"],
+    );
+    assert!(!note.status.success());
+    assert!(String::from_utf8_lossy(&note.stderr).contains("real directory"));
+    assert!(!outside_notes.join("must-not-escape.md").exists());
+
+    let decision = run(
+        &bin,
+        &vault,
+        &config,
+        &["decision", "new", "orbit-ledger", "must-not-escape"],
+    );
+    assert!(!decision.status.success());
+    assert!(String::from_utf8_lossy(&decision.stderr).contains("real directory"));
+    assert!(!outside_decisions.join("must-not-escape.md").exists());
 }
