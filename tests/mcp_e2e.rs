@@ -413,3 +413,42 @@ fn enforces_the_per_note_cap_for_every_content_reader() {
     );
     assert!(responses.iter().all(tool_is_error));
 }
+
+
+#[test]
+fn empty_and_hostile_search_queries_are_safe_and_literal() {
+    let temp = fixture();
+    let responses = run_mcp(
+        temp.path(),
+        &[
+            call(1, "search_notes", json!({"query":""})),
+            call(2, "search_notes", json!({"query":"!!!"})),
+            call(3, "search_notes", json!({"query":"alpha\") OR 1=1; DROP TABLE documents_fts --"})),
+            call(4, "search_notes", json!({"query":"nebula"})),
+        ],
+    );
+    assert!(tool_is_error(&responses[0]));
+    assert!(tool_is_error(&responses[1]));
+    assert!(!tool_is_error(&responses[2]));
+    assert!(!tool_is_error(&responses[3]));
+    assert_eq!(tool_data(&responses[3])["results"][0]["path"], "inbox/capture.md");
+}
+
+#[test]
+fn an_invalid_explicit_instance_fails_closed_without_registry_or_environment_fallback() {
+    let valid = fixture();
+    let invalid = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_engcrate"))
+        .arg("--instance")
+        .arg(invalid.path())
+        .arg("mcp")
+        .env("ENGCRATE_INSTANCE", valid.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("start Engcrate with an invalid explicit instance");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty(), "startup errors must not write to MCP stdout");
+    assert!(!output.stderr.is_empty(), "startup diagnostics belong on stderr");
+}
