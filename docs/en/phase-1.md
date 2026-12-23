@@ -5,7 +5,7 @@ Status: implementation baseline. Install from a source checkout with cargo insta
 ## Implemented commands
 
 - `init [PATH]`: initializes an empty directory, writes the instance marker, instance README, AGENTS.md, .gitignore, directory skeleton and eight templates, then registers the instance. It does not change the active default.
-- `capture [TEXT]`: captures only Markdown body text. If TEXT is omitted, reads stdin when piped. Generates UUID, UTC RFC3339 timestamps, title from the first non-empty line, and a stable date-prefixed kebab-case filename in inbox.
+- `capture [TEXT]`: captures only Markdown body text. If TEXT is omitted, reads stdin when piped or opens VISUAL (preferred) / EDITOR when stdin is a terminal. Editor arguments support quotes and launch without a shell. Generates UUID, UTC RFC3339 timestamps, title from the first non-empty line, and a stable date-prefixed kebab-case filename in inbox.
 - `project new <slug>`: creates projects/<slug>/state.md plus decisions/ and notes/.
 - `decision new <project> <slug>`: creates a proposed decision record in the existing project's decisions directory.
 - `validate [--strict] [--json]`: validates managed Markdown frontmatter against the Phase 0 document schema and checks relative links. Missing targets are warnings; strict mode promotes warnings to errors.
