@@ -1,6 +1,6 @@
 # Phase 1 report
 
-Status: implementation in progress. This report is updated with actual CI evidence before the phase is declared ready for audit.
+Status: implementation in progress. CI execution is being triggered and checked; this report will be updated with actual platform evidence before the phase is declared ready for audit.
 
 ## Scope
 Only the instance template, Rust format/instance core, approved commands, tests, documentation and Linux/macOS/Windows CI.
