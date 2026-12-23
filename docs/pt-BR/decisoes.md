@@ -6,3 +6,5 @@
 - ADR 0004: Obsidian é opcional. Markdown comum e links relativos são o formato portátil.
 - ADR 0005: versões do produto, formato e índice são independentes.
 - ADR 0006: várias instâncias são permitidas, mas cada execução usa exatamente uma.
+
+- ADR 0007: rusqlite 0.40.2 com SQLite incorporada para FTS5, mantendo MSRV Rust 1.88; licença MIT/domínio público; custos de build/binário e prova Linux medidos antes da auditoria final.
