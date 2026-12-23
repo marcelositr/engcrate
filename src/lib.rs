@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
 use tempfile::NamedTempFile;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -13,6 +14,10 @@ pub mod search;
 pub const DOCUMENT_SCHEMA: &str = include_str!("../schemas/document.schema.json");
 pub const INSTANCE_SCHEMA: &str = include_str!("../schemas/instance.schema.json");
 pub const REGISTRY_SCHEMA: &str = include_str!("../schemas/registry.schema.json");
+
+static DOCUMENT_VALIDATOR: OnceLock<Result<jsonschema::Validator, String>> = OnceLock::new();
+static INSTANCE_VALIDATOR: OnceLock<Result<jsonschema::Validator, String>> = OnceLock::new();
+static REGISTRY_VALIDATOR: OnceLock<Result<jsonschema::Validator, String>> = OnceLock::new();
 
 #[derive(Debug, Clone)]
 pub struct ParsedDocument {
@@ -141,14 +146,12 @@ pub fn parse_frontmatter(input: &str, path: &Path) -> Result<ParsedDocument, Str
     })
 }
 
-pub fn validate_json_schema(
-    instance: &Value,
+fn compile_schema_validator(
     schema_text: &str,
-    label: &str,
-) -> Result<(), Vec<String>> {
+) -> Result<jsonschema::Validator, String> {
     let schema: Value = serde_json::from_str(schema_text)
-        .map_err(|e| vec![format!("{label}: embedded schema is invalid: {e}")])?;
-    let validator = jsonschema::draft202012::options()
+        .map_err(|error| format!("embedded schema is invalid: {error}"))?;
+    jsonschema::draft202012::options()
         .with_format("uuid", |value| {
             Uuid::parse_str(value)
                 .map(|parsed| value.eq_ignore_ascii_case(&parsed.to_string()))
@@ -156,11 +159,17 @@ pub fn validate_json_schema(
         })
         .should_validate_formats(true)
         .build(&schema)
-        .map_err(|e| {
-            vec![format!(
-                "{label}: could not compile Draft 2020-12 schema: {e}"
-            )]
-        })?;
+        .map_err(|error| format!("could not compile Draft 2020-12 schema: {error}"))
+}
+
+fn validate_with_compiled_schema(
+    instance: &Value,
+    label: &str,
+    compiled: &Result<jsonschema::Validator, String>,
+) -> Result<(), Vec<String>> {
+    let validator = compiled
+        .as_ref()
+        .map_err(|error| vec![format!("{label}: {error}")])?;
     let errors: Vec<String> = validator
         .iter_errors(instance)
         .map(|error| format!("{label}: {error}"))
@@ -170,6 +179,31 @@ pub fn validate_json_schema(
     } else {
         Err(errors)
     }
+}
+
+pub fn validate_json_schema(
+    instance: &Value,
+    schema_text: &str,
+    label: &str,
+) -> Result<(), Vec<String>> {
+    if schema_text == DOCUMENT_SCHEMA {
+        let compiled = DOCUMENT_VALIDATOR
+            .get_or_init(|| compile_schema_validator(DOCUMENT_SCHEMA));
+        return validate_with_compiled_schema(instance, label, compiled);
+    }
+    if schema_text == INSTANCE_SCHEMA {
+        let compiled = INSTANCE_VALIDATOR
+            .get_or_init(|| compile_schema_validator(INSTANCE_SCHEMA));
+        return validate_with_compiled_schema(instance, label, compiled);
+    }
+    if schema_text == REGISTRY_SCHEMA {
+        let compiled = REGISTRY_VALIDATOR
+            .get_or_init(|| compile_schema_validator(REGISTRY_SCHEMA));
+        return validate_with_compiled_schema(instance, label, compiled);
+    }
+
+    let compiled = compile_schema_validator(schema_text);
+    validate_with_compiled_schema(instance, label, &compiled)
 }
 
 pub fn validate_document(parsed: &ParsedDocument, path: &Path) -> Vec<String> {
