@@ -9,7 +9,7 @@ Este documento cobre somente os comandos entregues nesta fase. Não representa t
 - `validate [--strict] [--json]`: valida frontmatter pelo schema da Fase 0 e confere links relativos. Destino ausente gera aviso; --strict transforma avisos em erros.
 - `doctor [--json]`: mostra o caminho do registro local e a origem da instância resolvida, ou o motivo acionável da falha.
 - `instance register <CAMINHO> [--label RÓTULO]`, `instance list`, `instance use <UUID>`, `instance current`.
-- `--instance <CAMINHO|UUID>` substitui variável de ambiente, descoberta por diretório ancestral e seleção padrão do registro.
+- `--instance <CAMINHO|UUID>` substitui variável de ambiente, descoberta por diretório ancestral e seleção padrão do registro. Coloque essa opção global antes do comando.
 
 Captura não pergunta tipo, projeto, tags, coleção, título ou datas. O título é a primeira linha não vazia, com espaços externos removidos. O corpo permanece preservado.
 
