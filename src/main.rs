@@ -13,7 +13,10 @@ fn fail(message: impl AsRef<str>) -> ! {
 }
 
 fn usage() {
-    println!("Engcrate 0.1.0\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  project new <slug>\n  decision new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  instance register <PATH> [--label LABEL]\n  instance list\n  instance use <UUID>\n  instance current\n\nGlobal option: --instance <PATH|UUID>");
+    println!(
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list\n  instance use <UUID>\n  instance current\n\nGlobal option: --instance <PATH|UUID>",
+        env!("CARGO_PKG_VERSION")
+    );
 }
 
 fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
@@ -283,6 +286,372 @@ fn command_decision_new(
     Ok(path)
 }
 
+fn relative_display(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .to_string()
+}
+
+fn command_today(root: &Path) -> Result<serde_json::Value, String> {
+    let inbox = root.join("inbox");
+    let mut captures = Vec::new();
+    let mut warnings = Vec::new();
+    if inbox.exists() {
+        for entry in fs::read_dir(&inbox)
+            .map_err(|e| format!("{}: cannot list inbox: {e}", inbox.display()))?
+        {
+            let entry = entry
+                .map_err(|e| format!("{}: cannot read inbox entry: {e}", inbox.display()))?;
+            let path = entry.path();
+            let kind = entry
+                .file_type()
+                .map_err(|e| format!("{}: cannot inspect inbox entry: {e}", path.display()))?;
+            if kind.is_symlink() {
+                warnings.push(format!(
+                    "{}: symlink skipped; replace it with a regular Markdown file to include it",
+                    path.display()
+                ));
+                continue;
+            }
+            if !kind.is_file()
+                || path.extension().and_then(|ext| ext.to_str()) != Some("md")
+            {
+                continue;
+            }
+            let content = fs::read_to_string(&path)
+                .map_err(|e| format!("{}: cannot read capture: {e}", path.display()))?;
+            match parse_frontmatter(&content, &path) {
+                Ok(document) => {
+                    if document.metadata["type"] != "capture" {
+                        warnings.push(format!(
+                            "{}: inbox Markdown is not type capture; move it to its correct content directory",
+                            path.display()
+                        ));
+                        continue;
+                    }
+                    let title = document.metadata["title"]
+                        .as_str()
+                        .unwrap_or_else(|| path.file_stem().and_then(|s| s.to_str()).unwrap_or("Untitled"));
+                    let created_at = document.metadata["created_at"].as_str().unwrap_or("");
+                    captures.push(json!({
+                        "path": relative_display(root, &path),
+                        "title": title,
+                        "created_at": created_at
+                    }));
+                }
+                Err(error) => warnings.push(error),
+            }
+        }
+    }
+    captures.sort_by(|left, right| {
+        right["created_at"]
+            .as_str()
+            .unwrap_or("")
+            .cmp(left["created_at"].as_str().unwrap_or(""))
+    });
+    captures.truncate(10);
+
+    let projects_root = root.join("projects");
+    let mut projects = Vec::new();
+    if projects_root.exists() {
+        for entry in fs::read_dir(&projects_root)
+            .map_err(|e| format!("{}: cannot list projects: {e}", projects_root.display()))?
+        {
+            let entry = entry
+                .map_err(|e| format!("{}: cannot read project entry: {e}", projects_root.display()))?;
+            let project_dir = entry.path();
+            let kind = entry
+                .file_type()
+                .map_err(|e| format!("{}: cannot inspect project entry: {e}", project_dir.display()))?;
+            if !kind.is_dir() || kind.is_symlink() {
+                continue;
+            }
+            let slug = project_dir
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("");
+            let state_path = project_dir.join("state.md");
+            let state_metadata = match fs::symlink_metadata(&state_path) {
+                Ok(metadata) => metadata,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    warnings.push(format!(
+                        "{}: cannot inspect project state: {error}",
+                        state_path.display()
+                    ));
+                    continue;
+                }
+            };
+            if state_metadata.file_type().is_symlink() || !state_metadata.is_file() {
+                warnings.push(format!(
+                    "{}: project state is not a regular file; repair state.md before using today",
+                    state_path.display()
+                ));
+                continue;
+            }
+            let content = fs::read_to_string(&state_path)
+                .map_err(|e| format!("{}: cannot read project state: {e}", state_path.display()))?;
+            match parse_frontmatter(&content, &state_path) {
+                Ok(document) => {
+                    if document.metadata["type"] != "project-state"
+                        || document.metadata["project"].as_str() != Some(slug)
+                    {
+                        warnings.push(format!(
+                            "{}: project-state metadata does not match its directory; run validate and correct the project field",
+                            state_path.display()
+                        ));
+                        continue;
+                    }
+                    projects.push(json!({
+                        "slug": slug,
+                        "path": relative_display(root, &state_path),
+                        "title": document.metadata["title"],
+                        "body": document.body
+                    }));
+                }
+                Err(error) => warnings.push(error),
+            }
+        }
+    }
+    projects.sort_by(|left, right| {
+        left["slug"]
+            .as_str()
+            .unwrap_or("")
+            .cmp(right["slug"].as_str().unwrap_or(""))
+    });
+    Ok(json!({
+        "captures": captures,
+        "active_projects": projects,
+        "warnings": warnings
+    }))
+}
+
+fn command_project_status(root: &Path, input_slug: &str) -> Result<serde_json::Value, String> {
+    let slug = slugify(input_slug);
+    if slug.is_empty() || slug != input_slug {
+        return Err(format!(
+            "project identifier '{}' is not lowercase ASCII kebab-case; use a stable slug",
+            input_slug
+        ));
+    }
+    let project_dir = root.join("projects").join(&slug);
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let canonical_project = project_dir.canonicalize().map_err(|e| {
+        format!(
+            "{}: project does not exist or cannot be resolved: {e}; create it with engcrate project new {}",
+            project_dir.display(),
+            slug
+        )
+    })?;
+    if !canonical_project.starts_with(&canonical_root) {
+        return Err(format!(
+            "{}: project path escapes the instance through a symlink; replace it with a directory inside the instance",
+            project_dir.display()
+        ));
+    }
+    let state_path = project_dir.join("state.md");
+    let metadata = fs::symlink_metadata(&state_path).map_err(|e| {
+        format!(
+            "{}: project state is unavailable: {e}; create or restore state.md",
+            state_path.display()
+        )
+    })?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!(
+            "{}: project state must be a regular file; replace the symlink or restore state.md",
+            state_path.display()
+        ));
+    }
+    let text = fs::read_to_string(&state_path)
+        .map_err(|e| format!("{}: cannot read project state: {e}", state_path.display()))?;
+    let document = parse_frontmatter(&text, &state_path)?;
+    if document.metadata["type"] != "project-state"
+        || document.metadata["project"].as_str() != Some(slug.as_str())
+    {
+        return Err(format!(
+            "{}: frontmatter type/project does not match this project; correct it using schemas/document.schema.json",
+            state_path.display()
+        ));
+    }
+    Ok(json!({
+        "project": slug,
+        "path": relative_display(root, &state_path),
+        "title": document.metadata["title"],
+        "body": document.body
+    }))
+}
+
+fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Result<PathBuf, String> {
+    let project = slugify(project_input);
+    let slug = slugify(slug_input);
+    if project.is_empty() || slug.is_empty() || project != project_input || slug != slug_input {
+        return Err("project and note identifiers must be lowercase ASCII kebab-case".to_string());
+    }
+    let project_dir = root.join("projects").join(&project);
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let canonical_project = project_dir.canonicalize().map_err(|e| {
+        format!(
+            "{}: project does not exist; create it first with engcrate project new {}",
+            project_dir.display(),
+            project
+        )
+    })?;
+    if !canonical_project.starts_with(&canonical_root) {
+        return Err(format!(
+            "{}: project path escapes the instance through a symlink; use a regular in-instance project directory",
+            project_dir.display()
+        ));
+    }
+    let body = read_capture_body()?;
+    if body.trim().is_empty() {
+        return Err("project note body is empty; pipe Markdown on stdin or configure VISUAL/EDITOR".to_string());
+    }
+    let notes_dir = project_dir.join("notes");
+    if notes_dir.exists() {
+        let metadata = fs::symlink_metadata(&notes_dir)
+            .map_err(|e| format!("{}: cannot inspect notes directory: {e}", notes_dir.display()))?;
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            return Err(format!(
+                "{}: notes path must be a real directory inside the project; repair it before creating a note",
+                notes_dir.display()
+            ));
+        }
+        let canonical_notes = notes_dir.canonicalize()
+            .map_err(|e| format!("{}: cannot resolve notes directory: {e}", notes_dir.display()))?;
+        if !canonical_notes.starts_with(&canonical_root) {
+            return Err(format!(
+                "{}: notes directory escapes the instance; replace it with an in-instance directory",
+                notes_dir.display()
+            ));
+        }
+    } else {
+        fs::create_dir_all(&notes_dir)
+            .map_err(|e| format!("{}: cannot create notes directory: {e}", notes_dir.display()))?;
+    }
+    let title = title_from_slug(&slug);
+    let content = new_document("project-note", &title, Some(&project), None, &body)?;
+    let path = notes_dir.join(format!("{slug}.md"));
+    atomic_write(&path, content.as_bytes(), false)?;
+    Ok(path)
+}
+
+fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Value {
+    let registry_path_result = registry_path();
+    let registry_result = load_registry();
+    let registry_path_text = registry_path_result
+        .as_ref()
+        .map(|path| path.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let registry_exists = registry_path_result
+        .as_ref()
+        .map(|path| path.exists())
+        .unwrap_or(false);
+
+    let (registry_valid, registry_count, active_instance_id, registry_error, registry_action, registry_state) =
+        match registry_result {
+            Ok(registry) => (
+                true,
+                registry.instances.len(),
+                registry.active_instance_id,
+                serde_json::Value::Null,
+                serde_json::Value::Null,
+                if registry_exists { "valid" } else { "missing" },
+            ),
+            Err(error) => (
+                false,
+                0,
+                None,
+                json!(error),
+                json!("Correct the registry JSON/schema or re-register the affected instance; see the cause above."),
+                "invalid",
+            ),
+        };
+    let resolution = resolve_instance(explicit_instance, cwd);
+    let (resolved, instance_path, instance_id, source, resolution_error, resolution_action) =
+        match resolution {
+            Ok(instance) => (
+                true,
+                json!(instance.root.to_string_lossy().to_string()),
+                json!(instance.marker.instance_id),
+                json!(instance.source),
+                serde_json::Value::Null,
+                serde_json::Value::Null,
+            ),
+            Err(error) => (
+                false,
+                serde_json::Value::Null,
+                serde_json::Value::Null,
+                serde_json::Value::Null,
+                json!(error),
+                json!("Run engcrate init <PATH>, or register an existing instance and select it with engcrate instance use <UUID>."),
+            ),
+        };
+    let healthy = registry_valid && resolved;
+    json!({
+        "healthy": healthy,
+        "registry": {
+            "path": registry_path_text,
+            "state": registry_state,
+            "exists": registry_exists,
+            "valid": registry_valid,
+            "instance_count": registry_count,
+            "active_instance_id": active_instance_id,
+            "error": registry_error,
+            "suggested_action": registry_action
+        },
+        "resolution": {
+            "resolved": resolved,
+            "instance_path": instance_path,
+            "instance_id": instance_id,
+            "source": source,
+            "error": resolution_error,
+            "suggested_action": resolution_action
+        }
+    })
+}
+
+fn print_doctor(report: &serde_json::Value) {
+    println!("Registry: {}", report["registry"]["path"].as_str().unwrap_or("(unavailable)"));
+    println!("Registry state: {}", report["registry"]["state"].as_str().unwrap_or("unknown"));
+    println!("Registry valid: {}", report["registry"]["valid"]);
+    println!("Registered instances: {}", report["registry"]["instance_count"]);
+    println!(
+        "Default instance: {}",
+        report["registry"]["active_instance_id"].as_str().unwrap_or("(none)")
+    );
+    if !report["registry"]["error"].is_null() {
+        println!("Registry problem: {}", report["registry"]["error"].as_str().unwrap_or("invalid registry"));
+        println!("Suggested correction: {}", report["registry"]["suggested_action"].as_str().unwrap_or("repair the registry"));
+    }
+    if report["resolution"]["resolved"] == true {
+        println!("Resolved instance: {}", report["resolution"]["instance_path"].as_str().unwrap_or(""));
+        println!("UUID: {}", report["resolution"]["instance_id"].as_str().unwrap_or(""));
+        println!("Selected by: {}", report["resolution"]["source"].as_str().unwrap_or(""));
+    } else {
+        println!("Resolved instance: no");
+        println!("Cause: {}", report["resolution"]["error"].as_str().unwrap_or("no active instance"));
+        println!("Suggested correction: {}", report["resolution"]["suggested_action"].as_str().unwrap_or("select an instance"));
+    }
+    if report["healthy"] == true {
+        println!("Doctor: healthy");
+    } else {
+        println!("Doctor: problems found");
+    }
+}
+
+fn version_report() -> serde_json::Value {
+    json!({
+        "product_version": env!("CARGO_PKG_VERSION"),
+        "content_format_version": 1,
+        "index_schema_version": null
+    })
+}
+
 fn print_validation(report: &ValidationReport, json_output: bool) {
     if json_output {
         let valid = report.errors.is_empty();
@@ -334,7 +703,10 @@ fn main_result() -> Result<(), String> {
     if command_name != "capture" && args.iter().any(|arg| arg == "--instance") {
         return Err("place --instance <PATH|UUID> before the command".to_string());
     }
-    let accepts_json = matches!(command_name.as_str(), "validate" | "doctor" | "instance");
+    let accepts_json = matches!(
+        command_name.as_str(),
+        "today" | "project" | "validate" | "doctor" | "instance" | "version"
+    );
     let json_output = accepts_json && args.iter().any(|a| a == "--json");
     let strict = command_name == "validate" && args.iter().any(|a| a == "--strict");
     if accepts_json {
@@ -445,37 +817,71 @@ fn main_result() -> Result<(), String> {
             }
             _ => return Err("usage: engcrate instance register|list|use|current".to_string()),
         },
-        "doctor" => {
-            let config = registry_path()?;
+        "today" => {
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
-            match resolve_instance(explicit_instance.as_deref(), &cwd) {
-                Ok(instance) => {
-                    if json_output {
-                        println!(
-                            "{}",
-                            json!({"registry_path":config.to_string_lossy().to_string(),"instance_id":instance.marker.instance_id,"instance_path":instance.root.to_string_lossy().to_string(),"selected_by":instance.source,"healthy":true})
-                        );
-                    } else {
-                        println!("Registry: {}", config.display());
-                        println!("Instance: {}", instance.root.display());
-                        println!("UUID: {}", instance.marker.instance_id);
-                        println!("Selected by: {}", instance.source);
-                        println!("Marker: valid");
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let report = command_today(&instance.root)?;
+            if json_output {
+                println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
+            } else {
+                println!("Recent captures (up to 10):");
+                let captures = report["captures"].as_array().cloned().unwrap_or_default();
+                if captures.is_empty() {
+                    println!("  No recent captures");
+                }
+                for capture in captures {
+                    println!(
+                        "  {}  {}  ({})",
+                        capture["created_at"].as_str().unwrap_or(""),
+                        capture["title"].as_str().unwrap_or("Untitled"),
+                        capture["path"].as_str().unwrap_or("")
+                    );
+                }
+                println!();
+                println!("Active projects (projects with a state.md outside archive/):");
+                let projects = report["active_projects"].as_array().cloned().unwrap_or_default();
+                if projects.is_empty() {
+                    println!("  No active projects");
+                }
+                for project in projects {
+                    println!(
+                        "  {} ({})",
+                        project["title"].as_str().unwrap_or("Untitled"),
+                        project["slug"].as_str().unwrap_or("")
+                    );
+                    if let Some(body) = project["body"].as_str() {
+                        for line in body.lines() {
+                            println!("    {line}");
+                        }
+                    }
+                    println!();
+                }
+                if let Some(warnings) = report["warnings"].as_array() {
+                    for warning in warnings {
+                        println!("warning: {}", warning.as_str().unwrap_or(""));
                     }
                 }
-                Err(error) => {
-                    if json_output {
-                        println!(
-                            "{}",
-                            json!({"registry_path":config.to_string_lossy().to_string(),"instance":null,"healthy":false,"error":error})
-                        );
-                    } else {
-                        println!("Registry: {}", config.display());
-                        println!("Instance: not resolved");
-                        println!("Cause: {error}");
-                    }
-                }
+            }
+        }
+        "doctor" => {
+            let cwd =
+                env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
+            let report = doctor_report(explicit_instance.as_deref(), &cwd);
+            if json_output {
+                println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
+            } else {
+                print_doctor(&report);
+            }
+        }
+        "version" => {
+            let report = version_report();
+            if json_output {
+                println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
+            } else {
+                println!("Engcrate {}", report["product_version"].as_str().unwrap_or(""));
+                println!("Content format: {}", report["content_format_version"]);
+                println!("Index schema: not introduced yet (search is Phase 3)");
             }
         }
         "capture" => {
@@ -498,6 +904,42 @@ fn main_result() -> Result<(), String> {
             let path = command_project_new(&instance.root, slug)?;
             println!(
                 "Created project: {}",
+                path.strip_prefix(&instance.root).unwrap_or(&path).display()
+            );
+        }
+        "project" if args.get(1).map(String::as_str) == Some("status") => {
+            let cwd =
+                env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let slug = args
+                .get(2)
+                .ok_or_else(|| "usage: engcrate project status <slug> [--json]".to_string())?;
+            let report = command_project_status(&instance.root, slug)?;
+            if json_output {
+                println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
+            } else {
+                println!("{} ({})", report["title"].as_str().unwrap_or("Untitled"), slug);
+                println!("File: {}", report["path"].as_str().unwrap_or(""));
+                println!();
+                println!("{}", report["body"].as_str().unwrap_or(""));
+            }
+        }
+        "note" if args.get(1).map(String::as_str) == Some("new") => {
+            let cwd =
+                env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let project = args
+                .get(2)
+                .ok_or_else(|| "usage: engcrate note new <project> <slug>".to_string())?;
+            let slug = args
+                .get(3)
+                .ok_or_else(|| "usage: engcrate note new <project> <slug>".to_string())?;
+            if args.len() > 4 {
+                return Err("usage: engcrate note new <project> <slug>; provide the body through stdin or VISUAL/EDITOR".to_string());
+            }
+            let path = command_note_new(&instance.root, project, slug)?;
+            println!(
+                "Created project note: {}",
                 path.strip_prefix(&instance.root).unwrap_or(&path).display()
             );
         }
