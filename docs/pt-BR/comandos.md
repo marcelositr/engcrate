@@ -6,7 +6,7 @@ Este documento cobre os comandos já implementados. Não é tradução integral 
 
 - `init [CAMINHO]`: inicializa uma instância vazia, cria `.engcrate/instance.json`, a estrutura e os oito modelos, e registra a instância. Recusa diretório não vazio e não altera silenciosamente a seleção padrão.
 - `capture [TEXTO]`: captura somente o corpo Markdown em `inbox/`. Sem TEXTO, lê stdin ou abre o editor configurado (`VISUAL`, depois `EDITOR`). Gera frontmatter, UUID, datas UTC RFC3339, título da primeira linha não vazia e nome automaticamente. Não pergunta classificação.
-- `today [--json]`: lê a instância ativa sem índice. Mostra as 10 capturas válidas mais recentes em `inbox/`, ordenadas por `created_at` decrescente, e os projetos ativos em `projects/`. Para este comando, projeto ativo é aquele que possui um arquivo regular `state.md` no seu diretório. Não modifica arquivos.
+- `today [--json]`: lê a instância ativa sem índice. Mostra todas as capturas válidas em `inbox/`, ordenadas por `created_at` decrescente, e os projetos ativos em `projects/`. Para este comando, projeto ativo é aquele que possui um arquivo regular `state.md` no seu diretório. Não modifica arquivos.
 - `instance register <CAMINHO> [--label RÓTULO]`: confere o marcador de uma instância existente e a registra.
 - `instance list [--json]`: lista instâncias registradas e identifica a seleção padrão.
 - `instance use <UUID>`: define a instância padrão.
