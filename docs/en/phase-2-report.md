@@ -61,9 +61,9 @@ The Phase 0 specification requires an ADR before selecting attachment type allow
 The branch currently authors the following tests for a Linux run:
 
 - 13 unit tests in `src/lib.rs`;
-- 17 CLI E2E tests in `tests/cli_e2e.rs`;
+- 18 CLI E2E tests in `tests/cli_e2e.rs`;
 - 4 golden/fixture tests in `tests/golden.rs`;
-- expected total on Linux: **34 tests**.
+- expected total on Linux: **35 tests**.
 
 **Actual Phase 2 test output: not yet available.** The implementation environment used for GitHub edits does not have `rustc`, `cargo` or `rustfmt`. The test count above is an inventory of authored tests, not a claim that they passed. No CI run was triggered. Windows/macOS remain deferred until one complete pre-beta matrix is explicitly requested.
 
