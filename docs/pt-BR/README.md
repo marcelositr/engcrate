@@ -11,3 +11,6 @@ CLI prevista: `init`, `capture`, `today`, `project new/status`, `decision new`, 
 Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, sincronização remota, HTTP público, embeddings, telemetria, criptografia, classificação automática e escrita por agentes. Linux, macOS e Windows desde beta. Software MIT; notas pertencem ao autor.
 
 Pendências pré-beta: reservar `engcrate` no crates.io; verificar manualmente `engcrate.com.br` (RDAP do Registro.br bloqueou consulta automatizada com HTTP 403). A verificação fornecida pelo proprietário encontrou HTTP 404 no índice crates.io e no RDAP Verisign para `engcrate.com`.
+
+
+A especificação completa em português está em [especificacao.md](especificacao.md). Ela acompanha a especificação normativa em inglês e cobre formato, CLI, MCP, compatibilidade e segurança.
