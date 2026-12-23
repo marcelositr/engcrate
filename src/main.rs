@@ -159,22 +159,20 @@ fn main_result() -> Result<(), String> {
         return Ok(());
     }
     let mut explicit_instance: Option<String> = None;
-    let mut filtered = Vec::new();
-    let mut index = 0;
-    while index < args.len() {
-        if args[index] == "--instance" {
-            index += 1;
-            if index >= args.len() { return Err("--instance requires a path or UUID".to_string()); }
-            explicit_instance = Some(args[index].clone());
-        } else {
-            filtered.push(args[index].clone());
-        }
-        index += 1;
+    if args.first().map(String::as_str) == Some("--instance") {
+        if args.len() < 3 { return Err("--instance requires a path or UUID before the command".to_string()); }
+        explicit_instance = Some(args.remove(1));
+        args.remove(0);
     }
-    args = filtered;
-    let json_output = args.iter().any(|a| a == "--json");
-    let strict = args.iter().any(|a| a == "--strict");
-    args.retain(|a| a != "--json" && a != "--strict");
+    if args.iter().any(|arg| arg == "--instance") {
+        return Err("place --instance <PATH|UUID> before the command so capture text is never parsed as an option".to_string());
+    }
+    let command_name = args.first().map(String::as_str).unwrap_or("");
+    let accepts_json = matches!(command_name, "validate" | "doctor" | "instance");
+    let json_output = accepts_json && args.iter().any(|a| a == "--json");
+    let strict = command_name == "validate" && args.iter().any(|a| a == "--strict");
+    if accepts_json { args.retain(|a| a != "--json"); }
+    if command_name == "validate" { args.retain(|a| a != "--strict"); }
     if args.is_empty() { return Err("missing command; run engcrate --help".to_string()); }
 
     match args[0].as_str() {
