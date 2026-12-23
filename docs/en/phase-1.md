@@ -1,6 +1,6 @@
 # Phase 1: instance template and Rust core
 
-Status: implementation baseline. This phase implements only the instance template, format/instance core, and the commands listed below. Search, FTS5 product indexing, MCP, import/export, upgrade and agent write access remain out of scope.
+Status: implementation baseline. Install from a source checkout with cargo install --path .; the CI workflow also tests installation into an isolated prefix. This phase implements only the instance template, format/instance core, and the commands listed below. Search, FTS5 product indexing, MCP, import/export, upgrade and agent write access remain out of scope.
 
 ## Implemented commands
 
