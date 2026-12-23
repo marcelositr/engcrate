@@ -239,10 +239,14 @@ fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String>
             dir.display()
         ));
     }
-    fs::create_dir_all(dir.join("decisions"))
-        .map_err(|e| format!("{}: cannot create decisions directory: {e}", dir.display()))?;
-    fs::create_dir_all(dir.join("notes"))
-        .map_err(|e| format!("{}: cannot create notes directory: {e}", dir.display()))?;
+    let decisions_dir = dir.join("decisions");
+    fs::create_dir_all(&decisions_dir)
+        .map_err(|e| format!("{}: cannot create decisions directory: {e}", decisions_dir.display()))?;
+    let notes_dir = dir.join("notes");
+    fs::create_dir_all(&notes_dir)
+        .map_err(|e| format!("{}: cannot create notes directory: {e}", notes_dir.display()))?;
+    atomic_write(&decisions_dir.join(".gitkeep"), b"", false)?;
+    atomic_write(&notes_dir.join(".gitkeep"), b"", false)?;
     let title = title_from_slug(&slug);
     let body = format!("# {title}\n\n## Current status\n\nNot started.\n\n## Next step\n\nDefine the first concrete step.\n");
     let content = new_document("project-state", &title, Some(&slug), None, &body)?;
