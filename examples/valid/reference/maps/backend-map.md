@@ -9,4 +9,4 @@ tags:
 ---
 
 - Projeto: [Orbit Ledger](../../projects/orbit-ledger/state.md)
-- Decisão: [PostgreSQL](../../../projects/orbit-ledger/decisions/001-use-postgresql.md)
+- Decisão: [PostgreSQL](../../projects/orbit-ledger/decisions/001-use-postgresql.md)
