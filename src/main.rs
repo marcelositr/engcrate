@@ -1335,6 +1335,8 @@ fn main_result() -> Result<(), String> {
                             "type": type_filter,
                             "limit": limit,
                             "indexed_documents": 0,
+                            "skipped_documents": 0,
+                            "scan_complete": false,
                             "updated_documents": 0,
                             "removed_documents": 0,
                             "index_rebuilt": false,
@@ -1397,6 +1399,8 @@ fn main_result() -> Result<(), String> {
                                 "type": type_filter,
                                 "limit": limit,
                                 "indexed_documents": 0,
+                                "skipped_documents": 0,
+                                "scan_complete": false,
                                 "updated_documents": 0,
                                 "removed_documents": 0,
                                 "index_rebuilt": false,
@@ -1480,6 +1484,7 @@ fn main_result() -> Result<(), String> {
                                 "index_schema_version": search::INDEX_SCHEMA_VERSION,
                                 "indexed_documents": 0,
                                 "skipped_documents": 0,
+                                "scan_complete": false,
                                 "warnings": [],
                                 "error": error,
                                 "suggested_action": "Select a valid instance before rebuilding its derived search index."
@@ -1500,6 +1505,7 @@ fn main_result() -> Result<(), String> {
                                 "index_schema_version": search::INDEX_SCHEMA_VERSION,
                                 "indexed_documents": 0,
                                 "skipped_documents": 0,
+                                "scan_complete": false,
                                 "warnings": [],
                                 "error": error,
                                 "suggested_action": "Verify .engcrate and its permissions, then retry rebuilding the disposable index."
@@ -1538,6 +1544,7 @@ fn main_result() -> Result<(), String> {
                         "index_schema_version": search::INDEX_SCHEMA_VERSION,
                         "indexed_documents": 0,
                         "skipped_documents": 0,
+                        "scan_complete": false,
                         "warnings": [],
                         "error": error,
                         "suggested_action": "Use the supported subcommand: engcrate index rebuild [--json]."
