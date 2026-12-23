@@ -67,6 +67,7 @@ pub struct RebuildReport {
     pub index_schema_version: i64,
     pub indexed_documents: usize,
     pub skipped_documents: usize,
+    pub scan_complete: bool,
     pub warnings: Vec<String>,
 }
 
