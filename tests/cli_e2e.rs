@@ -23,6 +23,11 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     assert!(vault.join("AGENTS.md").is_file());
     assert!(vault.join("README.md").is_file());
     assert!(vault.join(".engcrate/instance.json").is_file());
+    assert!(vault.join("inbox/.gitkeep").is_file());
+    assert!(vault.join("projects/.gitkeep").is_file());
+    assert!(vault.join("reference/maps/.gitkeep").is_file());
+    assert!(vault.join("archive/.gitkeep").is_file());
+    assert!(vault.join("attachments/.gitkeep").is_file());
     let initial_registry = run(bin, temp.path(), &config, &["instance", "list", "--json"]);
     assert!(initial_registry.status.success());
     assert!(!String::from_utf8_lossy(&initial_registry.stdout).contains("active_instance_id"));
