@@ -1362,6 +1362,8 @@ fn main_result() -> Result<(), String> {
                                 "type": type_filter,
                                 "limit": limit,
                                 "indexed_documents": 0,
+                                "skipped_documents": 0,
+                                "scan_complete": false,
                                 "updated_documents": 0,
                                 "removed_documents": 0,
                                 "index_rebuilt": false,
@@ -1417,11 +1419,16 @@ fn main_result() -> Result<(), String> {
             } else {
                 println!("Search results for: {}", report.query);
                 println!(
-                    "{} result(s), {} indexed document(s), {} update(s), {} removal(s)",
+                    "{} result(s), {} indexed document(s), {} skipped, {} update(s), {} removal(s)",
                     report.results.len(),
                     report.indexed_documents,
+                    report.skipped_documents,
                     report.updated_documents,
                     report.removed_documents
+                );
+                println!(
+                    "Markdown scan: {}",
+                    if report.scan_complete { "complete" } else { "partial" }
                 );
                 if report.index_rebuilt {
                     println!("The derived index was recreated automatically.");
@@ -1451,6 +1458,7 @@ fn main_result() -> Result<(), String> {
                             "index_schema_version": search::INDEX_SCHEMA_VERSION,
                             "indexed_documents": 0,
                             "skipped_documents": 0,
+                            "scan_complete": false,
                             "warnings": [],
                             "error": error,
                             "suggested_action": "Run exactly engcrate index rebuild [--json]."
@@ -1508,11 +1516,12 @@ fn main_result() -> Result<(), String> {
                 );
             } else {
                 println!(
-                    "Rebuilt {} (schema v{}): {} document(s) indexed; {} issue(s) skipped/reported",
+                    "Rebuilt {} (schema v{}): {} document(s) indexed; {} document(s) skipped; Markdown scan {}",
                     report.index_path,
                     report.index_schema_version,
                     report.indexed_documents,
-                    report.skipped_documents
+                    report.skipped_documents,
+                    if report.scan_complete { "complete" } else { "partial" }
                 );
                 for warning in report.warnings {
                     println!("warning: {warning}");
