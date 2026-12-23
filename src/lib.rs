@@ -603,15 +603,26 @@ pub fn safe_relative_target(
         ));
     }
     let mut candidate = source_parent;
-    for component in relative.components() {
+    let components: Vec<_> = relative.components().collect();
+    for (index, component) in components.iter().enumerate() {
         match component {
-            Component::Normal(part) => candidate.push(part),
+            Component::Normal(part) => {
+                candidate.push(part);
+                if candidate.exists() {
+                    let resolved = candidate.canonicalize()
+                        .map_err(|e| format!("{}: cannot resolve link component: {e}", candidate.display()))?;
+                    if !resolved.starts_with(&canonical_root) {
+                        return Err(format!("{}: Markdown link '{}' escapes the instance root through a symlink; keep linked files inside the instance", source.display(), target));
+                    }
+                    if index + 1 < components.len() && !resolved.is_dir() {
+                        return Err(format!("{}: Markdown link '{}' traverses through a non-directory component; correct the relative path", source.display(), target));
+                    }
+                    candidate = resolved;
+                }
+            }
             Component::CurDir => {}
             Component::ParentDir => {
-                if candidate == canonical_root
-                    || !candidate.pop()
-                    || !candidate.starts_with(&canonical_root)
-                {
+                if candidate == canonical_root || !candidate.pop() || !candidate.starts_with(&canonical_root) {
                     return Err(format!("{}: Markdown link '{}' escapes the instance root; keep linked files inside the instance", source.display(), target));
                 }
             }
