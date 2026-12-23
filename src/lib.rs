@@ -59,44 +59,74 @@ pub struct ValidationReport {
 }
 
 pub fn now_rfc3339() -> Result<String, String> {
-    OffsetDateTime::now_utc().format(&Rfc3339)
+    OffsetDateTime::now_utc()
+        .format(&Rfc3339)
         .map_err(|e| format!("could not format UTC timestamp: {e}"))
 }
 
 pub fn parse_frontmatter(input: &str, path: &Path) -> Result<ParsedDocument, String> {
-    let first_end = input.find('\n').ok_or_else(|| format!(
-        "{}:1: missing YAML frontmatter delimiter; add --- on the first line", path.display()
-    ))?;
+    let first_end = input.find('\n').ok_or_else(|| {
+        format!(
+            "{}:1: missing YAML frontmatter delimiter; add --- on the first line",
+            path.display()
+        )
+    })?;
     if input[..first_end].trim_end_matches('\r') != "---" {
-        return Err(format!("{}:1: missing YAML frontmatter; start the file with ---", path.display()));
+        return Err(format!(
+            "{}:1: missing YAML frontmatter; start the file with ---",
+            path.display()
+        ));
     }
     let mut cursor = first_end + 1;
     let mut yaml_end = None;
     let mut body_start = None;
     while cursor <= input.len() {
-        let line_end = input[cursor..].find('\n').map(|n| cursor + n).unwrap_or(input.len());
+        let line_end = input[cursor..]
+            .find('\n')
+            .map(|n| cursor + n)
+            .unwrap_or(input.len());
         let line = input[cursor..line_end].trim_end_matches('\r');
         if line == "---" {
             yaml_end = Some(cursor);
-            body_start = Some(if line_end < input.len() { line_end + 1 } else { line_end });
+            body_start = Some(if line_end < input.len() {
+                line_end + 1
+            } else {
+                line_end
+            });
             break;
         }
-        if line_end == input.len() { break; }
+        if line_end == input.len() {
+            break;
+        }
         cursor = line_end + 1;
     }
-    let yaml_end = yaml_end.ok_or_else(|| format!(
-        "{}: frontmatter has no closing --- delimiter", path.display()
-    ))?;
+    let yaml_end = yaml_end.ok_or_else(|| {
+        format!(
+            "{}: frontmatter has no closing --- delimiter",
+            path.display()
+        )
+    })?;
     let yaml = &input[first_end + 1..yaml_end];
     let yaml_value: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).map_err(|e| {
         let line = e.location().map(|l| l.line()).unwrap_or(1);
-        format!("{}:{}: invalid YAML frontmatter: {}; correct the YAML syntax",
-            path.display(), line + 1, e)
+        format!(
+            "{}:{}: invalid YAML frontmatter: {}; correct the YAML syntax",
+            path.display(),
+            line + 1,
+            e
+        )
     })?;
-    let metadata = serde_json::to_value(yaml_value)
-        .map_err(|e| format!("{}: could not convert frontmatter to JSON: {e}", path.display()))?;
+    let metadata = serde_json::to_value(yaml_value).map_err(|e| {
+        format!(
+            "{}: could not convert frontmatter to JSON: {e}",
+            path.display()
+        )
+    })?;
     if !metadata.is_object() {
-        return Err(format!("{}: frontmatter must be a YAML mapping; use key: value fields", path.display()));
+        return Err(format!(
+            "{}: frontmatter must be a YAML mapping; use key: value fields",
+            path.display()
+        ));
     }
     let mut body_start = body_start.unwrap_or(input.len());
     if input[body_start..].starts_with("\r\n") {
@@ -110,22 +140,31 @@ pub fn parse_frontmatter(input: &str, path: &Path) -> Result<ParsedDocument, Str
     })
 }
 
-pub fn validate_json_schema(instance: &Value, schema_text: &str, label: &str) -> Result<(), Vec<String>> {
+pub fn validate_json_schema(
+    instance: &Value,
+    schema_text: &str,
+    label: &str,
+) -> Result<(), Vec<String>> {
     let schema: Value = serde_json::from_str(schema_text)
         .map_err(|e| vec![format!("{label}: embedded schema is invalid: {e}")])?;
     let validator = validator_for(&schema)
         .map_err(|e| vec![format!("{label}: could not compile schema: {e}")])?;
-    validator.validate(instance).map_err(|errors| {
-        errors.map(|e| format!("{label}: {e}")).collect()
-    })
+    validator
+        .validate(instance)
+        .map_err(|errors| errors.map(|e| format!("{label}: {e}")).collect())
 }
 
 pub fn validate_document(parsed: &ParsedDocument, path: &Path) -> Vec<String> {
-    validate_json_schema(&parsed.metadata, DOCUMENT_SCHEMA, &path.display().to_string())
-        .err().unwrap_or_default()
-        .into_iter()
-        .map(|error| format!("{error}; correct the frontmatter to match schemas/document.schema.json"))
-        .collect()
+    validate_json_schema(
+        &parsed.metadata,
+        DOCUMENT_SCHEMA,
+        &path.display().to_string(),
+    )
+    .err()
+    .unwrap_or_default()
+    .into_iter()
+    .map(|error| format!("{error}; correct the frontmatter to match schemas/document.schema.json"))
+    .collect()
 }
 
 pub fn slugify(input: &str) -> String {
@@ -134,7 +173,9 @@ pub fn slugify(input: &str) -> String {
     for ch in input.chars() {
         let folded = fold_char(ch);
         if folded.is_ascii_alphanumeric() {
-            if separator && !output.is_empty() { output.push('-'); }
+            if separator && !output.is_empty() {
+                output.push('-');
+            }
             output.push(folded.to_ascii_lowercase());
             separator = false;
         } else if !output.is_empty() {
@@ -159,7 +200,9 @@ fn fold_char(ch: char) -> char {
 }
 
 pub fn first_nonempty_line(body: &str) -> Option<String> {
-    body.lines().find(|line| !line.trim().is_empty()).map(|line| line.trim().to_string())
+    body.lines()
+        .find(|line| !line.trim().is_empty())
+        .map(|line| line.trim().to_string())
 }
 
 pub fn render_document(metadata: &Value, body: &str) -> Result<String, String> {
@@ -169,21 +212,35 @@ pub fn render_document(metadata: &Value, body: &str) -> Result<String, String> {
 }
 
 pub fn make_metadata(
-    kind: &str, title: &str, project: Option<&str>, status: Option<&str>,
-    id: Option<&str>, timestamp: &str,
+    kind: &str,
+    title: &str,
+    project: Option<&str>,
+    status: Option<&str>,
+    id: Option<&str>,
+    timestamp: &str,
 ) -> Value {
     let mut value = json!({
         "schema_version": 1, "type": kind, "title": title,
         "created_at": timestamp, "updated_at": timestamp
     });
-    if let Some(id) = id { value["id"] = json!(id); }
-    if let Some(project) = project { value["project"] = json!(project); }
-    if let Some(status) = status { value["status"] = json!(status); }
+    if let Some(id) = id {
+        value["id"] = json!(id);
+    }
+    if let Some(project) = project {
+        value["project"] = json!(project);
+    }
+    if let Some(status) = status {
+        value["status"] = json!(status);
+    }
     value
 }
 
 pub fn new_document(
-    kind: &str, title: &str, project: Option<&str>, status: Option<&str>, body: &str,
+    kind: &str,
+    title: &str,
+    project: Option<&str>,
+    status: Option<&str>,
+    body: &str,
 ) -> Result<String, String> {
     let timestamp = now_rfc3339()?;
     let id = Uuid::new_v4().to_string();
@@ -194,16 +251,33 @@ pub fn new_document(
 }
 
 pub fn atomic_write(path: &Path, contents: &[u8], overwrite: bool) -> Result<(), String> {
-    let parent = path.parent().ok_or_else(|| format!("{}: destination has no parent directory", path.display()))?;
-    fs::create_dir_all(parent).map_err(|e| format!("{}: cannot create parent directory: {e}", parent.display()))?;
-    let mut temp = NamedTempFile::new_in(parent)
-        .map_err(|e| format!("{}: cannot create temporary file for atomic write: {e}", path.display()))?;
-    temp.write_all(contents).map_err(|e| format!("{}: cannot write temporary file: {e}", path.display()))?;
-    temp.as_file().sync_all().map_err(|e| format!("{}: cannot sync temporary file: {e}", path.display()))?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("{}: destination has no parent directory", path.display()))?;
+    fs::create_dir_all(parent)
+        .map_err(|e| format!("{}: cannot create parent directory: {e}", parent.display()))?;
+    let mut temp = NamedTempFile::new_in(parent).map_err(|e| {
+        format!(
+            "{}: cannot create temporary file for atomic write: {e}",
+            path.display()
+        )
+    })?;
+    temp.write_all(contents)
+        .map_err(|e| format!("{}: cannot write temporary file: {e}", path.display()))?;
+    temp.as_file()
+        .sync_all()
+        .map_err(|e| format!("{}: cannot sync temporary file: {e}", path.display()))?;
     if overwrite {
-        temp.persist(path).map_err(|e| format!("{}: atomic replacement failed: {}", path.display(), e.error))?;
+        temp.persist(path)
+            .map_err(|e| format!("{}: atomic replacement failed: {}", path.display(), e.error))?;
     } else {
-        temp.persist_noclobber(path).map_err(|e| format!("{}: destination already exists or cannot be created: {}", path.display(), e.error))?;
+        temp.persist_noclobber(path).map_err(|e| {
+            format!(
+                "{}: destination already exists or cannot be created: {}",
+                path.display(),
+                e.error
+            )
+        })?;
     }
     Ok(())
 }
@@ -214,7 +288,8 @@ pub fn marker_path(root: &Path) -> PathBuf {
 
 pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let path = marker_path(root);
-    let canonical_root = root.canonicalize()
+    let canonical_root = root
+        .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
     let canonical_marker = path.canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance marker: {e}; run engcrate init or register the correct instance", path.display()))?;
@@ -224,36 +299,57 @@ pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let marker_type = fs::symlink_metadata(&path)
         .map_err(|e| format!("{}: cannot inspect instance marker: {e}", path.display()))?;
     if marker_type.file_type().is_symlink() {
-        return Err(format!("{}: instance marker must not be a symlink; replace it with a regular JSON file", path.display()));
+        return Err(format!(
+            "{}: instance marker must not be a symlink; replace it with a regular JSON file",
+            path.display()
+        ));
     }
     let text = fs::read_to_string(&path).map_err(|e| format!(
         "{}: cannot read instance marker: {e}; run engcrate init or register the correct instance", path.display()
     ))?;
-    let value: Value = serde_json::from_str(&text)
-        .map_err(|e| format!("{}: invalid JSON: {e}; restore a valid instance marker", path.display()))?;
-    validate_json_schema(&value, INSTANCE_SCHEMA, &path.display().to_string())
-        .map_err(|e| format!("{}; correct the marker to match schemas/instance.schema.json", e.join("\n")))?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| {
+        format!(
+            "{}: invalid JSON: {e}; restore a valid instance marker",
+            path.display()
+        )
+    })?;
+    validate_json_schema(&value, INSTANCE_SCHEMA, &path.display().to_string()).map_err(|e| {
+        format!(
+            "{}; correct the marker to match schemas/instance.schema.json",
+            e.join("\n")
+        )
+    })?;
     serde_json::from_value(value).map_err(|e| format!("{}: invalid marker: {e}", path.display()))
 }
 
 pub fn registry_path() -> Result<PathBuf, String> {
     #[cfg(target_os = "windows")]
     {
-        let base = std::env::var_os("APPDATA").map(PathBuf::from)
+        let base = std::env::var_os("APPDATA")
+            .map(PathBuf::from)
             .ok_or_else(|| "APPDATA is not set; cannot locate the Engcrate registry".to_string())?;
         return Ok(base.join("Engcrate").join("instances.json"));
     }
     #[cfg(target_os = "macos")]
     {
-        let home = std::env::var_os("HOME").map(PathBuf::from)
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
             .ok_or_else(|| "HOME is not set; cannot locate the Engcrate registry".to_string())?;
-        return Ok(home.join("Library").join("Application Support").join("Engcrate").join("instances.json"));
+        return Ok(home
+            .join("Library")
+            .join("Application Support")
+            .join("Engcrate")
+            .join("instances.json"));
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
-        let base = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from)
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .ok_or_else(|| "neither XDG_CONFIG_HOME nor HOME is set; cannot locate the Engcrate registry".to_string())?;
+            .ok_or_else(|| {
+                "neither XDG_CONFIG_HOME nor HOME is set; cannot locate the Engcrate registry"
+                    .to_string()
+            })?;
         Ok(base.join("engcrate").join("instances.json"))
     }
 }
@@ -261,13 +357,26 @@ pub fn registry_path() -> Result<PathBuf, String> {
 pub fn load_registry() -> Result<Registry, String> {
     let path = registry_path()?;
     if !path.exists() {
-        return Ok(Registry { registry_version: 1, active_instance_id: None, instances: Vec::new() });
+        return Ok(Registry {
+            registry_version: 1,
+            active_instance_id: None,
+            instances: Vec::new(),
+        });
     }
-    let text = fs::read_to_string(&path).map_err(|e| format!("{}: cannot read registry: {e}", path.display()))?;
-    let value: Value = serde_json::from_str(&text)
-        .map_err(|e| format!("{}: invalid registry JSON: {e}; move the file aside and re-register instances", path.display()))?;
-    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string())
-        .map_err(|e| format!("{}; correct the registry to match schemas/registry.schema.json", e.join("\n")))?;
+    let text = fs::read_to_string(&path)
+        .map_err(|e| format!("{}: cannot read registry: {e}", path.display()))?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| {
+        format!(
+            "{}: invalid registry JSON: {e}; move the file aside and re-register instances",
+            path.display()
+        )
+    })?;
+    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(|e| {
+        format!(
+            "{}; correct the registry to match schemas/registry.schema.json",
+            e.join("\n")
+        )
+    })?;
     let registry: Registry = serde_json::from_value(value)
         .map_err(|e| format!("{}: invalid registry structure: {e}", path.display()))?;
     let mut ids = std::collections::HashSet::new();
@@ -277,15 +386,26 @@ pub fn load_registry() -> Result<Registry, String> {
             return Err(format!("{}: registry path '{}' is not absolute; re-register the instance from its current location", path.display(), entry.path));
         }
         if !ids.insert(entry.instance_id.clone()) {
-            return Err(format!("{}: duplicate instance UUID {}; remove the duplicate registry entry", path.display(), entry.instance_id));
+            return Err(format!(
+                "{}: duplicate instance UUID {}; remove the duplicate registry entry",
+                path.display(),
+                entry.instance_id
+            ));
         }
         if !paths.insert(entry.path.clone()) {
-            return Err(format!("{}: duplicate instance path {}; keep only one registry entry", path.display(), entry.path));
+            return Err(format!(
+                "{}: duplicate instance path {}; keep only one registry entry",
+                path.display(),
+                entry.path
+            ));
         }
     }
     if let Some(active) = &registry.active_instance_id {
         if !ids.contains(active) {
-            return Err(format!("{}: active_instance_id does not exist in instances; select a registered instance", path.display()));
+            return Err(format!(
+                "{}: active_instance_id does not exist in instances; select a registered instance",
+                path.display()
+            ));
         }
     }
     Ok(registry)
@@ -293,26 +413,43 @@ pub fn load_registry() -> Result<Registry, String> {
 
 pub fn save_registry(registry: &Registry) -> Result<(), String> {
     let path = registry_path()?;
-    let value = serde_json::to_value(registry).map_err(|e| format!("cannot serialize registry: {e}"))?;
-    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(|e| e.join("\n"))?;
-    let bytes = serde_json::to_vec_pretty(&value).map_err(|e| format!("cannot serialize registry: {e}"))?;
+    let value =
+        serde_json::to_value(registry).map_err(|e| format!("cannot serialize registry: {e}"))?;
+    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string())
+        .map_err(|e| e.join("\n"))?;
+    let bytes =
+        serde_json::to_vec_pretty(&value).map_err(|e| format!("cannot serialize registry: {e}"))?;
     atomic_write(&path, &bytes, true)
 }
 
 pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceMarker, String> {
-    let root = root.canonicalize().map_err(|e| format!("{}: cannot resolve instance path: {e}", root.display()))?;
+    let root = root
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance path: {e}", root.display()))?;
     let marker = load_marker(&root)?;
     let mut registry = load_registry()?;
     let path_string = root.to_string_lossy().to_string();
-    if let Some(other) = registry.instances.iter().find(|entry| entry.path == path_string && entry.instance_id != marker.instance_id) {
+    if let Some(other) = registry
+        .instances
+        .iter()
+        .find(|entry| entry.path == path_string && entry.instance_id != marker.instance_id)
+    {
         return Err(format!("{}: this path is already registered under UUID {}; verify the marker and resolve the stale registry entry before registering again", root.display(), other.instance_id));
     }
-    if let Some(entry) = registry.instances.iter_mut().find(|e| e.instance_id == marker.instance_id) {
+    if let Some(entry) = registry
+        .instances
+        .iter_mut()
+        .find(|e| e.instance_id == marker.instance_id)
+    {
         entry.path = path_string;
-        if label.is_some() { entry.label = label; }
+        if label.is_some() {
+            entry.label = label;
+        }
     } else {
         registry.instances.push(RegistryEntry {
-            instance_id: marker.instance_id.clone(), path: path_string, label,
+            instance_id: marker.instance_id.clone(),
+            path: path_string,
+            label,
         });
     }
     save_registry(&registry)?;
@@ -321,22 +458,46 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
 
 fn resolve_registered(value: &str) -> Result<ResolvedInstance, String> {
     let registry = load_registry()?;
-    let entry = registry.instances.iter().find(|e| e.instance_id == value)
-        .ok_or_else(|| format!("instance UUID {value} is not registered; run engcrate instance register <PATH>"))?;
-    let root = PathBuf::from(&entry.path).canonicalize()
-        .map_err(|e| format!("registered instance path {} is unavailable: {e}; re-register the moved instance", entry.path))?;
+    let entry = registry
+        .instances
+        .iter()
+        .find(|e| e.instance_id == value)
+        .ok_or_else(|| {
+            format!(
+                "instance UUID {value} is not registered; run engcrate instance register <PATH>"
+            )
+        })?;
+    let root = PathBuf::from(&entry.path).canonicalize().map_err(|e| {
+        format!(
+            "registered instance path {} is unavailable: {e}; re-register the moved instance",
+            entry.path
+        )
+    })?;
     let marker = load_marker(&root)?;
     if marker.instance_id != value {
-        return Err(format!("{}: marker UUID {} does not match registry UUID {}; re-register this instance", root.display(), marker.instance_id, value));
+        return Err(format!(
+            "{}: marker UUID {} does not match registry UUID {}; re-register this instance",
+            root.display(),
+            marker.instance_id,
+            value
+        ));
     }
-    Ok(ResolvedInstance { root, marker, source: "registry UUID" })
+    Ok(ResolvedInstance {
+        root,
+        marker,
+        source: "registry UUID",
+    })
 }
 
 fn resolve_path(path: &Path, source: &'static str) -> Result<ResolvedInstance, String> {
     let root = path.canonicalize()
         .map_err(|e| format!("{}: selected instance path is unavailable: {e}; correct the path or register the instance again", path.display()))?;
     let marker = load_marker(&root)?;
-    Ok(ResolvedInstance { root, marker, source })
+    Ok(ResolvedInstance {
+        root,
+        marker,
+        source,
+    })
 }
 
 pub fn resolve_instance(explicit: Option<&str>, cwd: &Path) -> Result<ResolvedInstance, String> {
@@ -359,7 +520,9 @@ pub fn resolve_instance(explicit: Option<&str>, cwd: &Path) -> Result<ResolvedIn
     }
     let mut current = Some(cwd);
     while let Some(dir) = current {
-        if marker_path(dir).is_file() { return resolve_path(dir, "nearest ancestor marker"); }
+        if marker_path(dir).is_file() {
+            return resolve_path(dir, "nearest ancestor marker");
+        }
         current = dir.parent();
     }
     let registry = load_registry()?;
@@ -371,31 +534,61 @@ pub fn resolve_instance(explicit: Option<&str>, cwd: &Path) -> Result<ResolvedIn
     Err("no active Engcrate instance found; run engcrate init <PATH>, or engcrate instance register <PATH> followed by engcrate instance use <UUID>".to_string())
 }
 
-pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<Option<PathBuf>, String> {
+pub fn safe_relative_target(
+    root: &Path,
+    source: &Path,
+    target: &str,
+) -> Result<Option<PathBuf>, String> {
     let trimmed = target.trim();
-    if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("http://")
-        || trimmed.starts_with("https://") || trimmed.starts_with("mailto:") || trimmed.starts_with("data:")
-    { return Ok(None); }
+    if trimmed.is_empty()
+        || trimmed.starts_with('#')
+        || trimmed.starts_with("http://")
+        || trimmed.starts_with("https://")
+        || trimmed.starts_with("mailto:")
+        || trimmed.starts_with("data:")
+    {
+        return Ok(None);
+    }
     if trimmed.starts_with("file:") {
         return Err(format!("{}: file URI '{}' is machine-specific; replace it with a relative link inside the instance", source.display(), target));
     }
     let link = trimmed.trim_matches('<').trim_matches('>');
-    let link = link.split('#').next().unwrap_or(link).split('?').next().unwrap_or(link);
-    if link.is_empty() { return Ok(None); }
+    let link = link
+        .split('#')
+        .next()
+        .unwrap_or(link)
+        .split('?')
+        .next()
+        .unwrap_or(link);
+    if link.is_empty() {
+        return Ok(None);
+    }
     let relative = Path::new(link);
     let bytes = link.as_bytes();
     let has_windows_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
     let is_unc_path = link.starts_with("\\\\");
-    if relative.is_absolute() || has_windows_drive || is_unc_path
-        || relative.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir)) {
+    if relative.is_absolute()
+        || has_windows_drive
+        || is_unc_path
+        || relative
+            .components()
+            .any(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
+    {
         return Err(format!("{}: absolute Markdown link '{}' is not portable; use a relative path inside the instance", source.display(), target));
     }
-    let canonical_root = root.canonicalize()
+    let canonical_root = root
+        .canonicalize()
         .map_err(|e| format!("{}: cannot canonicalize instance root: {e}", root.display()))?;
-    let source_parent = source.parent().unwrap_or(root).canonicalize()
+    let source_parent = source
+        .parent()
+        .unwrap_or(root)
+        .canonicalize()
         .map_err(|e| format!("{}: cannot resolve source directory: {e}", source.display()))?;
     if !source_parent.starts_with(&canonical_root) {
-        return Err(format!("{}: source file is outside the instance root", source.display()));
+        return Err(format!(
+            "{}: source file is outside the instance root",
+            source.display()
+        ));
     }
     let mut candidate = source_parent;
     for component in relative.components() {
@@ -403,7 +596,10 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
             Component::Normal(part) => candidate.push(part),
             Component::CurDir => {}
             Component::ParentDir => {
-                if candidate == canonical_root || !candidate.pop() || !candidate.starts_with(&canonical_root) {
+                if candidate == canonical_root
+                    || !candidate.pop()
+                    || !candidate.starts_with(&canonical_root)
+                {
                     return Err(format!("{}: Markdown link '{}' escapes the instance root; keep linked files inside the instance", source.display(), target));
                 }
             }
@@ -412,15 +608,19 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
     }
     let mut existing = candidate.as_path();
     while !existing.exists() {
-        existing = existing.parent().ok_or_else(|| format!("{}: cannot resolve relative link", source.display()))?;
+        existing = existing
+            .parent()
+            .ok_or_else(|| format!("{}: cannot resolve relative link", source.display()))?;
     }
-    let canonical_existing = existing.canonicalize()
+    let canonical_existing = existing
+        .canonicalize()
         .map_err(|e| format!("{}: cannot resolve link target: {e}", candidate.display()))?;
     if !canonical_existing.starts_with(&canonical_root) {
         return Err(format!("{}: Markdown link '{}' escapes the instance root through a symlink; keep linked files inside the instance", source.display(), target));
     }
     if candidate.exists() {
-        let canonical_target = candidate.canonicalize()
+        let canonical_target = candidate
+            .canonicalize()
             .map_err(|e| format!("{}: cannot resolve link target: {e}", candidate.display()))?;
         if !canonical_target.starts_with(&canonical_root) {
             return Err(format!("{}: Markdown link '{}' escapes the instance root through a symlink; keep linked files inside the instance", source.display(), target));
@@ -459,7 +659,13 @@ fn markdown_targets(text: &str) -> Vec<String> {
                     targets.push(destination[1..end + 1].to_string());
                 }
             } else {
-                targets.push(destination.split_whitespace().next().unwrap_or("").to_string());
+                targets.push(
+                    destination
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .to_string(),
+                );
             }
         }
     }
@@ -467,18 +673,29 @@ fn markdown_targets(text: &str) -> Vec<String> {
 }
 
 fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
-    let entries = fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
+    let entries =
+        fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
     for entry in entries {
-        let entry = entry.map_err(|e| format!("{}: cannot read directory entry: {e}", dir.display()))?;
+        let entry =
+            entry.map_err(|e| format!("{}: cannot read directory entry: {e}", dir.display()))?;
         let path = entry.path();
-        let file_type = entry.file_type().map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
-        if file_type.is_symlink() { continue; }
+        let file_type = entry
+            .file_type()
+            .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
+        if file_type.is_symlink() {
+            continue;
+        }
         if file_type.is_dir() {
             let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") { continue; }
-            if matches!(name, ".engcrate" | ".obsidian" | "templates") { continue; }
+            if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") {
+                continue;
+            }
+            if matches!(name, ".engcrate" | ".obsidian" | "templates") {
+                continue;
+            }
             walk_markdown(root, &path, files)?;
-        } else if file_type.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("md") {
+        } else if file_type.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("md")
+        {
             files.push(path);
         }
     }
@@ -488,7 +705,8 @@ fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()
 pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, String> {
     let mut report = ValidationReport::default();
     let marker = load_marker(root)?;
-    let marker_value = serde_json::to_value(marker).map_err(|e| format!("cannot serialize marker: {e}"))?;
+    let marker_value =
+        serde_json::to_value(marker).map_err(|e| format!("cannot serialize marker: {e}"))?;
     if let Err(errors) = validate_json_schema(&marker_value, INSTANCE_SCHEMA, "instance marker") {
         report.errors.extend(errors);
     }
@@ -496,7 +714,8 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
     walk_markdown(root, root, &mut files)?;
     for path in files {
         report.checked_files += 1;
-        let text = fs::read_to_string(&path).map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?;
+        let text = fs::read_to_string(&path)
+            .map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?;
         match parse_frontmatter(&text, &path) {
             Ok(parsed) => {
                 report.errors.extend(validate_document(&parsed, &path));
@@ -515,19 +734,25 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
         }
     }
     if strict && !report.warnings.is_empty() {
-        report.errors.extend(report.warnings.drain(..).map(|w| format!("strict: {w}")));
+        report
+            .errors
+            .extend(report.warnings.drain(..).map(|w| format!("strict: {w}")));
     }
     Ok(report)
 }
 
 pub fn title_from_slug(slug: &str) -> String {
-    slug.split('-').filter(|part| !part.is_empty()).map(|part| {
-        let mut chars = part.chars();
-        match chars.next() {
-            Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
-            None => String::new(),
-        }
-    }).collect::<Vec<_>>().join(" ")
+    slug.split('-')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[cfg(test)]
@@ -537,8 +762,13 @@ mod tests {
 
     #[test]
     fn extracts_inline_and_reference_style_markdown_targets() {
-        let targets = markdown_targets("[inline](docs/one.md)\n[space](<docs/two file.md>)\n[ref]: docs/three.md");
-        assert_eq!(targets, vec!["docs/one.md", "docs/two file.md", "docs/three.md"]);
+        let targets = markdown_targets(
+            "[inline](docs/one.md)\n[space](<docs/two file.md>)\n[ref]: docs/three.md",
+        );
+        assert_eq!(
+            targets,
+            vec!["docs/one.md", "docs/two file.md", "docs/three.md"]
+        );
     }
 
     #[test]
@@ -582,7 +812,8 @@ mod tests {
         let root = temp.path().join("root");
         fs::create_dir_all(root.join("inbox")).unwrap();
         let source = root.join("inbox/note.md");
-        let error = safe_relative_target(&root, &source, r"C:\Users\someone\secret.md").unwrap_err();
+        let error =
+            safe_relative_target(&root, &source, r"C:\Users\someone\secret.md").unwrap_err();
         assert!(error.contains("absolute Markdown link"));
     }
 
@@ -617,7 +848,8 @@ mod tests {
         std::os::unix::fs::symlink(&outside, root.join("notes/escape.md")).unwrap();
         #[cfg(windows)]
         std::os::windows::fs::symlink_file(&outside, root.join("notes/escape.md")).unwrap();
-        let error = safe_relative_target(&root, &root.join("notes/source.md"), "escape.md").unwrap_err();
+        let error =
+            safe_relative_target(&root, &root.join("notes/source.md"), "escape.md").unwrap_err();
         assert!(error.contains("escapes the instance root"));
     }
 }
