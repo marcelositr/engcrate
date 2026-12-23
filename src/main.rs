@@ -844,7 +844,22 @@ fn main_result() -> Result<(), String> {
                 println!("Registered instance {}", marker.instance_id);
             }
             Some("list") => {
-                let registry = load_registry()?;
+                let registry = match load_registry() {
+                    Ok(registry) => registry,
+                    Err(error) => {
+                        if json_output {
+                            println!(
+                                "{}",
+                                json!({
+                                    "registry": null,
+                                    "error": error,
+                                    "suggested_action": "Correct the registry JSON/schema or re-register the affected instance."
+                                })
+                            );
+                        }
+                        return Err(error);
+                    }
+                };
                 if json_output {
                     println!(
                         "{}",
@@ -891,7 +906,24 @@ fn main_result() -> Result<(), String> {
             Some("current") => {
                 let cwd = env::current_dir()
                     .map_err(|e| format!("cannot read current directory: {e}"))?;
-                let resolved = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+                let resolved = match resolve_instance(explicit_instance.as_deref(), &cwd) {
+                    Ok(instance) => instance,
+                    Err(error) => {
+                        if json_output {
+                            println!(
+                                "{}",
+                                json!({
+                                    "instance_id": null,
+                                    "path": null,
+                                    "source": null,
+                                    "error": error,
+                                    "suggested_action": "Run engcrate init <PATH>, or register an existing instance and select it with engcrate instance use <UUID>."
+                                })
+                            );
+                        }
+                        return Err(error);
+                    }
+                };
                 if json_output {
                     println!(
                         "{}",
@@ -911,8 +943,40 @@ fn main_result() -> Result<(), String> {
         "today" => {
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
-            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
-            let report = command_today(&instance.root)?;
+            let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
+                Ok(instance) => instance,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "captures": [],
+                                "active_projects": [],
+                                "warnings": [],
+                                "error": error
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
+            let report = match command_today(&instance.root) {
+                Ok(report) => report,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "captures": [],
+                                "active_projects": [],
+                                "warnings": [],
+                                "error": error
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
             if json_output {
                 println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
             } else {
@@ -1001,11 +1065,47 @@ fn main_result() -> Result<(), String> {
         "project" if args.get(1).map(String::as_str) == Some("status") => {
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
-            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
             let slug = args
                 .get(2)
                 .ok_or_else(|| "usage: engcrate project status <slug> [--json]".to_string())?;
-            let report = command_project_status(&instance.root, slug)?;
+            let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
+                Ok(instance) => instance,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "project": slug,
+                                "path": null,
+                                "title": null,
+                                "body": null,
+                                "error": error,
+                                "suggested_action": "Select a valid instance with --instance, ENGCRATE_INSTANCE, or the instance registry."
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
+            let report = match command_project_status(&instance.root, slug) {
+                Ok(report) => report,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "project": slug,
+                                "path": null,
+                                "title": null,
+                                "body": null,
+                                "error": error,
+                                "suggested_action": "Check the project slug and restore a regular, schema-valid projects/<slug>/state.md."
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
             if json_output {
                 println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
             } else {
@@ -1053,7 +1153,25 @@ fn main_result() -> Result<(), String> {
         "validate" => {
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
-            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
+                Ok(instance) => instance,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "checked_files": 0,
+                                "errors": [error],
+                                "warnings": [],
+                                "valid": false
+                            })
+                        );
+                    } else {
+                        println!("error: {error}");
+                    }
+                    return Err(error);
+                }
+            };
             let report = match validate_instance(&instance.root, strict) {
                 Ok(report) => report,
                 Err(error) => {
