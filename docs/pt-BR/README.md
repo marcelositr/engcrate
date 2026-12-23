@@ -10,7 +10,7 @@ Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 deriv
 
 Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`. Estrutura: `inbox/`, `projects/<slug>/state.md`, `decisions/`, `notes/`, `reference/maps/`, `archive/`, `attachments/`, `templates/`, `AGENTS.md` e `README.md`. Nomes kebab-case ASCII; títulos no idioma do usuário; links Markdown relativos.
 
-CLI implementada nas Fases 1 a 3: `init`, `capture`, `today`, `instance register/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `export`, `import`, `upgrade`, `mcp`, `version`. MCP 1.0 é local, stdio, somente leitura e limitado à raiz da instância.
+CLI: `init`, `capture`, `today`, `instance register/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `export`, `import`, `upgrade`, `mcp`, `version`. MCP 1.0 é local, stdio, somente leitura e limitado à raiz da instância.
 
 Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, sincronização remota, HTTP público, embeddings, telemetria, criptografia, classificação automática e escrita por agentes. Linux, macOS e Windows desde beta. Software MIT; notas pertencem ao autor.
 
