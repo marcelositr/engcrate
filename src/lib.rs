@@ -154,7 +154,11 @@ pub fn validate_json_schema(
         })
         .should_validate_formats(true)
         .build(&schema)
-        .map_err(|e| vec![format!("{label}: could not compile Draft 2020-12 schema: {e}")])?;
+        .map_err(|e| {
+            vec![format!(
+                "{label}: could not compile Draft 2020-12 schema: {e}"
+            )]
+        })?;
     let errors: Vec<String> = validator
         .iter_errors(instance)
         .map(|error| format!("{label}: {error}"))
