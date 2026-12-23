@@ -14,7 +14,7 @@ fn fail(message: impl AsRef<str>) -> ! {
 
 fn usage() {
     println!(
-        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list\n  instance use <UUID>\n  instance current\n\nGlobal option: --instance <PATH|UUID>",
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n\nGlobal option: --instance <PATH|UUID>",
         env!("CARGO_PKG_VERSION")
     );
 }
