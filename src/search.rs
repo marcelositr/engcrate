@@ -319,14 +319,22 @@ fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
             ));
         }
         Ok(_) => {
-            if let Ok(connection) = Connection::open(&database) {
-                connection
-                    .busy_timeout(std::time::Duration::from_secs(10))
-                    .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
-                if database_is_compatible(&connection)? {
-                    return Ok((connection, false, warnings));
+            match Connection::open(&database) {
+                Ok(connection) => {
+                    connection
+                        .busy_timeout(std::time::Duration::from_secs(10))
+                        .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+                    if database_is_compatible(&connection)? {
+                        return Ok((connection, false, warnings));
+                    }
+                    drop(connection);
                 }
-                drop(connection);
+                Err(error) if is_database_busy(&error) => {
+                    return Err(format!(
+                        "search index is currently busy: {error}; retry after the other Engcrate operation finishes"
+                    ));
+                }
+                Err(_) => {}
             }
             remove_database_files(&database)?;
             warnings.push(format!(
