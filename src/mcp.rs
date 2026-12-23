@@ -183,8 +183,7 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
             };
             knowledge::ensure_validation_budget(root)?;
             let report = validate_instance(root, strict)?;
-            let root_prefix = format!("{}{}", root.display(), std::path::MAIN_SEPARATOR);
-            let errors: Vec<String> = report
+                    let errors: Vec<String> = report
                 .errors
                 .into_iter()
                 .map(|message| message.replace(root.display().to_string().as_str(), "."))
