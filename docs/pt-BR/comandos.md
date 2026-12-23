@@ -1,6 +1,6 @@
 # Comandos implementados nas Fases 1, 2 e 3
 
-Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca e índice derivado foram implementados na Fase 3; MCP permanece na Fase 4.
+Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca e índice derivado foram integrados na Fase 3. O comando MCP da Fase 4 está implementado na branch atual.
 
 ## Comandos
 
@@ -20,6 +20,8 @@ Este documento cobre os comandos implementados e seus contratos de saída humana
 - `validate [--strict] [--json]`: valida schemas dos documentos, campos obrigatórios, consistência entre tipo e diretório, nomes kebab-case, links relativos, caminhos reservados, localização/nomes de anexos e padrões heurísticos de segredo. Achados de segredo informam somente caminho, linha e categoria, nunca o valor. Destinos relativos ausentes e possíveis segredos são avisos; `--strict` promove avisos a erros. Não grava na instância.
 - `doctor [--json]`: informa caminho, estado e validade do registro, quantidade de instâncias, UUID padrão e explica qual instância foi selecionada e por qual origem. Problemas incluem causa e correção sugerida.
 - `version [--json]`: informa a versão do produto, a versão do formato de conteúdo e a versão interna independente `index_schema_version` (atualmente `2`).
+
+- `mcp`: inicia o servidor MCP local, somente leitura via stdio. O processo resolve uma instância ativa na inicialização e expõe somente as oito ferramentas de leitura documentadas. Veja o [contrato do servidor MCP](mcp.md).
 
 Qualquer comando pode receber `--instance <CAMINHO|UUID>` antes do comando. Essa opção substitui `ENGCRATE_INSTANCE`, a descoberta pelo diretório ancestral e o padrão do registro. Seleção explícita ou variável de ambiente inválida falha sem fallback silencioso.
 
