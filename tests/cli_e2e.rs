@@ -23,6 +23,9 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     assert!(vault.join("AGENTS.md").is_file());
     assert!(vault.join("README.md").is_file());
     assert!(vault.join(".engcrate/instance.json").is_file());
+    let initial_registry = run(bin, temp.path(), &config, &["instance", "list", "--json"]);
+    assert!(initial_registry.status.success());
+    assert!(!String::from_utf8_lossy(&initial_registry.stdout).contains("active_instance_id"));
     assert!(std::fs::read_to_string(vault.join(".gitignore")).unwrap().contains(".obsidian/"));
     for name in ["capture", "project-state", "decision", "project-note", "reference", "map", "runbook", "postmortem"] {
         assert!(vault.join(format!("templates/{name}.md")).is_file(), "missing template {name}");
