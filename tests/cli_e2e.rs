@@ -585,3 +585,52 @@ fn doctor_detects_stale_registered_instance_entry() {
     assert_eq!(report["resolution"]["resolved"], true);
     assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
 }
+
+
+#[test]
+fn read_commands_keep_json_parseable_when_instance_or_project_resolution_fails() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    let missing_today = run(&bin, temp.path(), &config, &["today", "--json"]);
+    assert!(!missing_today.status.success());
+    let today_json: serde_json::Value = serde_json::from_slice(&missing_today.stdout).unwrap();
+    assert!(today_json["error"].as_str().unwrap().contains("no active Engcrate instance"));
+
+    let missing_project = run(
+        &bin,
+        &vault,
+        &config,
+        &["project", "status", "does-not-exist", "--json"],
+    );
+    assert!(!missing_project.status.success());
+    let project_json: serde_json::Value = serde_json::from_slice(&missing_project.stdout).unwrap();
+    assert_eq!(project_json["project"], "does-not-exist");
+    assert!(project_json["error"].as_str().unwrap().contains("does not exist"));
+    assert!(project_json["suggested_action"].as_str().is_some());
+
+    let missing_instance = run(
+        &bin,
+        temp.path(),
+        &config,
+        &[
+            "--instance",
+            temp.path().join("missing-root").to_str().unwrap(),
+            "instance",
+            "current",
+            "--json",
+        ],
+    );
+    assert!(!missing_instance.status.success());
+    let instance_json: serde_json::Value =
+        serde_json::from_slice(&missing_instance.stdout).unwrap();
+    assert!(instance_json["error"].as_str().is_some());
+    assert!(instance_json["suggested_action"].as_str().is_some());
+}
