@@ -23,19 +23,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Format Rust sources for review
-        run: cargo fmt --all
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Upload rustfmt-formatted source snapshot
-        if: matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v6
-        with:
-          name: phase-1-formatted-source
-          path: |
-            src/lib.rs
-            src/main.rs
-            tests/*.rs
       - name: Run unit, golden and CLI integration tests
         shell: bash
         run: |
