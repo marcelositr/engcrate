@@ -1347,8 +1347,12 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
     if strict && !report.warnings.is_empty() {
         report
             .errors
-            .extend(report.warnings.drain(..).map(|w| format!("strict: {w}")));
+            .extend(report.warnings.drain(..).map(|warning| format!("strict: {warning}")));
     }
+    report.errors.sort();
+    report.errors.dedup();
+    report.warnings.sort();
+    report.warnings.dedup();
     Ok(report)
 }
 
