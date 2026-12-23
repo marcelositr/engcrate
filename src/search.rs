@@ -52,6 +52,7 @@ pub struct SearchReport {
     pub doc_type: Option<String>,
     pub limit: usize,
     pub indexed_documents: usize,
+    pub skipped_documents: usize,
     pub updated_documents: usize,
     pub removed_documents: usize,
     pub index_rebuilt: bool,
@@ -866,10 +867,11 @@ pub fn run_search(
     let expression = match_expression(query)?;
     validate_filters(project, doc_type, limit)?;
 
-    let (documents, mut warnings, _skipped_documents) = collect_search_documents(root)?;
     let (mut connection, index_rebuilt, index_warnings) = open_index(root)?;
+    let (documents, mut warnings, skipped_documents, valid_paths) =
+        collect_search_documents(root, &connection, false)?;
     warnings.extend(index_warnings);
-    let stats = sync_index(&mut connection, &documents, false)?;
+    let stats = sync_index(&mut connection, &documents, &valid_paths, false)?;
 
     let mut statement = connection
         .prepare(
@@ -919,6 +921,7 @@ pub fn run_search(
         doc_type: doc_type.map(str::to_string),
         limit,
         indexed_documents: stats.indexed_documents,
+        skipped_documents,
         updated_documents: stats.updated_documents,
         removed_documents: stats.removed_documents,
         index_rebuilt,
@@ -928,10 +931,11 @@ pub fn run_search(
 }
 
 pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
-    let (documents, mut warnings, skipped_documents) = collect_search_documents(root)?;
     let (mut connection, _was_created_or_repaired, index_warnings) = open_index(root)?;
+    let (documents, mut warnings, skipped_documents, valid_paths) =
+        collect_search_documents(root, &connection, true)?;
     warnings.extend(index_warnings);
-    let stats = sync_index(&mut connection, &documents, true)?;
+    let stats = sync_index(&mut connection, &documents, &valid_paths, true)?;
     warnings.sort();
     warnings.dedup();
 
