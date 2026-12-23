@@ -171,7 +171,13 @@ pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
 
 fn read_project_state_with_limit(root: &Path, project: &str, maximum: u64) -> Result<Value, String> {
     valid_slug(project, "project")?;
-    let _project_dir = resolve_project_directory(root, project)?;
+    let project_dir = resolve_project_directory(root, project)?;
+    let state_path = project_dir.join("state.md");
+    let state_metadata = fs::symlink_metadata(&state_path)
+        .map_err(|error| format!("project state is unavailable: {error}"))?;
+    if state_metadata.file_type().is_symlink() || !state_metadata.is_file() {
+        return Err("project state must be a regular file, not a symlink".to_string());
+    }
     let note = read_note_with_limit(root, &format!("projects/{project}/state.md"), maximum)?;
     if note["type"] != "project-state"
         || note["project"].as_str() != Some(project)
