@@ -1036,7 +1036,7 @@ fn validate_managed_directory(root: &Path, directory: &Path, report: &mut Valida
             }
         }
         _ => report.errors.push(format!(
-            "{}: directory is outside the approved content layout; use inbox/, projects/<slug>/{decisions,notes}/, reference/maps/ or archive/",
+            "{}: directory is outside the approved content layout; use inbox/, projects/<slug>/decisions/, projects/<slug>/notes/, reference/maps/ or archive/",
             directory.display()
         )),
     }
