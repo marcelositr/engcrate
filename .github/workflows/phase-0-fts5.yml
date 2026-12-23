@@ -1,6 +1,6 @@
 name: Phase 0 FTS5 feasibility
 
-# Manual-only: no push, pull_request, schedule, or other automatic triggers.
+# Manual-only: do not add automatic triggers without an explicit owner request.
 on:
   workflow_dispatch: {}
 
