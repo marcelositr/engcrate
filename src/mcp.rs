@@ -17,13 +17,6 @@ fn server_meta() -> Value {
     })
 }
 
-fn result_meta() -> Value {
-    json!({
-        "resultType": "complete",
-        "_meta": server_meta()
-    })
-}
-
 fn error_response(id: Value, code: i64, message: &str, data: Option<Value>) -> Value {
     let mut error = json!({"code":code,"message":message});
     if let Some(data) = data {
