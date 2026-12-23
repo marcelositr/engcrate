@@ -878,9 +878,18 @@ fn print_doctor(report: &serde_json::Value) {
             }
         }
     }
-    if !report["registry"]["error"].is_null() {
-        println!("Registry problem: {}", report["registry"]["error"].as_str().unwrap_or("invalid registry"));
-        println!("Suggested correction: {}", report["registry"]["suggested_action"].as_str().unwrap_or("repair the registry"));
+    if !report["registry"]["error"].is_null()
+        || report["registry"]["state"].as_str() == Some("missing")
+    {
+        println!(
+            "Registry problem: {}",
+            report["registry"]["error"]
+                .as_str()
+                .unwrap_or("registry file is missing")
+        );
+        if let Some(action) = report["registry"]["suggested_action"].as_str() {
+            println!("Suggested correction: {action}");
+        }
     }
     if report["resolution"]["resolved"] == true {
         println!("Resolved instance: {}", report["resolution"]["instance_path"].as_str().unwrap_or(""));
