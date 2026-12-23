@@ -1,11 +1,8 @@
 name: Phase 1 template and core
 
+# Manual-only: no push, pull_request, schedule, or other automatic triggers.
 on:
-  push:
-    branches: [phase-1-template-core]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 permissions:
   contents: read
