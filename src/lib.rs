@@ -357,8 +357,11 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
     if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("http://")
         || trimmed.starts_with("https://") || trimmed.starts_with("mailto:") || trimmed.starts_with("data:")
     { return Ok(None); }
-    let mut link = trimmed.trim_matches('<').trim_matches('>');
-    link = link.split_whitespace().next().unwrap_or(link);
+    let link = if trimmed.starts_with('<') {
+        trimmed.strip_prefix('<').and_then(|s| s.strip_suffix('>')).unwrap_or(trimmed)
+    } else {
+        trimmed.split_whitespace().next().unwrap_or(trimmed)
+    };
     let link = link.split('#').next().unwrap_or(link).split('?').next().unwrap_or(link);
     if link.is_empty() { return Ok(None); }
     let relative = Path::new(link);
@@ -408,15 +411,35 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
 
 fn markdown_targets(text: &str) -> Vec<String> {
     let mut targets = Vec::new();
-    let mut rest = text;
-    while let Some(start) = rest.find("](") {
-        rest = &rest[start + 2..];
-        if let Some(end) = rest.find(')') {
-            let raw = rest[..end].trim();
-            let target = raw.strip_prefix('<').and_then(|s| s.strip_suffix('>')).unwrap_or(raw);
-            targets.push(target.split_whitespace().next().unwrap_or("").to_string());
-            rest = &rest[end + 1..];
-        } else { break; }
+    for line in text.lines() {
+        let mut rest = line;
+        while let Some(start) = rest.find("](") {
+            rest = &rest[start + 2..];
+            if let Some(after_open) = rest.strip_prefix('<') {
+                if let Some(end) = after_open.find('>') {
+                    targets.push(after_open[..end].to_string());
+                    rest = &after_open[end + 1..];
+                    continue;
+                }
+            }
+            if let Some(end) = rest.find(')') {
+                let raw = rest[..end].trim();
+                targets.push(raw.split_whitespace().next().unwrap_or("").to_string());
+                rest = &rest[end + 1..];
+            } else {
+                break;
+            }
+        }
+        if let Some((_, destination)) = line.split_once("]: ") {
+            let destination = destination.trim();
+            if destination.starts_with('<') {
+                if let Some(end) = destination[1..].find('>') {
+                    targets.push(destination[1..end + 1].to_string());
+                }
+            } else {
+                targets.push(destination.split_whitespace().next().unwrap_or("").to_string());
+            }
+        }
     }
     targets
 }
