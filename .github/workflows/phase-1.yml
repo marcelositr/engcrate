@@ -1,0 +1,65 @@
+name: Phase 1 template and core
+
+# Manual-only: no push, pull_request, schedule, or other automatic triggers.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust core / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Build release binary
+        run: cargo build --release
+      - name: Install CLI into isolated prefix
+        run: cargo install --path . --root target/phase-1-install --force
+      - name: Select installed binary for CLI acceptance test
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            echo "ENGCRATE_TEST_INSTALLED_BIN=$(cygpath -m "$GITHUB_WORKSPACE/target/phase-1-install/bin/engcrate.exe")" >> "$GITHUB_ENV"
+          else
+            echo "ENGCRATE_TEST_INSTALLED_BIN=$GITHUB_WORKSPACE/target/phase-1-install/bin/engcrate" >> "$GITHUB_ENV"
+          fi
+      - name: Run unit, golden and installed CLI integration tests
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --all-targets -- --nocapture 2>&1 | tee phase-1-test-output.txt
+      - name: Installed binary smoke
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            ./target/phase-1-install/bin/engcrate.exe --help
+          else
+            ./target/phase-1-install/bin/engcrate --help
+          fi
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Revalidate Phase 0 schemas and fictitious examples
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-phase0.txt
+          python scripts/validate_phase0.py
+      - name: Upload platform test evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: phase-1-tests-${{ matrix.os }}
+          path: |
+            phase-1-test-output.txt
+            Cargo.lock
+          if-no-files-found: warn

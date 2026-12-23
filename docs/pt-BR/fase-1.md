@@ -1,0 +1,130 @@
+# Fase 1 — template e núcleo
+
+**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. Todos os commits adicionados depois do head de código auditado alteram somente a documentação; nenhum modifica o código do produto. A validação Windows/macOS permanece adiada para a matriz pré-beta. O PR #2 não foi mergeado.
+
+**Decisão sobre validação multiplataforma (decisão do responsável, 23/12/2026):** a prova de Windows e macOS foi adiada intencionalmente até o fim do ciclo de desenvolvimento, antes do beta, quando será executada uma única matriz completa Linux/macOS/Windows, somente após pedido explícito. A auditoria da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real de execução local em Linux feita pelo usuário, registrada abaixo. A ausência de uma execução de CI **não** representa aprovação em Windows, macOS ou nas três plataformas. Windows/macOS continuam sem validação; esse risco foi assumido expressamente pelo responsável, sem alegação de compatibilidade comprovada.
+
+Os dois workflows do repositório agora são exclusivamente manuais (workflow_dispatch): os gatilhos de push, pull request e outros disparos automáticos foram removidos. Nenhum workflow deve ser disparado sem pedido explícito do responsável. A matriz completa das três plataformas permanece configurada no workflow da Fase 1 para a única validação antes do beta.
+
+Requisitos de portabilidade para todo o desenvolvimento restante:
+- Usar os tipos e métodos de caminho da biblioteca padrão Rust, como Path, PathBuf, join e components. Não montar caminhos concatenando strings nem presumir que o separador é barra.
+- Não presumir bits de permissão Unix, comportamento exclusivo de POSIX ou semântica de metadados específica de Unix.
+- Não depender de parsing, expansão, aspas ou operadores de shell. Quando precisar iniciar um subprocesso, usar a API de processos com argumentos explícitos, sem presumir um shell.
+- Manter comportamentos inevitavelmente específicos de sistema operacional estreitos e explícitos, com testes próprios. Esses requisitos orientam o desenvolvimento; não provam que Windows ou macOS já funcionam.
+
+A auditoria do Muçarelo foi concluída e aprovou a Fase 1 no head de implementação `d0aa701`, considerando a revisão do código e a prova real do usuário no Linux. O head atual da branch é `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`; os dois commits posteriores ao código auditado alteraram somente a documentação deste relatório. Nenhum workflow de CI foi disparado. Não fazer merge do PR #2 sem instrução explícita do responsável pelo repositório.
+
+## Parecer da auditoria do Muçarelo
+
+O Muçarelo revisou o head de implementação `d0aa701` junto com a prova local bem-sucedida do usuário no Linux e aprovou a Fase 1. O parecer confirmou que o escopo combinado foi respeitado, que a captura e as propriedades de segurança estavam no lugar, que os gatilhos automáticos da CI foram desativados e que o adiamento de Windows/macOS foi registrado corretamente. A Fase 1 está encerrada.
+
+Ficou uma observação não bloqueadora para a revisão pré-beta: `tempfile` é dependência de produção e tem justificativa parcial em produção porque o fluxo de captura com editor configurado a utiliza, embora seu uso mais pesado seja apoio aos testes. Revisar essa dependência e o peso de `jsonschema` antes do beta. Isso é acompanhamento futuro, não bloqueio da Fase 1.
+
+O head de código auditado foi `d0aa701`. Todos os commits posteriores ao head de código auditado alteram somente a documentação; o head atual da branch é `4bf9cfd3224355d0c579625b41f116edffa2ba56`. Nenhum código do produto mudou depois da auditoria.
+
+## Entregas no branch
+
+- Template completo em `instance-template/`: README, AGENTS.md, .gitignore, estrutura de diretórios e oito modelos oficiais.
+- Núcleo Rust: parser de frontmatter YAML, validação pelos schemas da Fase 0, UUID, datas UTC RFC3339, slug kebab-case, escrita com arquivo temporário no mesmo diretório, registry local e resolução de instâncias.
+- Resolução de links Markdown relativos com número da linha de origem, verificação de traversal, canonicalização e bloqueio de symlink para fora da raiz.
+- Comandos: `init`, `capture`, `project new`, `decision new`, `validate`, `doctor` básico e `instance register/list/use/current`.
+- Testes unitários, golden, fixture válida/inválida e integração da CLI em diretório temporário. O E2E usa o binário instalado quando `ENGCRATE_TEST_INSTALLED_BIN` está definido.
+- Documentação dos comandos em inglês e equivalente em português.
+- Workflow CI com matriz Linux/macOS/Windows, configurado somente para execução manual.
+
+## Como testar
+
+Com Rust 1.88 ou superior, na raiz do repositório:
+
+```sh
+cargo fmt --all -- --check
+cargo test --all-targets -- --nocapture
+cargo build --release
+cargo install --path . --root target/phase-1-install --force
+./target/phase-1-install/bin/engcrate --help
+```
+
+No Windows, o binário instalado fica em `target/phase-1-install/bin/engcrate.exe`. Defina `ENGCRATE_TEST_INSTALLED_BIN` com esse caminho antes de `cargo test` para executar o E2E contra o binário instalado; sem isso, o teste usa o binário do Cargo.
+
+O teste E2E cria uma instância e configuração temporárias isoladas. Ele percorre init, captura, criação de projeto, decisão, validação e comandos de registro/seleção sem tocar na configuração real do usuário.
+
+## Resultados reais disponíveis
+
+### Evidência Linux executada pelo usuário (Chromebook Debian, 23/12/2026)
+
+- Head local testado: `d0aa701a12ca92cc689544acf38193fa49069669` (`phase-1-template-core`).
+- `cargo fmt --all -- --check`: aprovado.
+- `cargo install --path . --root target/phase-1-install --force`: aprovado; o Cargo concluiu o perfil release otimizado e instalou o executável `engcrate`.
+- `ENGCRATE_TEST_INSTALLED_BIN="$PWD/target/phase-1-install/bin/engcrate" cargo test --all-targets -- --nocapture`: aprovado, **16 aprovados, 0 falhas**:
+  - 10 testes unitários da biblioteca;
+  - 3 testes E2E da CLI, incluindo o fluxo de usuário novo usando o binário instalado;
+  - 3 testes golden/fixtures.
+- O fluxo E2E de usuário novo passou por init, captura, criação de projeto, criação de decisão e validate. Também passaram a proteção contra destino não vazio e o fluxo de registro/listagem/seleção de instâncias.
+- `scripts/validate_phase0.py`: aprovado com as dependências fixadas em `requirements-phase0.txt`; validou 8 fixtures Markdown, metadata da instância, registry e 2 links Markdown relativos.
+- O binário instalado respondeu a `engcrate --help` e exibiu a interface de comandos documentada.
+- `git diff --check`: aprovado. A árvore de trabalho local continha somente alterações de formatação do rustfmt em `src/lib.rs` e `src/main.rs`; o diff não continha mudanças semânticas no código.
+- O Cargo gerou `Cargo.lock` localmente, ainda não versionado. Ele não foi commitado no branch. A evidência registra, portanto, a resolução de dependências usada nessa execução local, não um lockfile versionado.
+- Nenhum workflow foi disparado. Esta é evidência Linux; não valida Windows nem macOS.
+
+Resultados históricos de CI (mantidos como histórico; para Linux, o resultado local acima é mais recente):
+- Run #119 (Ubuntu/Windows): rustfmt passou e os alvos Rust compilaram. Nove testes unitários passaram no Ubuntu e oito no Windows (o teste específico de symlink roda somente em Unix). No E2E, dois testes passaram e um falhou porque o teste escolheu o `.gitkeep` da inbox em vez de uma captura Markdown. O teste foi corrigido para filtrar arquivos `.md`.
+- Run #119 não chegou ao build release, cargo install, aceitação do binário instalado nem à validação Python da Fase 0. o job macOS falhou sem logs.
+- Run #148, já com suporte a editor, terminou como falha sem logs ou saída de etapas. O head atual não tem CI concluída.
+- A suíte Linux completa, a instalação em perfil release e o smoke do binário instalado estão aprovados na evidência local acima. Não há aprovação de matriz nas três plataformas. A CI #23 da Fase 0 não comprova a Fase 1.
+- As tentativas posteriores (#174 e #180) foram bloqueadas antes de qualquer runner iniciar. A anotação do GitHub informou falha em pagamentos recentes da conta ou problema no limite de gastos. Essas tentativas não produziram evidência de teste e não representam falha nem aprovação do código.
+- Os dois workflows agora possuem somente workflow_dispatch; eventos de push e pull request não iniciam jobs. Nenhuma execução deve ocorrer sem pedido explícito do responsável.
+
+## Critérios de aceite
+
+- [x] Arquivos do template e oito modelos presentes no branch.
+- [x] O usuário executou localmente no Linux o E2E de init/usuário novo; o teste conferiu a estrutura gerada, captura, projeto, decisão e validação.
+- [x] Implementação do parser e validação contra schemas presente.
+- [x] Parser e schemas aprovados na suíte local completa no Linux: unitários, E2E, golden e fixtures (16 testes).
+- [x] Implementação de escrita temporária e persistência atômica presente.
+- [x] O comportamento no-clobber está coberto pelo teste Linux `atomic_write_refuses_to_overwrite_user_content`; a implementação também usa temporário no mesmo diretório.
+- [x] Geração de nomes kebab-case implementada.
+- [x] Normalização de slugs em português e separadores estáveis passou na suíte Linux; o E2E confirmou nomes distintos para capturas repetidas.
+- [x] Resolução de links confinada à raiz implementada.
+- [x] Extração de links Markdown, rejeição de traversal, rejeição de caminho absoluto Windows e rejeição de symlink escapando da raiz passaram no Linux.
+- [x] Todos os comandos solicitados estão no código.
+- [x] Fluxo central de usuário novo aprovado de ponta a ponta na máquina Linux do usuário.
+- [x] Testes unitários, golden, fixtures e E2E escritos.
+- [x] Suíte local Linux completa aprovada: 10 unitários + 3 E2E + 3 golden/fixtures, 16 no total.
+- [x] Documentação em inglês e pt-BR presente.
+- [x] Matriz completa Linux/macOS/Windows mantida e os dois workflows configurados somente para execução manual.
+- [adiado] Validação de Windows/macOS e execução única da matriz completa ficam para a etapa pré-beta, mediante pedido explícito. Isso não representa aprovação nessas plataformas.
+
+## Dependências e justificativas
+
+O MSRV declarado é Rust 1.88 porque a versão resolvida de `time 0.3.55` exige essa versão. A Fase 0 não definiu MSRV; o manifesto declara o piso real da dependência.
+
+- `serde` e `serde_json`: estruturas tipadas e JSON, MIT OR Apache-2.0.
+- `serde_yaml_ng 0.10.0`: parser YAML via Serde, MIT.
+- `jsonschema` (restrição Cargo `0.63.1`, resolvida como `0.63.2` no lock gerado pela CI): validação Draft 2020-12, MIT; validação de formatos ativada e UUID conferido com a dependência `uuid`; recursos padrão desativados para não incluir resolução remota HTTP/arquivo.
+- `uuid`: geração de UUID, MIT OR Apache-2.0.
+- `time`: datas UTC RFC3339, MIT OR Apache-2.0.
+- `tempfile`: temporários seguros e persistência atômica, MIT OR Apache-2.0.
+
+Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são compatíveis com MIT. A auditoria das dependências transitivas ainda não foi gerada porque o `Cargo.lock` ainda não foi commitado no branch.
+
+## Decisões e limitações
+
+- Parser manual dos argumentos para evitar framework adicional; `--instance` deve vir antes do comando para não consumir texto da captura.
+- Template é versionado no repositório e embutido no binário; init não depende de checkout no runtime.
+- Validação cobre frontmatter e links relativos em inbox/, projects/, reference/ e archive/. README, AGENTS.md e modelos editáveis não exigem frontmatter.
+- Destinos ausentes geram avisos; `--strict` promove avisos a erros.
+- Sem TEXTO, a captura lê stdin redirecionado ou abre VISUAL/EDITOR quando stdin é terminal. O parser aceita argumentos entre aspas e inicia o editor sem shell.
+- Parser de links cobre links inline e definições de referência comuns, não toda a gramática CommonMark nem extensões Obsidian.
+- Lista de anexos permitidos e detecção de padrões de segredo não foram implementadas nesta fase.
+
+## Riscos e limitações
+
+1. **Nota de reprodutibilidade das dependências:** `Cargo.lock` continua sem versionamento e fora do branch. A evidência local bem-sucedida usou o lockfile gerado no Chromebook. A decisão de versionar o lockfile do aplicativo binário deve ser tratada separadamente antes do merge. Isso não invalida a execução registrada, mas um lockfile commitado tornaria a resolução de dependências reproduzível.
+2. **Revisão não bloqueadora antes do beta:** reavaliar `tempfile` (dependência de produção com justificativa parcial pelo fluxo de captura com editor) e o peso de `jsonschema`, conforme observação do Muçarelo. Não bloqueia a Fase 1.
+2. **Risco multiplataforma assumido pelo responsável:** Windows e macOS não serão validados durante esta fase. Uma única matriz completa das três plataformas ocorrerá antes do beta, mediante pedido explícito. Ausência de CI não significa aprovação nesses sistemas.
+3. Persistem sem verificação multiplataforma as diferenças de escrita atômica, diretórios do registry, caminhos, symlinks e inicialização do editor. O risco foi aceito para a fase atual, e a matriz foi adiada para a etapa pré-beta.
+4. O desenvolvimento restante deve seguir os requisitos de portabilidade definidos no início deste relatório: APIs de caminho da biblioteca padrão, nenhuma suposição de separador ou permissão Unix, nenhum comportamento de shell presumido e adaptações específicas por sistema operacional estreitas e testadas.
+
+PR #2 permanece em rascunho: https://github.com/marcelositr/engcrate/pull/2
+
+O Muçarelo aprovou a Fase 1 no head de implementação `d0aa701`, com base na revisão do código e na prova real do usuário no Linux. A Fase 1 está encerrada. Manter o PR #2 sem merge até que o responsável pelo repositório autorize explicitamente. A evidência de Windows/macOS fica adiada para uma única matriz completa antes do beta. A Fase 2 não foi iniciada e depende de autorização explícita do responsável.
