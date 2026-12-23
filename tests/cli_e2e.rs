@@ -140,7 +140,10 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     let doctor = run(bin, &vault, &config, &["doctor", "--json"]);
     assert!(doctor.status.success());
     assert!(String::from_utf8_lossy(&doctor.stdout).contains("nearest ancestor marker"));
-    assert!(started.elapsed() < std::time::Duration::from_secs(60), "new-user CLI flow exceeded one minute");
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(60),
+        "new-user CLI flow exceeded one minute"
+    );
 }
 
 #[test]
