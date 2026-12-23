@@ -1089,6 +1089,9 @@ fn walk_markdown(
                 continue;
             }
             validate_managed_directory(root, &path, report);
+            if matches!(name, ".engcrate" | ".obsidian" | ".git" | "templates") {
+                continue;
+            }
             walk_markdown(root, &path, files, report)?;
         } else if dir != root && file_type.is_file() {
             let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
