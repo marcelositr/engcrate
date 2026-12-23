@@ -2,3 +2,5 @@
 .engcrate/cache/
 .engcrate/index/
 .engcrate/tmp/
+.engcrate/index.sqlite
+.engcrate/index.sqlite-*
