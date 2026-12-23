@@ -1,24 +1,103 @@
 # Phase 1 report
 
-Status: implementation in progress. CI execution is being triggered and checked; this report will be updated with actual platform evidence before the phase is declared ready for audit.
+<badge>NOT READY FOR AUDIT</badge>
 
-## Scope
-Only the instance template, Rust format/instance core, approved commands, tests, documentation and Linux/macOS/Windows CI.
+Implementation files and test cases are present on branch `phase-1-template-core`. No Rust test, build, or three-platform CI result has been observed for this branch head. Do not merge PR #2. The acceptance workflow remains unverified.
+
+## Scope delivered in source
+
+- Checked-in instance template under `instance-template/`: README, AGENTS.md, .gitignore, directory placeholders and eight official type templates.
+- Rust library: YAML frontmatter parser, Phase 0 Draft 2020-12 schema validation, UTC timestamps, UUID generation, kebab-case slugging, same-directory temporary-file writes, machine-local registry and instance resolution.
+- Relative Markdown link checks: inline and reference-style links, lexical traversal checks, canonical path checks and symlink escape rejection.
+- CLI commands: `init`, `capture`, `project new`, `decision new`, `validate`, basic `doctor`, and `instance register/list/use/current`.
+- Unit tests, golden tests, valid/invalid fixtures and temporary-directory CLI integration tests.
+- English Phase 1 command documentation and pt-BR command equivalent.
+- Linux/macOS/Windows GitHub Actions workflow.
+
+## Files added or changed
+
+- `Cargo.toml`
+- `src/lib.rs`, `src/main.rs`
+- `instance-template/**`
+- `tests/golden.rs`, `tests/cli_e2e.rs`, `tests/golden/**`, `tests/fixtures/**`
+- `.github/workflows/phase-1.yml`
+- `docs/en/phase-1.md`, `docs/en/phase-1-report.md`
+- `docs/pt-BR/comandos.md`, `docs/pt-BR/fase-1.md`
+- Phase 0 reports updated to record audit approval and merge commit.
+
+## How to test
+
+From the repository root, with Rust 1.85 or newer:
+
+```sh
+cargo fmt --all -- --check
+cargo test --all-targets -- --nocapture
+cargo build --release
+./target/release/engcrate --help
+```
+
+On Windows, the binary path is `target/release/engcrate.exe`.
+
+The CLI integration test creates its own temporary instance and isolated machine-local registry. It exercises init, capture, project creation, decision creation, validate, and instance registration/selection commands without editing the user's actual configuration.
+
+## Actual test and CI results
+
+- Local Rust execution: **not run**. The execution environment used for this work has no `rustc` or `cargo`.
+- GitHub Actions: workflow file is present, but no run is attached to the current Phase 1 branch head. Therefore Linux, macOS and Windows results are **not available**.
+- No passing test count, build result, binary smoke output, or platform artifact is claimed.
+- Phase 0 validation evidence remains valid only for Phase 0: [run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021). It is not evidence that the Phase 1 Rust code compiles.
 
 ## Acceptance checklist
-- [ ] Complete instance template and eight type templates.
-- [ ] Frontmatter parser and schema validation against Phase 0 schemas.
-- [ ] Atomic file writes.
-- [ ] Stable kebab-case names.
-- [ ] Relative link resolution confined to instance root.
-- [ ] init, capture, project new, decision new, validate, doctor.
-- [ ] instance register/list/use/current.
-- [ ] Unit, golden, valid/invalid fixture and temporary-directory CLI integration tests.
-- [ ] English and Portuguese command documentation.
-- [ ] Linux, macOS and Windows CI green.
 
-## Known risks to verify
-- Cross-platform atomic replacement behavior, especially Windows.
-- Frontmatter YAML parser behavior for timestamps, Unicode and malformed input.
-- Link parsing intentionally covers ordinary Markdown inline links, not every extension or reference-link syntax.
-- Capture reads stdin when piped; no interactive editor integration is included in this phase.
+- [x] Complete template files and eight official type templates are present in the branch.
+- [ ] Template generation by `init` has been executed and inspected on Linux, macOS and Windows.
+- [x] Frontmatter parser and schema-validation implementation are present.
+- [ ] Parser and validator compile and pass unit/fixture tests.
+- [x] Atomic-write implementation uses same-directory temporary files and no-clobber creation for new notes.
+- [ ] Atomic replacement/no-clobber behavior has passed on all three operating systems.
+- [x] Stable kebab-case filename generation is implemented, including common Portuguese diacritic folding.
+- [ ] Filename generation and collision behavior have passed tests on all three operating systems.
+- [x] Relative link resolution includes root confinement and symlink checks.
+- [ ] Link tests have executed successfully on all three operating systems.
+- [x] All requested Phase 1 commands are implemented in source.
+- [ ] Central new-user workflow has passed end-to-end on Linux, macOS and Windows.
+- [x] Unit, golden, valid/invalid fixture and CLI integration tests are authored.
+- [ ] Test suite has actually run and passed.
+- [x] English and pt-BR command documentation is present.
+- [x] CI matrix is configured for Linux, macOS and Windows.
+- [ ] CI matrix has completed successfully on all three platforms.
+
+## Dependency decisions
+
+- `serde` and `serde_json`: typed registry metadata and JSON values; MIT OR Apache-2.0.
+- `serde_yaml_ng 0.10.0`: YAML frontmatter parsing through Serde; MIT.
+- `jsonschema 0.63.1`: validation against the exact Phase 0 Draft 2020-12 schemas; MIT. Default features are disabled because the product does not need remote HTTP or filesystem reference resolution.
+- `uuid`: UUID generation; MIT OR Apache-2.0.
+- `time`: UTC RFC3339 timestamp formatting; MIT OR Apache-2.0.
+- `tempfile`: secure same-directory temporary files and atomic persistence; MIT OR Apache-2.0.
+- No dependency from the FTS5 spike is reused.
+
+The direct dependency licenses are MIT-compatible. The transitive license/security inventory has not yet been generated because no Cargo.lock exists.
+
+## Decisions made within the approved contract
+
+- Manual argument parsing instead of a CLI framework: keeps the command surface small and avoids another runtime dependency. Global `--instance` is placed before the command so capture text is not consumed as an option.
+- The instance template is checked in and embedded at compile time; `init` copies it without relying on a source checkout at runtime.
+- The validator checks managed Markdown in inbox, projects, reference and archive. It does not require frontmatter on the instance README or AGENTS.md, and skips editable templates.
+- Missing relative-link targets are warnings; `--strict` promotes them to errors.
+- Capture reads piped stdin when TEXT is omitted. No editor integration was added.
+
+## Risks and limitations
+
+- **Blocking:** no compile/test/CI evidence, and no Cargo.lock. This is not ready for audit or merge.
+- The Markdown link parser covers common inline links and reference definitions, not the entire CommonMark grammar or every Obsidian extension.
+- The validator currently focuses on frontmatter schemas and relative links. Attachment allowlists and secret-pattern scanning are not implemented in this phase.
+- Cross-platform behavior of atomic persistence, registry locations and path handling remains unverified until the matrix runs.
+- Capture has no editor integration; with no TEXT it requires piped stdin.
+- FTS5 product search, MCP, import/export, upgrade, embeddings, agent write access, sync, task management and telemetry remain out of scope.
+
+## Pull request
+
+Draft PR #2: https://github.com/marcelositr/engcrate/pull/2
+
+Keep it unmerged. The Muçarelo audit must review the implementation and actual platform evidence first. Phase 2 has not started.
