@@ -36,6 +36,9 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     assert_eq!(parsed.metadata["title"], "First note from a new user");
     assert_eq!(parsed.body, "First note from a new user");
     assert!(engcrate::validate_document(&parsed, &capture_path).is_empty());
+    let second_capture = run(bin, &vault, &config, &["capture", "First note from a new user"]);
+    assert!(second_capture.status.success(), "{}", String::from_utf8_lossy(&second_capture.stderr));
+    assert_eq!(vault.join("inbox").read_dir().unwrap().count(), 2);
 
     let project = run(bin, &vault, &config, &["project", "new", "orbit-ledger"]);
     assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
