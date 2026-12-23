@@ -1406,6 +1406,35 @@ mod tests {
         assert_eq!(fs::read(&external).unwrap(), b"external sentinel");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn refuses_sqlite_sidecar_symlink_without_touching_external_file() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "inbox/sidecar-test.md",
+            "capture",
+            "Fictional sidecar fixture",
+            "unique-sidecar-token",
+            None,
+            &[],
+        );
+        let first = run_search(temp.path(), "unique-sidecar-token", None, None, 10).unwrap();
+        assert_eq!(first.results.len(), 1);
+
+        let external = temp.path().join("outside-wal");
+        fs::write(&external, b"external sidecar sentinel").unwrap();
+        let sidecar = temp.path().join(format!("{INDEX_RELATIVE_PATH}-wal"));
+        symlink(&external, &sidecar).unwrap();
+
+        let error = run_search(temp.path(), "unique-sidecar-token", None, None, 10).unwrap_err();
+        assert!(error.contains("sidecar must not be a symlink"));
+        assert_eq!(fs::read(&external).unwrap(), b"external sidecar sentinel");
+    }
+
     #[test]
     fn versioned_fictional_corpus_meets_recall_at_ten_target() {
         let temp = tempdir().unwrap();
