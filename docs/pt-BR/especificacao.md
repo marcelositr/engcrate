@@ -1,6 +1,6 @@
-# Especificação do Engcrate (equivalente em português)
+# Especificação do Engcrate
 
-Estado: baseline da Fase 0, sujeito à auditoria. A especificação normativa em inglês permanece em `docs/en/`; este documento é seu equivalente em português.
+Estado: baseline da Fase 0, sujeito à auditoria. A especificação normativa detalhada permanece em `docs/en/`; este documento resume o produto em português e registra integralmente as decisões de captura e configuração de instâncias. Não é tradução integral de todos os contratos.
 
 ## 1. Produto
 
@@ -29,8 +29,8 @@ Gerenciador de tarefas, colaboração multiusuário, sincronização remota, ser
 ## 3. Plataformas e distribuição
 Linux, macOS e Windows são alvos desde o beta. Entrega em binário Rust único, sem runtime separado. Distribuição principal por GitHub Releases com checksums SHA-256 e `cargo install`; Homebrew e winget ficam para depois do beta. Software sob MIT; o conteúdo pertence ao autor.
 
-## 4. Estrutura da instância
-A instância é um repositório Git com esta estrutura inicial:
+## 4. Estrutura e metadados da instância
+A raiz escolhida pelo usuário é a raiz da instância. Estrutura de conteúdo:
 
 ```text
 inbox/
@@ -43,74 +43,127 @@ attachments/
 templates/
 AGENTS.md
 README.md
+.engcrate/instance.json
 ```
 
-Metadados e índice gerados ficam em diretório interno reservado `.engcrate/`, seguro para apagar e reconstruir. `.obsidian/` é ignorado pelo Git por padrão e não é necessário para usar a base.
+O marcador `.engcrate/instance.json` é obrigatório e sua localização identifica a raiz. Contém `format_version: 1`, UUID `instance_id`, data RFC3339 `created_at` e `preferred_language` opcional. Não contém caminho absoluto, para que a instância possa ser movida ou clonada sem perder identidade. O contrato é validado por `schemas/instance.schema.json`.
+
+O registro de instâncias é separado dos dados e fica fora do repositório Git:
+- Linux: `$XDG_CONFIG_HOME/engcrate/instances.json`; se `XDG_CONFIG_HOME` não existir, `~/.config/engcrate/instances.json`.
+- macOS: `~/Library/Application Support/Engcrate/instances.json`.
+- Windows: `%APPDATA%\\Engcrate\\instances.json`.
+
+Esse registro local contém uma lista de instâncias com UUID, caminho absoluto atual e rótulo opcional, além de `active_instance_id` opcional para indicar a seleção padrão. O schema é `schemas/registry.schema.json`. Caminhos absolutos são dados locais da máquina e nunca são sincronizados com a instância. Ao mover uma instância, o caminho registrado deve ser atualizado ou ela deve ser registrada novamente, sempre conferindo o UUID do marcador.
+
+### Descoberta e seleção da instância ativa
+A resolução é determinística e usa a primeira fonte válida nesta ordem:
+1. `--instance <caminho-ou-UUID>` informado no comando. UUID é resolvido pelo registro; caminho deve conter marcador válido.
+2. Variável `ENGCRATE_INSTANCE`, interpretada como caminho ou UUID registrado.
+3. Busca ascendente a partir do diretório de trabalho atual, usando o marcador mais próximo `.engcrate/instance.json`.
+4. Instância padrão indicada por `active_instance_id` no registro, desde que caminho e UUID do marcador confiram.
+
+Se a seleção explícita ou a variável de ambiente apontar para caminho inexistente, marcador inválido ou UUID divergente, o comando falha com erro acionável. Não cai silenciosamente para outra instância. Se nenhuma fonte resolver uma instância, falha e explica como registrar ou selecionar. Uma execução nunca combina nem pesquisa múltiplas raízes.
+
+Comandos de gerenciamento:
+- `instance register <caminho> [--label <rótulo>]`: verifica o marcador e registra uma instância existente.
+- `instance list`: lista instâncias registradas e indica a seleção padrão.
+- `instance use <UUID>`: escolhe a instância padrão.
+- `instance current`: mostra a instância resolvida.
+- `--instance` e `ENGCRATE_INSTANCE` são substituições por execução e não alteram a seleção padrão.
+
+`init` cria o marcador e registra a nova instância, mas não substitui silenciosamente a seleção padrão existente. Escritas no registro são atômicas. `doctor` informa qual fonte selecionou a instância e diagnostica inconsistências.
+
+Metadados e índice gerados ficam em `.engcrate/` e podem ser reconstruídos quando aplicável. `.obsidian/` é ignorado pelo Git por padrão e não é necessário.
 
 ## 5. Tipos e nomes
 Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`.
 
 Nomes de arquivo estáveis em ASCII, minúsculos e kebab-case. O título interno usa o idioma do usuário. Links Markdown relativos são o padrão portátil; wikilinks não são. Na importação, wikilinks Obsidian são convertidos quando o destino é inequívoco. Links ambíguos ou sem destino são relatados, nunca adivinhados.
 
-## 6. Captura e organização
-Captura não exige escolher tipo, projeto ou coleção. O registro vai para `inbox/` e pode ser organizado depois. O fluxo deve levar menos de um minuto para alguém que acabou de instalar.
+## 6. Contrato fechado de captura
+Captura é o caminho de entrada sem classificação. A decisão é fechada: o usuário digita somente o texto da nota. Não escolhe tipo, projeto, coleção, tags, título nem datas. A CLI gera automaticamente todo o frontmatter YAML e o destino do arquivo.
 
-Projetos são contêineres de conhecimento, não quadros de tarefas. `projects/<slug>/state.md` é o estado atual autoritativo e contém o próximo passo. Decisões são registros imutáveis em `decisions/`; notas de projeto guardam contexto complementar. Runbooks e postmortems podem pertencer a um projeto ou ficar como referências. Não existe gerenciador de tarefas.
+Para cada captura nova, a CLI:
+- define `schema_version: 1` e `type: capture`;
+- gera um UUID para `id`;
+- gera `created_at` e `updated_at` em UTC, no formato RFC3339;
+- deriva `title` da primeira linha não vazia do texto, removendo espaços no início e no fim;
+- preserva o corpo digitado;
+- gera nome de arquivo estável em kebab-case e grava em `inbox/`.
 
-## 7. Contrato da CLI 1.0
+Nenhuma pergunta de classificação ou metadados pode ser acrescentada a esse fluxo. Da execução do comando até salvar a nota, a captura deve levar menos de um minuto para alguém que acabou de instalar o programa. Isso é requisito normativo, não sugestão de UX.
+
+## 7. Projetos e organização
+Projetos são contêineres de conhecimento, não quadros de tarefas. `projects/<slug>/state.md` é o estado atual autoritativo e contém o próximo passo. Decisões são registros imutáveis em `decisions/`; uma decisão substituída gera novo registro ligado ao anterior. Notas de projeto guardam contexto complementar. Runbooks e postmortems podem pertencer a um projeto ou ficar como referências. Não existe gerenciador de tarefas.
+
+## 8. Contrato da CLI 1.0
 Comandos previstos:
 
 | Comando | Finalidade |
 |---|---|
-| `init` | Criar instância e estrutura inicial |
-| `capture` | Capturar conteúdo sem classificação |
+| `init` | Criar instância, marcador e registro |
+| `capture` | Capturar somente o texto; gerar frontmatter e nome automaticamente |
 | `today` | Mostrar capturas recentes e contexto útil |
-| `project new` | Criar projeto e estado inicial |
-| `project status` | Ler estado do projeto |
+| `instance register` | Registrar instância existente |
+| `instance list` | Listar instâncias registradas |
+| `instance use` | Selecionar instância padrão |
+| `instance current` | Mostrar instância resolvida |
+| `project new` / `project status` | Criar projeto / ler estado |
 | `decision new` | Criar registro de decisão |
 | `note new` | Criar nota de projeto |
 | `search` | Pesquisar texto indexado |
 | `validate` | Validar metadados, links, nomes e estrutura |
 | `index rebuild` | Reconstruir índice derivado |
 | `doctor` | Diagnosticar instância e ambiente |
-| `export` | Exportar Markdown legível e anexos |
-| `import` | Importar Markdown genérico ou vault Obsidian |
+| `export` / `import` | Exportar / importar Markdown e anexos |
 | `upgrade` | Migrar versões de formato com segurança |
 | `mcp` | Executar MCP local somente leitura via stdio |
 | `version` | Exibir versões do produto e formatos |
 
-Comandos de leitura/validação oferecem saída humana e `--json` estável. Erros informam arquivo, linha quando aplicável, causa e correção. Mudança de semântica exige ADR e atualização da especificação.
+Qualquer comando aceita `--instance <caminho-ou-UUID>`. A variável `ENGCRATE_INSTANCE` também pode selecionar por caminho ou UUID. Precedência completa: argumento explícito, variável de ambiente, marcador ancestral mais próximo, instância padrão do registro. Seleção explícita inválida falha sem fallback. Comandos de leitura/validação oferecem saída humana e `--json` estável. Erros informam arquivo, linha quando aplicável, causa e correção.
 
-## 8. Busca e índice
+## 9. Busca e índice
 Busca textual em português/inglês, sem diferenciar acentos, baseada em SQLite FTS5. Pesquisa corpo das notas e tags/coleções. Sem embeddings ou banco vetorial. O índice é derivado e pode ser reconstruído a partir do Markdown. Corpus de avaliação versionado, meta de recall@10 >= 0,90 e latência documentada para 10 mil notas. A implementação de busca do produto está fora da Fase 0.
 
-## 9. Anexos
+## 10. Anexos
 Anexos ficam em `attachments/`, ligados por caminhos Markdown relativos e nunca embutidos no corpo da nota. A implementação deve impor allowlist de tipos, tamanho máximo configurável e aviso quando o repositório crescer além de um limite documentado. Valores padrão exigem ADR antes do código de produto.
 
-## 10. Importação e exportação
+## 11. Importação e exportação
 Importação aceita diretórios Markdown genéricos e vaults Obsidian. Por padrão, produz relatório dry-run antes de gravar. Converte wikilinks resolvíveis, preserva texto sempre que possível e relata colisões, construções não suportadas e links sem resolução. `.obsidian/` não é dado canônico e fica ignorado pelo Git. Exportação gera árvore completa de Markdown legível e anexos, sem exigir Engcrate para leitura.
 
-## 11. Git e instâncias
-Git é o único mecanismo de sincronização. Não há commit, push ou sincronização automática por agente. Usuário pode manter instâncias distintas, mas cada execução escolhe exatamente uma. A resolução da instância ativa deve ser explícita, documentada e verificada por `doctor`.
+## 12. Git e sincronização
+Git é o único mecanismo de sincronização. Não há commit, push ou sincronização automática por agente.
 
-## 12. Compatibilidade e migração
+## 13. Compatibilidade e migração
 Versão SemVer do produto, versão do formato de conteúdo e versão interna do schema do índice são independentes. Mudança no índice não exige migração de notas; o índice pode ser apagado e reconstruído.
 
 Toda migração de conteúdo deve detectar a versão de origem, oferecer dry-run sem gravação, gerar relatório por arquivo e diff legível, criar backup recuperável, aplicar alterações atomicamente, verificar o resultado e permitir rollback. Nunca sobrescrever nota criada pelo usuário. Formato futuro desconhecido bloqueia escrita e migração.
 
-## 13. Validação e erros
+## 14. Validação e erros
 Validação cobre frontmatter, campos obrigatórios, tipo conhecido, nomes estáveis, links relativos, política de anexos e caminhos reservados. Modo estrito é opcional e adequado para CI. Alertas de segredo não podem imprimir o conteúdo encontrado: apenas caminho, linha e categoria.
 
-## 14. Limites do MCP
+## 15. Limites do MCP
 MCP local via stdio, somente leitura na 1.0. Ferramentas: pesquisar notas, ler nota, listar projetos, ler estado, listar/ler decisões, validar instância e listar capturas recentes.
 
 O servidor confina caminhos à raiz da instância ativa, resolve symlinks antes de verificar contenção, bloqueia traversal e symlinks que escapem da raiz e limita bytes lidos e quantidade de resultados. Conteúdo retornado é explicitamente não confiável. Não existem ferramentas de escrita, exclusão, shell, rede ou leitura arbitrária de arquivos. Não há listener HTTP público.
 
-## 15. Qualidade e release
+## 16. Qualidade e release
 Testes unitários, golden, fixtures, integração, E2E, protocolo MCP e entradas hostis. CI executa lint, testes, validação de schemas/exemplos e smoke do binário em Linux/macOS/Windows. Meta de recall@10 >= 0,90; latência em 10 mil notas documentada. Antes do lançamento público: CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, templates de issues/PR e changelog curado.
 
-## 16. Política de dependências
+## 17. Política de dependências
 Preferir biblioteca padrão. Toda dependência nova exige justificativa escrita, licença compatível com MIT, manutenção ativa e testes. Dependência não entra apenas por conveniência.
 
-## 17. Limites das fases
+## 18. Limites das fases
 Fase 0 entrega especificações, schemas, exemplos fictícios válidos, ADRs, modelo de ameaças e spike descartável de FTS5. Nenhuma implementação do produto. Fases posteriores: template/núcleo, CLI, busca, MCP, beta e 1.0. Cada fase exige aprovação explícita do responsável.
+
+## 19. Estado da documentação em português
+Este documento e `docs/pt-BR/README.md` são os materiais de visão geral e especificação resumida em português. Ainda não são tradução integral dos contratos normativos. Antes do beta, traduzir e revisar:
+- `docs/en/format.md`: contrato completo de frontmatter e formato.
+- `docs/en/commands.md`: sintaxe e semântica completa da CLI.
+- `docs/en/mcp-contract.md`: contrato de protocolo, ferramentas e limites do MCP.
+- `docs/en/compatibility.md`: versionamento, migração, backup e rollback.
+- `docs/en/threat-model.md`: ameaças, mitigações e riscos residuais.
+- `docs/en/adr/0001-*.md` a `0006-*.md`: decisões arquiteturais.
+- `docs/en/phase-0-report.md`: relatório técnico e evidências da fase.
+
+Até essas traduções serem concluídas e revisadas, não descrever a documentação como equivalente ou integralmente traduzida.
