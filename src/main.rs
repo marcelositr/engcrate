@@ -131,11 +131,12 @@ fn command_decision_new(root: &Path, project_input: &str, slug_input: &str) -> R
 
 fn print_validation(report: &ValidationReport, json_output: bool) {
     if json_output {
+        let valid = report.errors.is_empty();
         println!("{}", json!({
             "checked_files": report.checked_files,
-            "errors": report.errors,
-            "warnings": report.warnings,
-            "valid": report.errors.is_empty()
+            "errors": &report.errors,
+            "warnings": &report.warnings,
+            "valid": valid
         }));
         return;
     }
