@@ -638,6 +638,18 @@ pub fn safe_relative_target(
     if link.is_empty() {
         return Ok(None);
     }
+    let bytes = link.as_bytes();
+    let has_windows_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let is_unc_path = link.starts_with("\\\\");
+
+    if has_windows_drive || is_unc_path {
+        return Err(format!(
+            "{}: absolute Markdown link '{}' is not portable; use a relative path inside the instance",
+            source.display(),
+            target
+        ));
+    }
+
     if link.contains('\\') {
         return Err(format!(
             "{}: Markdown link '{}' uses a backslash separator; use portable forward slashes in a relative path",
@@ -646,14 +658,12 @@ pub fn safe_relative_target(
         ));
     }
     let relative = Path::new(link);
-    if relative.components().any(|component| {
-        match component {
-            Component::Normal(part) => matches!(
-                part.to_str(),
-                Some(".engcrate") | Some(".obsidian") | Some(".git")
-            ),
-            _ => false,
-        }
+    if relative.components().any(|component| match component {
+        Component::Normal(part) => matches!(
+            part.to_str(),
+            Some(".engcrate") | Some(".obsidian") | Some(".git")
+        ),
+        _ => false,
     }) {
         return Err(format!(
             "{}: Markdown link '{}' targets a reserved internal path; link to user-managed content instead",
@@ -661,9 +671,6 @@ pub fn safe_relative_target(
             target
         ));
     }
-    let bytes = link.as_bytes();
-    let has_windows_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
-    let is_unc_path = link.starts_with("\\\\");
     if relative.is_absolute()
         || has_windows_drive
         || is_unc_path
@@ -762,7 +769,10 @@ fn markdown_targets(text: &str) -> Vec<(String, usize)> {
             }
             if let Some(end) = rest.find(')') {
                 let raw = rest[..end].trim();
-                targets.push((raw.split_whitespace().next().unwrap_or("").to_string(), line_number));
+                targets.push((
+                    raw.split_whitespace().next().unwrap_or("").to_string(),
+                    line_number,
+                ));
                 rest = &rest[end + 1..];
             } else {
                 break;
@@ -804,7 +814,12 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
     let mut errors = Vec::new();
     let relative = match path.strip_prefix(root) {
         Ok(relative) => relative,
-        Err(_) => return vec![format!("{}: path is outside the instance root", path.display())],
+        Err(_) => {
+            return vec![format!(
+                "{}: path is outside the instance root",
+                path.display()
+            )]
+        }
     };
     let components: Vec<&str> = relative
         .components()
@@ -824,9 +839,7 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         ));
         return errors;
     }
-    if !is_markdown_file(path)
-        || path.extension().and_then(|ext| ext.to_str()) != Some("md")
-    {
+    if !is_markdown_file(path) || path.extension().and_then(|ext| ext.to_str()) != Some("md") {
         errors.push(format!(
             "{}: managed document must use the lowercase .md extension",
             path.display()
@@ -840,7 +853,10 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         ));
         return errors;
     }
-    let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
+    let stem = path
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or("");
     let is_project_state = matches!(components.as_slice(), ["projects", _, "state.md"]);
     if !is_project_state && !is_kebab_component(stem) {
         errors.push(format!(
@@ -849,7 +865,10 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         ));
     }
     if components.is_empty() {
-        errors.push(format!("{}: document is not inside a managed directory", path.display()));
+        errors.push(format!(
+            "{}: document is not inside a managed directory",
+            path.display()
+        ));
         return errors;
     }
 
@@ -870,7 +889,11 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         ));
     }
     if components.first().copied() == Some("archive") {
-        for directory in components.iter().skip(1).take(components.len().saturating_sub(2)) {
+        for directory in components
+            .iter()
+            .skip(1)
+            .take(components.len().saturating_sub(2))
+        {
             if !is_kebab_component(directory) {
                 errors.push(format!(
                     "{}: archive directory '{}' must be lowercase ASCII kebab-case",
@@ -1061,7 +1084,10 @@ fn walk_markdown(
             .file_type()
             .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
         if dir == root {
-            let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("");
             if !matches!(name, "inbox" | "projects" | "reference" | "archive") {
                 continue;
             }
@@ -1091,7 +1117,10 @@ fn walk_markdown(
             validate_managed_directory(root, &path, report);
             walk_markdown(root, &path, files, report)?;
         } else if dir != root && file_type.is_file() {
-            let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("");
             if name == ".gitkeep" {
                 continue;
             }
@@ -1211,12 +1240,21 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
                 continue;
             }
             if kind.is_file() {
-                let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
+                let name = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("");
                 if name == ".gitkeep" {
                     continue;
                 }
-                let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
-                let extension = path.extension().and_then(|name| name.to_str()).unwrap_or("");
+                let stem = path
+                    .file_stem()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("");
+                let extension = path
+                    .extension()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("");
                 if !is_kebab_component(stem)
                     || extension.is_empty()
                     || !extension.is_ascii()
@@ -1341,7 +1379,9 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
                             let detail = error.strip_prefix(&prefix).unwrap_or(&error);
                             report.errors.push(format!(
                                 "{}:{}: {}",
-                                path.display(), line_number, detail
+                                path.display(),
+                                line_number,
+                                detail
                             ));
                         }
                     }
@@ -1352,9 +1392,12 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
     }
     scan_attachments(root, &mut report)?;
     if strict && !report.warnings.is_empty() {
-        report
-            .errors
-            .extend(report.warnings.drain(..).map(|warning| format!("strict: {warning}")));
+        report.errors.extend(
+            report
+                .warnings
+                .drain(..)
+                .map(|warning| format!("strict: {warning}")),
+        );
     }
     report.errors.sort();
     report.errors.dedup();
@@ -1504,21 +1547,19 @@ mod tests {
             safe_relative_target(&root, &root.join("notes/source.md"), "escape.md").unwrap_err();
         assert!(error.contains("escapes the instance root"));
     }
-}    #[test]
-    fn parses_configured_editor_arguments_without_a_shell() {
-        assert_eq!(
-            split_editor_command("code --wait 'file with spaces'").unwrap(),
-            vec!["code", "--wait", "file with spaces"]
-        );
-        assert_eq!(
-            split_editor_command(r#""C:\Program Files\Editor\editor.exe" --wait"#).unwrap(),
-            vec![r"C:\Program Files\Editor\editor.exe", "--wait"]
-        );
-        assert!(split_editor_command("editor 'unfinished").is_err());
-    }
-
-
-
+}
+#[test]
+fn parses_configured_editor_arguments_without_a_shell() {
+    assert_eq!(
+        split_editor_command("code --wait 'file with spaces'").unwrap(),
+        vec!["code", "--wait", "file with spaces"]
+    );
+    assert_eq!(
+        split_editor_command(r#""C:\Program Files\Editor\editor.exe" --wait"#).unwrap(),
+        vec![r"C:\Program Files\Editor\editor.exe", "--wait"]
+    );
+    assert!(split_editor_command("editor 'unfinished").is_err());
+}
 
 #[cfg(test)]
 mod phase2_validation_tests {
@@ -1530,16 +1571,29 @@ mod phase2_validation_tests {
         let root = PathBuf::from("vault");
         assert!(validate_managed_path(&root, &root.join("inbox/capture.md")).is_empty());
         assert!(validate_managed_path(&root, &root.join("projects/demo/state.md")).is_empty());
-        assert!(validate_managed_path(&root, &root.join("projects/demo/notes/context.md")).is_empty());
-        assert!(!validate_managed_path(&root, &root.join("projects/demo/other/context.md")).is_empty());
+        assert!(
+            validate_managed_path(&root, &root.join("projects/demo/notes/context.md")).is_empty()
+        );
+        assert!(
+            !validate_managed_path(&root, &root.join("projects/demo/other/context.md")).is_empty()
+        );
         assert!(!validate_managed_path(&root, &root.join("projects/demo/state.MD")).is_empty());
         assert!(!validate_managed_path(&root, &root.join("inbox/nested/capture.md")).is_empty());
     }
 
     #[test]
     fn secret_scanner_returns_categories_without_values() {
-        assert_eq!(secret_category("api_key = FICTITIOUS-NEVER-PRINT"), Some("credential assignment"));
-        assert_eq!(secret_category("Authorization: Bearer FICTITIOUS-TOKEN"), Some("credential assignment"));
-        assert_eq!(secret_category("ordinary project status without credentials"), None);
+        assert_eq!(
+            secret_category("api_key = FICTITIOUS-NEVER-PRINT"),
+            Some("credential assignment")
+        );
+        assert_eq!(
+            secret_category("Authorization: Bearer FICTITIOUS-TOKEN"),
+            Some("credential assignment")
+        );
+        assert_eq!(
+            secret_category("ordinary project status without credentials"),
+            None
+        );
     }
 }

@@ -48,7 +48,12 @@ fn run_with_stdin(
         .stderr(Stdio::piped())
         .spawn()
         .expect("engcrate process should start");
-    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
     child.wait_with_output().expect("wait for engcrate process")
 }
 
@@ -60,12 +65,21 @@ fn write_commands_refuse_managed_directory_symlinks() {
     let config = temp.path().join("config");
     let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
     let outside_inbox = temp.path().join("outside-inbox");
     std::fs::create_dir(&outside_inbox).unwrap();
-    std::fs::remove_dir(vault.join("inbox")).unwrap();
+    std::fs::remove_dir_all(vault.join("inbox")).unwrap();
     symlink(&outside_inbox, vault.join("inbox")).unwrap();
 
     let capture = run(&bin, &vault, &config, &["capture", "Must stay inside"]);
@@ -88,7 +102,11 @@ fn write_commands_refuse_managed_directory_symlinks() {
     std::fs::create_dir(vault.join("projects")).unwrap();
 
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
-    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+    assert!(
+        project.status.success(),
+        "{}",
+        String::from_utf8_lossy(&project.stderr)
+    );
 
     let project_dir = vault.join("projects/orbit-ledger");
     let project_backup = vault.join("projects/orbit-ledger-backup");
@@ -112,14 +130,17 @@ fn write_commands_refuse_managed_directory_symlinks() {
         "Must not escape through the project symlink.\n",
     );
     assert!(!note.status.success());
-    assert!(std::fs::read_dir(&outside_project).unwrap().next().is_none());
+    assert!(std::fs::read_dir(&outside_project)
+        .unwrap()
+        .next()
+        .is_none());
 
     std::fs::remove_file(&project_dir).unwrap();
     std::fs::rename(&project_backup, &project_dir).unwrap();
 
     let outside_decisions = temp.path().join("outside-decisions");
     std::fs::create_dir(&outside_decisions).unwrap();
-    std::fs::remove_dir(project_dir.join("decisions")).unwrap();
+    std::fs::remove_dir_all(project_dir.join("decisions")).unwrap();
     symlink(&outside_decisions, project_dir.join("decisions")).unwrap();
 
     let decision = run(
@@ -131,12 +152,12 @@ fn write_commands_refuse_managed_directory_symlinks() {
     assert!(!decision.status.success());
     assert!(!outside_decisions.join("external-decision.md").exists());
 
-    std::fs::remove_file(project_dir.join("decisions")).unwrap();
+    std::fs::remove_dir_all(project_dir.join("decisions")).unwrap();
     std::fs::create_dir(project_dir.join("decisions")).unwrap();
 
     let outside_notes = temp.path().join("outside-notes");
     std::fs::create_dir(&outside_notes).unwrap();
-    std::fs::remove_dir(project_dir.join("notes")).unwrap();
+    std::fs::remove_dir_all(project_dir.join("notes")).unwrap();
     symlink(&outside_notes, project_dir.join("notes")).unwrap();
 
     let note = run_with_stdin(

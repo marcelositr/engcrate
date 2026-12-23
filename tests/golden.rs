@@ -61,6 +61,14 @@ fn valid_and_invalid_fixtures_are_checked_against_the_phase_zero_schema() {
     assert!(validate_document(&parsed, Path::new("valid/project-note.md")).is_empty());
 
     let invalid_note = include_str!("fixtures/invalid/project-note-missing-project.md");
-    let parsed = parse_frontmatter(invalid_note, Path::new("invalid/project-note-missing-project.md")).unwrap();
-    assert!(!validate_document(&parsed, Path::new("invalid/project-note-missing-project.md")).is_empty());
+    let parsed = parse_frontmatter(
+        invalid_note,
+        Path::new("invalid/project-note-missing-project.md"),
+    )
+    .unwrap();
+    assert!(!validate_document(
+        &parsed,
+        Path::new("invalid/project-note-missing-project.md")
+    )
+    .is_empty());
 }

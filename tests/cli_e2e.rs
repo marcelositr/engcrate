@@ -272,7 +272,6 @@ fn instance_commands_register_list_use_and_show_current() {
     assert!(String::from_utf8_lossy(&current.stdout).contains("registry active_instance_id"));
 }
 
-
 #[test]
 fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     let temp = tempdir().unwrap();
@@ -282,11 +281,29 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
-    let capture = run(&bin, &vault, &config, &["capture", "A fictitious daily capture"]);
-    assert!(capture.status.success(), "{}", String::from_utf8_lossy(&capture.stderr));
+    let capture = run(
+        &bin,
+        &vault,
+        &config,
+        &["capture", "A fictitious daily capture"],
+    );
+    assert!(
+        capture.status.success(),
+        "{}",
+        String::from_utf8_lossy(&capture.stderr)
+    );
     for index in 0..11 {
         let title = format!("Additional fictitious capture {index}");
         let additional = run(&bin, &vault, &config, &["capture", title.as_str()]);
@@ -298,7 +315,11 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     }
 
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
-    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+    assert!(
+        project.status.success(),
+        "{}",
+        String::from_utf8_lossy(&project.stderr)
+    );
     let state_path = vault.join("projects").join("orbit-ledger").join("state.md");
     let original_state = std::fs::read(&state_path).unwrap();
 
@@ -308,11 +329,18 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
         &config,
         &["project", "status", "orbit-ledger", "--json"],
     );
-    assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stderr));
+    assert!(
+        status.status.success(),
+        "{}",
+        String::from_utf8_lossy(&status.stderr)
+    );
     let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(status_json["project"], "orbit-ledger");
     assert_eq!(status_json["title"], "Orbit Ledger");
-    assert!(status_json["body"].as_str().unwrap().contains("Current status"));
+    assert!(status_json["body"]
+        .as_str()
+        .unwrap()
+        .contains("Current status"));
     assert_eq!(std::fs::read(&state_path).unwrap(), original_state);
 
     let note = run_with_stdin(
@@ -322,7 +350,11 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
         &["note", "new", "orbit-ledger", "fictitious-meeting"],
         "Context recorded for a fictional project.\nA second line.\n",
     );
-    assert!(note.status.success(), "{}", String::from_utf8_lossy(&note.stderr));
+    assert!(
+        note.status.success(),
+        "{}",
+        String::from_utf8_lossy(&note.stderr)
+    );
     let note_path = vault
         .join("projects")
         .join("orbit-ledger")
@@ -336,7 +368,10 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
         parsed_note.metadata["title"],
         "Context recorded for a fictional project."
     );
-    assert_eq!(parsed_note.body, "Context recorded for a fictional project.\nA second line.\n");
+    assert_eq!(
+        parsed_note.body,
+        "Context recorded for a fictional project.\nA second line.\n"
+    );
 
     let duplicate = run_with_stdin(
         &bin,
@@ -349,7 +384,11 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     assert_eq!(std::fs::read(&note_path).unwrap(), note_text.as_bytes());
 
     let today = run(&bin, &vault, &config, &["today", "--json"]);
-    assert!(today.status.success(), "{}", String::from_utf8_lossy(&today.stderr));
+    assert!(
+        today.status.success(),
+        "{}",
+        String::from_utf8_lossy(&today.stderr)
+    );
     let today_json: serde_json::Value = serde_json::from_slice(&today.stdout).unwrap();
     assert_eq!(today_json["captures"].as_array().unwrap().len(), 12);
     assert!(today_json["captures"]
@@ -366,20 +405,29 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     assert_eq!(doctor_json["healthy"], true);
     assert_eq!(doctor_json["registry"]["valid"], true);
     assert_eq!(doctor_json["resolution"]["resolved"], true);
-    assert_eq!(doctor_json["resolution"]["source"], "nearest ancestor marker");
+    assert_eq!(
+        doctor_json["resolution"]["source"],
+        "nearest ancestor marker"
+    );
 
     let today_human = run(&bin, &vault, &config, &["today"]);
     assert!(today_human.status.success());
     assert!(String::from_utf8_lossy(&today_human.stdout).contains("Recent captures"));
     assert!(String::from_utf8_lossy(&today_human.stdout).contains("Active projects"));
 
-    let status_human = run(&bin, &vault, &config, &["project", "status", "orbit-ledger"]);
+    let status_human = run(
+        &bin,
+        &vault,
+        &config,
+        &["project", "status", "orbit-ledger"],
+    );
     assert!(status_human.status.success());
     assert!(String::from_utf8_lossy(&status_human.stdout).contains("Orbit Ledger"));
 
     let doctor_human = run(&bin, &vault, &config, &["doctor"]);
     assert!(doctor_human.status.success());
-    assert!(String::from_utf8_lossy(&doctor_human.stdout).contains("Selected by: nearest ancestor marker"));
+    assert!(String::from_utf8_lossy(&doctor_human.stdout)
+        .contains("Selected by: nearest ancestor marker"));
 
     let version_human = run(&bin, &vault, &config, &["version"]);
     assert!(version_human.status.success());
@@ -402,8 +450,17 @@ fn doctor_reports_corrupt_registry_without_hiding_resolution_source() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
     let registry_path = config.join("engcrate").join("instances.json");
     std::fs::write(&registry_path, "{ invalid JSON").unwrap();
 
@@ -412,7 +469,10 @@ fn doctor_reports_corrupt_registry_without_hiding_resolution_source() {
     let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
     assert_eq!(report["healthy"], false);
     assert_eq!(report["registry"]["state"], "invalid");
-    assert!(report["registry"]["error"].as_str().unwrap().contains("invalid registry JSON"));
+    assert!(report["registry"]["error"]
+        .as_str()
+        .unwrap()
+        .contains("invalid registry JSON"));
     assert_eq!(report["resolution"]["resolved"], true);
     assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
     assert!(report["registry"]["suggested_action"].as_str().is_some());
@@ -427,10 +487,23 @@ fn validate_rejects_bad_names_attachments_and_reserved_paths_and_hides_secret_va
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
-    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+    assert!(
+        project.status.success(),
+        "{}",
+        String::from_utf8_lossy(&project.stderr)
+    );
 
     let attachments = vault.join("attachments");
     std::fs::write(attachments.join("demo-image.png"), b"fictional image bytes").unwrap();
@@ -466,19 +539,39 @@ fn secret_scan_warns_without_disclosing_value_and_strict_promotes_warning() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
     let capture = run(
         &bin,
         &vault,
         &config,
-        &["capture", "Fictitious secret scan note\napi_key = FAKE-SECRET-NEVER-PRINT-987654"],
+        &[
+            "capture",
+            "Fictitious secret scan note\napi_key = FAKE-SECRET-NEVER-PRINT-987654",
+        ],
     );
-    assert!(capture.status.success(), "{}", String::from_utf8_lossy(&capture.stderr));
+    assert!(
+        capture.status.success(),
+        "{}",
+        String::from_utf8_lossy(&capture.stderr)
+    );
 
     let warning = run(&bin, &vault, &config, &["validate", "--json"]);
-    assert!(warning.status.success(), "{}", String::from_utf8_lossy(&warning.stderr));
+    assert!(
+        warning.status.success(),
+        "{}",
+        String::from_utf8_lossy(&warning.stderr)
+    );
     let warning_text = String::from_utf8_lossy(&warning.stdout);
     let warning_report: serde_json::Value = serde_json::from_str(&warning_text).unwrap();
     assert_eq!(warning_report["valid"], true);
@@ -508,10 +601,23 @@ fn validate_detects_symlink_that_escapes_instance() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
-    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+    assert!(
+        project.status.success(),
+        "{}",
+        String::from_utf8_lossy(&project.stderr)
+    );
 
     let outside = temp.path().join("outside.md");
     std::fs::write(&outside, "outside the instance").unwrap();
@@ -528,9 +634,6 @@ fn validate_detects_symlink_that_escapes_instance() {
     assert!(stdout.contains("symlink escapes the instance root"));
 }
 
-
-
-
 #[test]
 fn doctor_detects_stale_registered_instance_entry() {
     let temp = tempdir().unwrap();
@@ -540,17 +643,29 @@ fn doctor_detects_stale_registered_instance_entry() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
     let registry_path = config.join("engcrate").join("instances.json");
     let mut registry: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
     let missing_path = temp.path().join("moved-instance-does-not-exist");
-    registry["instances"][0]["path"] = serde_json::Value::String(
-        missing_path.to_string_lossy().to_string()
-    );
-    std::fs::write(&registry_path, serde_json::to_vec_pretty(&registry).unwrap()).unwrap();
+    registry["instances"][0]["path"] =
+        serde_json::Value::String(missing_path.to_string_lossy().to_string());
+    std::fs::write(
+        &registry_path,
+        serde_json::to_vec_pretty(&registry).unwrap(),
+    )
+    .unwrap();
 
     let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
     assert!(doctor.status.success());
@@ -563,7 +678,6 @@ fn doctor_detects_stale_registered_instance_entry() {
     assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
 }
 
-
 #[test]
 fn read_commands_keep_json_parseable_when_instance_or_project_resolution_fails() {
     let temp = tempdir().unwrap();
@@ -573,13 +687,25 @@ fn read_commands_keep_json_parseable_when_instance_or_project_resolution_fails()
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
     let missing_today = run(&bin, temp.path(), &config, &["today", "--json"]);
     assert!(!missing_today.status.success());
     let today_json: serde_json::Value = serde_json::from_slice(&missing_today.stdout).unwrap();
-    assert!(today_json["error"].as_str().unwrap().contains("no active Engcrate instance"));
+    assert!(today_json["error"]
+        .as_str()
+        .unwrap()
+        .contains("no active Engcrate instance"));
 
     let missing_project = run(
         &bin,
@@ -590,7 +716,10 @@ fn read_commands_keep_json_parseable_when_instance_or_project_resolution_fails()
     assert!(!missing_project.status.success());
     let project_json: serde_json::Value = serde_json::from_slice(&missing_project.stdout).unwrap();
     assert_eq!(project_json["project"], "does-not-exist");
-    assert!(project_json["error"].as_str().unwrap().contains("does not exist"));
+    assert!(project_json["error"]
+        .as_str()
+        .unwrap()
+        .contains("does not exist"));
     assert!(project_json["suggested_action"].as_str().is_some());
 
     let missing_instance = run(
@@ -612,7 +741,6 @@ fn read_commands_keep_json_parseable_when_instance_or_project_resolution_fails()
     assert!(instance_json["suggested_action"].as_str().is_some());
 }
 
-
 #[test]
 fn validate_rejects_project_directory_without_state_file() {
     let temp = tempdir().unwrap();
@@ -622,17 +750,25 @@ fn validate_rejects_project_directory_without_state_file() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
     std::fs::create_dir_all(vault.join("projects").join("orphan-project")).unwrap();
 
     let output = run(&bin, &vault, &config, &["validate", "--json"]);
     assert!(!output.status.success());
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["valid"], false);
-    assert!(output.stdout.contains("missing state.md"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("missing state.md"));
 }
-
 
 #[cfg(unix)]
 #[test]
@@ -646,8 +782,17 @@ fn today_does_not_follow_a_symlinked_inbox_outside_the_instance() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
     std::fs::remove_file(vault.join("inbox").join(".gitkeep")).unwrap();
     std::fs::remove_dir(vault.join("inbox")).unwrap();
@@ -661,14 +806,17 @@ fn today_does_not_follow_a_symlinked_inbox_outside_the_instance() {
     symlink(&outside_inbox, vault.join("inbox")).unwrap();
 
     let output = run(&bin, &vault, &config, &["today", "--json"]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let stdout = String::from_utf8_lossy(&output.stdout);
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert!(report["captures"].as_array().unwrap().is_empty());
     assert!(stdout.contains("managed directory is a symlink"));
     assert!(!stdout.contains("Outside Secret Note"));
 }
-
 
 #[cfg(unix)]
 #[test]
@@ -682,8 +830,17 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
     std::fs::remove_file(vault.join("projects").join(".gitkeep")).unwrap();
     std::fs::remove_dir(vault.join("projects")).unwrap();
@@ -705,7 +862,10 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
     );
     assert!(!status.status.success());
     let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
-    assert!(status_json["error"].as_str().unwrap().contains("escapes the instance"));
+    assert!(status_json["error"]
+        .as_str()
+        .unwrap()
+        .contains("escapes the instance"));
 
     let note = run(
         &bin,
@@ -714,9 +874,11 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
         &["note", "new", "orbit-ledger", "outside-write"],
     );
     assert!(!note.status.success());
-    assert!(!outside_project.join("notes").join("outside-write.md").exists());
+    assert!(!outside_project
+        .join("notes")
+        .join("outside-write.md")
+        .exists());
 }
-
 
 #[cfg(unix)]
 #[test]
@@ -730,8 +892,17 @@ fn validate_rejects_attachment_symlink_that_escapes_instance() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
-    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
 
     let attachment_placeholder = vault.join("attachments").join(".gitkeep");
     std::fs::remove_file(attachment_placeholder).unwrap();
