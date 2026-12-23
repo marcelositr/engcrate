@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +13,7 @@ use super::{
 
 /// Internal index schema version. It is deliberately independent from both
 /// the product version and the Markdown content-format version.
-pub const INDEX_SCHEMA_VERSION: i64 = 1;
+pub const INDEX_SCHEMA_VERSION: i64 = 2;
 const INDEX_RELATIVE_PATH: &str = ".engcrate/index.sqlite";
 pub const DEFAULT_SEARCH_LIMIT: usize = 10;
 pub const MAX_SEARCH_LIMIT: usize = 100;
@@ -27,6 +27,9 @@ struct SearchDocument {
     project: String,
     doc_type: String,
     fingerprint: String,
+    modified_ns: i64,
+    byte_len: i64,
+    warnings_json: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -185,7 +188,8 @@ fn database_is_compatible(connection: &Connection) -> bool {
 
     let document_columns = connection
         .prepare(
-            "SELECT id, path, title, body, tags, project, doc_type, fingerprint
+            "SELECT id, path, title, body, tags, project, doc_type, fingerprint,
+                    modified_ns, byte_len, warnings
              FROM documents LIMIT 0",
         )
         .is_ok();
@@ -226,7 +230,10 @@ fn create_database(database: &Path) -> Result<Connection, String> {
                  tags TEXT NOT NULL,
                  project TEXT NOT NULL,
                  doc_type TEXT NOT NULL,
-                 fingerprint TEXT NOT NULL
+                 fingerprint TEXT NOT NULL,
+                 modified_ns INTEGER NOT NULL,
+                 byte_len INTEGER NOT NULL,
+                 warnings TEXT NOT NULL
              );
              CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
                  title,
@@ -235,7 +242,7 @@ fn create_database(database: &Path) -> Result<Connection, String> {
                  project,
                  tokenize = 'unicode61 remove_diacritics 2'
              );
-             PRAGMA user_version = 1;",
+             PRAGMA user_version = 2;",
         )
         .map_err(|error| {
             format!(
@@ -307,16 +314,82 @@ fn fingerprint(text: &str) -> String {
     format!("{hash:016x}")
 }
 
+fn indexed_metadata_cache(
+    connection: &Connection,
+) -> Result<HashMap<String, (i64, i64, String)>, String> {
+    let mut statement = connection
+        .prepare("SELECT path, modified_ns, byte_len, warnings FROM documents")
+        .map_err(|error| format!("cannot prepare indexed-file metadata scan: {error}"))?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })
+        .map_err(|error| format!("cannot read indexed-file metadata: {error}"))?;
+
+    let mut cache = HashMap::new();
+    for row in rows {
+        let (path, modified_ns, byte_len, warnings) =
+            row.map_err(|error| format!("cannot decode indexed-file metadata: {error}"))?;
+        cache.insert(path, (modified_ns, byte_len, warnings));
+    }
+    Ok(cache)
+}
+
+fn file_modified_ns(metadata: &fs::Metadata) -> i64 {
+    metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_nanos().min(i64::MAX as u128) as i64)
+        .unwrap_or(0)
+}
+
+fn relative_warnings(root: &Path, warnings: Vec<String>) -> Vec<String> {
+    let root_prefix = format!("{}{}", root.display(), std::path::MAIN_SEPARATOR);
+    warnings
+        .into_iter()
+        .map(|warning| warning.replace(&root_prefix, ""))
+        .collect()
+}
+
 fn collect_search_documents(
     root: &Path,
-) -> Result<(Vec<SearchDocument>, Vec<String>, usize), String> {
+    connection: &Connection,
+    force_scan: bool,
+) -> Result<
+    (
+        Vec<SearchDocument>,
+        Vec<String>,
+        usize,
+        HashSet<String>,
+    ),
+    String,
+> {
+    let cached_metadata = if force_scan {
+        HashMap::new()
+    } else {
+        indexed_metadata_cache(connection)?
+    };
+
     let mut files = Vec::new();
     let mut validation = ValidationReport::default();
-    walk_markdown(root, root, &mut files, &mut validation)?;
+    let walk_error = walk_markdown(root, root, &mut files, &mut validation).err();
 
     let mut warnings = validation.errors;
     warnings.extend(validation.warnings);
+    if let Some(error) = walk_error {
+        warnings.push(format!(
+            "Markdown traversal was incomplete; search results may omit unreadable directories: {error}"
+        ));
+    }
+
     let mut documents = Vec::new();
+    let mut valid_paths = HashSet::with_capacity(files.len());
     let mut skipped_documents = 0usize;
 
     for path in files {
@@ -329,6 +402,66 @@ fn collect_search_documents(
                     .map(|error| format!("invalid document skipped: {error}")),
             );
             continue;
+        }
+
+        let relative = match path.strip_prefix(root) {
+            Ok(relative) => relative,
+            Err(_) => {
+                skipped_documents += 1;
+                warnings.push(format!(
+                    "{}: document path is outside the instance; file was skipped",
+                    path.display()
+                ));
+                continue;
+            }
+        };
+        let path_text = relative.to_string_lossy().replace('\\', "/");
+
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                skipped_documents += 1;
+                warnings.push(format!(
+                    "{}: file became a symlink during search; it was skipped",
+                    path.display()
+                ));
+                continue;
+            }
+            Ok(metadata) if metadata.is_file() => metadata,
+            Ok(_) => {
+                skipped_documents += 1;
+                warnings.push(format!(
+                    "{}: managed Markdown path is not a regular file; it was skipped",
+                    path.display()
+                ));
+                continue;
+            }
+            Err(error) => {
+                skipped_documents += 1;
+                warnings.push(format!(
+                    "{}: cannot inspect Markdown metadata ({error}); file was skipped",
+                    path.display()
+                ));
+                continue;
+            }
+        };
+
+        let modified_ns = file_modified_ns(&metadata);
+        let byte_len = metadata.len().min(i64::MAX as u64) as i64;
+
+        if modified_ns > 0 && !force_scan {
+            if let Some((cached_modified, cached_length, cached_warnings)) =
+                cached_metadata.get(&path_text)
+            {
+                if *cached_modified == modified_ns && *cached_length == byte_len {
+                    if let Ok(cached_warnings) =
+                        serde_json::from_str::<Vec<String>>(cached_warnings)
+                    {
+                        warnings.extend(cached_warnings);
+                        valid_paths.insert(path_text);
+                        continue;
+                    }
+                }
+            }
         }
 
         let text = match fs::read_to_string(&path) {
@@ -355,7 +488,6 @@ fn collect_search_documents(
         let mut errors = validate_document(&parsed, &path);
         let mut document_warnings = ValidationReport::default();
         scan_secret_warnings(&path, &text, &mut document_warnings);
-        warnings.extend(document_warnings.warnings);
 
         for (line_number, line) in text.lines().enumerate() {
             if line.contains("[[") && line.contains("]]") {
@@ -394,7 +526,7 @@ fn collect_search_documents(
                             target
                         ));
                     } else if !resolved.exists() {
-                        warnings.push(format!(
+                        document_warnings.warnings.push(format!(
                             "{}:{}: Markdown link '{}' does not exist; correct the relative path or add the target",
                             path.display(),
                             line_number,
@@ -423,17 +555,6 @@ fn collect_search_documents(
             }
         }
 
-        let relative = match path.strip_prefix(root) {
-            Ok(relative) => relative,
-            Err(_) => {
-                skipped_documents += 1;
-                warnings.push(format!(
-                    "{}: document path is outside the instance; file was skipped",
-                    path.display()
-                ));
-                continue;
-            }
-        };
         let components: Vec<&str> = relative
             .components()
             .filter_map(|component| match component {
@@ -449,6 +570,9 @@ fn collect_search_documents(
                 ));
             }
         }
+
+        let document_warnings = relative_warnings(root, document_warnings.warnings);
+        warnings.extend(document_warnings.iter().cloned());
 
         if !errors.is_empty() {
             skipped_documents += 1;
@@ -466,7 +590,7 @@ fn collect_search_documents(
                 skipped_documents += 1;
                 warnings.push(format!(
                     "{}: document has no usable title; file was skipped",
-                    path.display()
+                    path_text
                 ));
                 continue;
             }
@@ -485,8 +609,10 @@ fn collect_search_documents(
             .as_str()
             .unwrap_or("")
             .to_string();
-        let path_text = relative.to_string_lossy().replace('\\', "/");
+        let warnings_json = serde_json::to_string(&document_warnings)
+            .map_err(|error| format!("cannot serialize cached search warnings: {error}"))?;
 
+        valid_paths.insert(path_text.clone());
         documents.push(SearchDocument {
             path: path_text,
             title,
@@ -495,13 +621,16 @@ fn collect_search_documents(
             project,
             doc_type: doc_type.to_string(),
             fingerprint: fingerprint(&text),
+            modified_ns,
+            byte_len,
+            warnings_json,
         });
     }
 
     warnings.sort();
     warnings.dedup();
     documents.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok((documents, warnings, skipped_documents))
+    Ok((documents, warnings, skipped_documents, valid_paths))
 }
 
 fn sync_index(
