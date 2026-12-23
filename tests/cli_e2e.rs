@@ -797,3 +797,31 @@ fn note_and_decision_creation_reject_symlinked_project_subdirectories() {
     assert!(String::from_utf8_lossy(&decision.stderr).contains("real directory"));
     assert!(!outside_decisions.join("must-not-escape.md").exists());
 }
+
+
+#[test]
+fn doctor_reports_missing_registry_even_when_ancestor_marker_resolves() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let registry_path = config.join("engcrate").join("instances.json");
+    std::fs::remove_file(&registry_path).unwrap();
+
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+    assert_eq!(report["healthy"], false);
+    assert_eq!(report["registry"]["state"], "missing");
+    assert_eq!(report["resolution"]["resolved"], true);
+    assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
+    assert!(report["registry"]["suggested_action"]
+        .as_str()
+        .unwrap()
+        .contains("instance register"));
+}
