@@ -34,6 +34,12 @@ fn validate_relative_input(value: &str) -> Result<PathBuf, String> {
     {
         return Err("path must be a plain instance-relative Markdown path; absolute paths, traversal encodings, backslashes, drive prefixes and alternate data streams are rejected".to_string());
     }
+    if value
+        .split('/')
+        .any(|component| component.is_empty() || component == "." || component == "..")
+    {
+        return Err("path must not contain empty, current-directory or parent-directory segments".to_string());
+    }
     let path = Path::new(value);
     if path.components().any(|component| !matches!(component, Component::Normal(_))) {
         return Err("path must not contain root, current-directory, parent-directory or platform-prefix components".to_string());
