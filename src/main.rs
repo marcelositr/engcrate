@@ -166,9 +166,10 @@ fn read_capture_body() -> Result<String, String> {
         .tempfile()
         .map_err(|e| format!("cannot create temporary Markdown file for editor: {e}"))?;
     let temporary_path = temporary_file.into_temp_path();
+    let temporary_path_ref: &Path = temporary_path.as_ref();
     let status = Command::new(&arguments[0])
         .args(&arguments[1..])
-        .arg(temporary_path.as_ref())
+        .arg(temporary_path_ref)
         .status()
         .map_err(|e| {
             format!(
@@ -182,7 +183,7 @@ fn read_capture_body() -> Result<String, String> {
             arguments[0]
         ));
     }
-    fs::read_to_string(temporary_path.as_ref())
+    fs::read_to_string(temporary_path_ref)
         .map_err(|e| format!("cannot read edited capture body: {e}"))
 }
 
