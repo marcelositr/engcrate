@@ -423,6 +423,7 @@ fn validate_rejects_bad_names_attachments_and_reserved_paths_and_hides_secret_va
     std::fs::write(attachments.join("demo-image.png"), b"fictional image bytes").unwrap();
     let notes = vault.join("projects").join("orbit-ledger").join("notes");
     let invalid_note = notes.join("Bad Name.md");
+    std::fs::write(notes.join("raw-file.txt"), "not a managed Markdown note").unwrap();
     std::fs::write(
         &invalid_note,
         "---\nschema_version: 1\ntype: project-note\ntitle: Invalid Name\nproject: orbit-ledger\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\n---\n\napi_key = fake-value-DO-NOT-PRINT-123\n![outside](../../outside.pdf)\n[reserved](../../../.engcrate/instance.json)\n![good](../../../attachments/demo-image.png)\n"
@@ -435,6 +436,7 @@ fn validate_rejects_bad_names_attachments_and_reserved_paths_and_hides_secret_va
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["valid"], false);
     assert!(stdout.contains("kebab-case"));
+    assert!(stdout.contains("managed content must be a Markdown .md file"));
     assert!(stdout.contains("must be stored under attachments"));
     assert!(stdout.contains("reserved internal path"));
     assert!(stdout.contains("credential assignment"));
@@ -633,4 +635,25 @@ fn read_commands_keep_json_parseable_when_instance_or_project_resolution_fails()
         serde_json::from_slice(&missing_instance.stdout).unwrap();
     assert!(instance_json["error"].as_str().is_some());
     assert!(instance_json["suggested_action"].as_str().is_some());
+}
+
+
+#[test]
+fn validate_rejects_project_directory_without_state_file() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    std::fs::create_dir_all(vault.join("projects").join("orphan-project")).unwrap();
+
+    let output = run(&bin, &vault, &config, &["validate", "--json"]);
+    assert!(!output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["valid"], false);
+    assert!(output.stdout.contains("missing state.md"));
 }
