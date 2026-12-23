@@ -1,12 +1,14 @@
-# Comandos implementados nas Fases 1 e 2
+# Comandos implementados nas Fases 1, 2 e 3
 
-Este documento cobre os comandos já implementados. Não é tradução integral do contrato futuro da CLI 1.0. Busca/índice pertencem à Fase 3; MCP pertence à Fase 4.
+Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca e índice derivado foram implementados na Fase 3; MCP permanece na Fase 4.
 
 ## Comandos
 
 - `init [CAMINHO]`: inicializa uma instância vazia, cria `.engcrate/instance.json`, a estrutura e os oito modelos, e registra a instância. Recusa diretório não vazio e não altera silenciosamente a seleção padrão.
 - `capture [TEXTO]`: captura somente o corpo Markdown em `inbox/`. Sem TEXTO, lê stdin ou abre o editor configurado (`VISUAL`, depois `EDITOR`). Gera frontmatter, UUID, datas UTC RFC3339, título da primeira linha não vazia e nome automaticamente. Não pergunta classificação.
-- `today [--json]`: lê a instância ativa sem índice. Mostra todas as capturas válidas em `inbox/`, ordenadas por `created_at` decrescente, e os projetos ativos em `projects/`. Para este comando, projeto ativo é aquele que possui um arquivo regular `state.md` no seu diretório. Não modifica arquivos.
+- `today [--json]`: lê a instância ativa sem consultar o índice de busca. Mostra todas as capturas válidas em `inbox/`, ordenadas por `created_at` decrescente, e os projetos ativos em `projects/`. Para este comando, projeto ativo é aquele que possui um arquivo regular `state.md` no seu diretório. Não modifica arquivos.
+- `search <consulta> [--project <slug>] [--type <tipo>] [--limit <1..100>] [--json]`: pesquisa título, corpo Markdown, tags e metadados de projeto usando o índice FTS5 local. Os termos são tokens literais unidos por OR; pontuação e operadores FTS/SQL não são executados. A busca ignora caixa e diacríticos. O limite padrão é 10 resultados e o máximo é 100. O ranking BM25 usa peso 8 para título, 1 para corpo, 3 para tags e 2 para projeto.
+- `index rebuild [--json]`: descarta o conteúdo atual do índice derivado e o reconstrói a partir dos arquivos Markdown válidos. Não exclui nem reescreve Markdown.
 - `instance register <CAMINHO> [--label RÓTULO]`: confere o marcador de uma instância existente e a registra.
 - `instance list [--json]`: lista instâncias registradas e identifica a seleção padrão.
 - `instance use <UUID>`: define a instância padrão.
@@ -17,7 +19,7 @@ Este documento cobre os comandos já implementados. Não é tradução integral 
 - `note new <projeto> <slug>`: cria uma nota `project-note` em `notes/`. O corpo Markdown vem de stdin ou do editor configurado por `VISUAL` / `EDITOR`. A primeira linha não vazia vira título; o slug vira nome do arquivo. Não sobrescreve uma nota existente.
 - `validate [--strict] [--json]`: valida schemas dos documentos, campos obrigatórios, consistência entre tipo e diretório, nomes kebab-case, links relativos, caminhos reservados, localização/nomes de anexos e padrões heurísticos de segredo. Achados de segredo informam somente caminho, linha e categoria, nunca o valor. Destinos relativos ausentes e possíveis segredos são avisos; `--strict` promove avisos a erros. Não grava na instância.
 - `doctor [--json]`: informa caminho, estado e validade do registro, quantidade de instâncias, UUID padrão e explica qual instância foi selecionada e por qual origem. Problemas incluem causa e correção sugerida.
-- `version [--json]`: informa versão do produto, versão do formato de conteúdo e versão do schema do índice. Até a Fase 3 criar o índice de produto, `index_schema_version` é JSON `null`.
+- `version [--json]`: informa a versão do produto, a versão do formato de conteúdo e a versão interna independente `index_schema_version` (atualmente `1`).
 
 Qualquer comando pode receber `--instance <CAMINHO|UUID>` antes do comando. Essa opção substitui `ENGCRATE_INSTANCE`, a descoberta pelo diretório ancestral e o padrão do registro. Seleção explícita ou variável de ambiente inválida falha sem fallback silencioso.
 
@@ -26,6 +28,8 @@ Qualquer comando pode receber `--instance <CAMINHO|UUID>` antes do comando. Essa
 As chaves abaixo são campos estáveis da saída de cada comando:
 
 - `today --json`: `{captures, active_projects, warnings}`. Capturas usam `{path, title, created_at}` (mais recente primeiro, sem limite artificial de quantidade); projetos usam `{slug, path, title, body}` (ordenados por slug). Se a instância não resolver ou a leitura falhar, os arrays continuam presentes e é adicionada a chave `error`.
+- `search --json`: `{query, index_schema_version, project, type, limit, indexed_documents, updated_documents, removed_documents, index_rebuilt, results, warnings}`. Cada resultado usa `{path, title, type, project, tags, snippet}`. Erros preservam as chaves do envelope e adicionam `error` e `suggested_action`.
+- `index rebuild --json`: `{index_path, index_schema_version, indexed_documents, skipped_documents, warnings}`; falhas acrescentam `error` e `suggested_action`.
 - `project status <slug> --json`: `{project, path, title, body}`. Em caso de erro, path/title/body ficam null e são acrescentadas as chaves `error` e `suggested_action`.
 - `doctor --json`: `healthy`, `registry` (`path, state, exists, valid, instance_count, active_instance_id, entries, problems, error, suggested_action`) e `resolution` (`resolved, instance_path, instance_id, source, error, suggested_action`). Cada entrada do registro informa estado, erro e correção; caminhos antigos e UUID divergente são detectados.
 - `version --json`: `{product_version, content_format_version, index_schema_version}`.
@@ -44,8 +48,17 @@ Links que não sejam Markdown precisam apontar para dentro de `attachments/`. No
 
 A detecção de segredo é heurística. Identifica atribuições comuns de credenciais, alguns prefixos de tokens e marcadores de chave privada. Os achados são avisos, salvo em modo estrito. O diagnóstico nunca imprime os bytes encontrados.
 
+## Comportamento do índice derivado e decisão de dependência
+
+- O único arquivo de índice é `.engcrate/index.sqlite`. É metadado gerado, ignorado pelo Git do template da instância e nunca contém a única cópia do conteúdo do usuário.
+- Cada busca percorre os arquivos Markdown gerenciados e calcula uma impressão digital leve do conteúdo. Documentos válidos novos ou alterados são inseridos/atualizados incrementalmente; documentos apagados ou que se tornaram inválidos são removidos do índice. Edições manuais aparecem na busca seguinte sem exigir reconstrução total.
+- Índice regular ausente, corrompido ou incompatível é descartado e recriado automaticamente. Symlink ou objeto que não seja arquivo regular no caminho do índice é recusado, nunca seguido nem removido.
+- `index rebuild` força a regeneração completa. Apagar `.engcrate/index.sqlite` é seguro: remove somente metadados derivados, não notas, anexos nem histórico Git. A próxima busca recria o índice.
+- O tokenizer é SQLite FTS5 `unicode61 remove_diacritics 2`. Trata caixa e diacríticos comuns, mas não faz stemming nem morfologia específica de idioma. Os termos da consulta são tokens literais unidos por OR.
+- O ranking usa BM25: título 8.0, corpo 1.0, tags 3.0 e projeto 2.0. O limite padrão é 10 e o máximo é 100.
+- Decisão de dependência: `rusqlite = 0.40.2` com `default-features = false` e `bundled` mantém o MSRV Rust 1.88 e compila SQLite com FTS5, sem depender dos recursos da SQLite do sistema. Rusqlite e libsqlite3-sys usam MIT; SQLite incorporada é domínio público. A versão atual 0.44 exige Rust 1.89 e não será usada sem decisão separada de MSRV. O custo de compilação nativa e o tamanho final do binário precisam ser medidos no Linux antes da aprovação da Fase 3. Este contrato não afirma números de tamanho ou latência.
+
 ## Comandos previstos para fases posteriores
 
-- `search <consulta>` e `index rebuild`: Fase 3.
 - `mcp`: Fase 4.
-- `import`, `export` e `upgrade`: fases posteriores, fora da Fase 2.
+- `import`, `export` e `upgrade`: fases posteriores, fora da Fase 3.
