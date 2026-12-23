@@ -97,13 +97,18 @@ fn resolve_managed_note(root: &Path, input: &str) -> Result<(PathBuf, String), S
 
 fn read_bounded(path: &Path, maximum: u64) -> Result<String, String> {
     let mut file = File::open(path).map_err(|error| format!("cannot open managed note: {error}"))?;
+    let before = file.metadata().map_err(|error| format!("cannot inspect managed note: {error}"))?;
+    if before.len() > maximum {
+        return Err(format!("managed note exceeds the {maximum}-byte read limit"));
+    }
     let mut bytes = Vec::new();
     file.by_ref()
-        .take(maximum + 1)
+        .take(maximum)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("cannot read managed note: {error}"))?;
-    if bytes.len() as u64 > maximum {
-        return Err(format!("managed note exceeds the {maximum}-byte read limit"));
+    let after = file.metadata().map_err(|error| format!("cannot recheck managed note: {error}"))?;
+    if after.len() > maximum {
+        return Err(format!("managed note changed beyond the {maximum}-byte read limit"));
     }
     String::from_utf8(bytes).map_err(|_| "managed note is not valid UTF-8".to_string())
 }
@@ -295,61 +300,6 @@ pub fn read_decision(root: &Path, project: &str, decision: &str) -> Result<Value
         return Err("decision frontmatter does not match the requested project and decision location".to_string());
     }
     Ok(note)
-}
-
-fn collect_managed_markdown(root: &Path, directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
-    for entry in fs::read_dir(directory).map_err(|error| format!("cannot scan managed directory: {error}"))? {
-        let entry = entry.map_err(|error| format!("cannot read managed directory entry: {error}"))?;
-        let path = entry.path();
-        let kind = entry.file_type().map_err(|error| format!("cannot inspect managed entry: {error}"))?;
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            collect_managed_markdown(root, &path, files)?;
-        } else if kind.is_file() && path.extension().and_then(|extension| extension.to_str()) == Some("md") {
-            let canonical = path.canonicalize().map_err(|error| format!("cannot resolve managed Markdown path: {error}"))?;
-            if canonical.starts_with(root) {
-                files.push(canonical);
-                if files.len() > MAX_SCAN_FILES {
-                    return Err("managed Markdown exceeds the 500-file MCP scan limit".to_string());
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-pub fn ensure_validation_budget(root: &Path) -> Result<(), String> {
-    let canonical_root = canonical_root(root)?;
-    let mut files = Vec::new();
-    for directory in ["inbox", "projects", "reference", "archive"] {
-        let path = canonical_root.join(directory);
-        match fs::symlink_metadata(&path) {
-            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {
-                let canonical = path.canonicalize().map_err(|error| format!("cannot resolve managed directory: {error}"))?;
-                if !canonical.starts_with(&canonical_root) {
-                    return Err(format!("managed directory '{directory}' resolves outside the active instance"));
-                }
-                collect_managed_markdown(&canonical_root, &canonical, &mut files)?;
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(format!("cannot inspect managed directory '{directory}': {error}")),
-        }
-    }
-    let mut total = 0u64;
-    for path in files {
-        let length = fs::metadata(&path).map_err(|error| format!("cannot inspect managed Markdown size: {error}"))?.len();
-        if length > MAX_NOTE_BYTES {
-            return Err(format!("{} exceeds the per-note MCP read limit of {} bytes", path.strip_prefix(&canonical_root).unwrap_or(&path).display(), MAX_NOTE_BYTES));
-        }
-        total = total.saturating_add(length);
-        if total > MAX_SCAN_BYTES {
-            return Err(format!("instance exceeds the MCP validation read budget of {} bytes", MAX_SCAN_BYTES));
-        }
-    }
-    Ok(())
 }
 
 pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
