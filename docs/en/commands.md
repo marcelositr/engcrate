@@ -28,9 +28,9 @@ All keys below are stable API fields for the corresponding command. Additional f
 - `today --json`: `{captures, active_projects, warnings}`; captures are `{path, title, created_at}` (newest first, without a fixed cap), projects are `{slug, path, title, body}` (sorted by slug). When instance resolution or directory reading fails, the same arrays remain present and an `error` string is added.
 - `project status <slug> --json`: `{project, path, title, body}`. On error, the same keys remain present with null path/title/body and the object includes `error` and `suggested_action`.
 - `doctor --json`:
-  - `healthy`: false if the registry file is missing/invalid, any registered instance entry is stale, or instance resolution fails.
+  - `healthy`: false if the registry file is missing/invalid, any registered instance entry is stale, instance resolution fails, or required instance directories are missing, symlinked, or not direct children of the root.
   - `registry`: `{path, state, exists, valid, instance_count, active_instance_id, entries, problems, error, suggested_action}`. Each entry reports its UUID, path, label, state, error and suggested action; stale paths and marker UUID mismatches are reported.
-  - `resolution`: `{resolved, instance_path, instance_id, source, error, suggested_action}`.
+  - `resolution`: `{resolved, instance_path, instance_id, source, error, suggested_action, layout_valid, layout_problems}`. The doctor checks real root directories `inbox/`, `projects/`, `reference/`, `archive/`, `attachments/`, `templates/` and `.engcrate/` without scanning note contents.
 - `version --json`: `{product_version, content_format_version, index_schema_version}`.
 - `validate --json`: `{checked_files, errors, warnings, valid}`. Secret values are never included in diagnostics.
 - `instance list --json`: the validated registry object; on registry error, `{registry, error, suggested_action}`.
