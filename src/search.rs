@@ -6,7 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    expected_document_type, parse_frontmatter, validate_document, validate_managed_path,
+    expected_document_type, is_attachment_target, markdown_targets, parse_frontmatter,
+    safe_relative_target, scan_secret_warnings, validate_document, validate_managed_path,
     walk_markdown, ValidationReport,
 };
 
@@ -324,6 +325,62 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
         };
 
         let mut errors = validate_document(&parsed, &path);
+        let mut document_warnings = ValidationReport::default();
+        scan_secret_warnings(&path, &text, &mut document_warnings);
+        warnings.extend(document_warnings.warnings);
+
+        for (line_number, line) in text.lines().enumerate() {
+            if line.contains("[[") && line.contains("]]") {
+                errors.push(format!(
+                    "{}:{}: Obsidian wikilink syntax is not canonical; replace it with a relative Markdown link",
+                    path.display(),
+                    line_number + 1
+                ));
+            }
+        }
+
+        for (target, line_number) in markdown_targets(&text) {
+            match safe_relative_target(root, &path, &target) {
+                Ok(Some(resolved)) => {
+                    let target_path = target
+                        .trim()
+                        .trim_matches('<')
+                        .trim_matches('>')
+                        .split('#')
+                        .next()
+                        .unwrap_or("")
+                        .split('?')
+                        .next()
+                        .unwrap_or("");
+                    let extension = Path::new(target_path)
+                        .extension()
+                        .and_then(|extension| extension.to_str())
+                        .unwrap_or("");
+                    if !extension.eq_ignore_ascii_case("md")
+                        && !is_attachment_target(root, &resolved)
+                    {
+                        errors.push(format!(
+                            "{}:{}: non-Markdown attachment '{}' must be stored under attachments/; document skipped",
+                            path.display(),
+                            line_number,
+                            target
+                        ));
+                    } else if !resolved.exists() {
+                        warnings.push(format!(
+                            "{}:{}: Markdown link '{}' does not exist; correct the relative path or add the target",
+                            path.display(),
+                            line_number,
+                            target
+                        ));
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    errors.push(format!("{}:{}: {}", path.display(), line_number, error));
+                }
+            }
+        }
+
         let expected_type = expected_document_type(root, &path);
         let doc_type = parsed.metadata["type"].as_str().unwrap_or("");
         if let Some(expected) = expected_type {
