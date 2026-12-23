@@ -157,13 +157,13 @@ fn remove_database_files(database: &Path) -> Result<(), String> {
 fn database_is_compatible(connection: &Connection) -> bool {
     let integrity: Result<String, _> =
         connection.query_row("PRAGMA quick_check", [], |row| row.get(0));
-    if integrity.as_deref() != Ok("ok") {
+    if !matches!(integrity.as_deref(), Ok("ok")) {
         return false;
     }
 
     let version: Result<i64, _> =
         connection.pragma_query_value(None, "user_version", |row| row.get(0));
-    if version != Ok(INDEX_SCHEMA_VERSION) {
+    if !matches!(version, Ok(INDEX_SCHEMA_VERSION)) {
         return false;
     }
 
@@ -177,7 +177,7 @@ fn database_is_compatible(connection: &Connection) -> bool {
         [],
         |row| row.get(0),
     );
-    has_documents == Ok(1) && has_fts == Ok(1)
+    matches!(has_documents, Ok(1)) && matches!(has_fts, Ok(1))
 }
 
 fn create_database(database: &Path) -> Result<Connection, String> {
@@ -445,7 +445,7 @@ fn sync_index(
             .map_err(|error| format!("cannot inspect indexed document: {error}"))?;
 
         let row_id = match existing {
-            Some((row_id, old_fingerprint))
+            Some((_row_id, old_fingerprint))
                 if old_fingerprint == document.fingerprint && !force_rebuild =>
             {
                 continue;
