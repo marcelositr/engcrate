@@ -297,6 +297,7 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
 #[test]
 fn rejects_unsupported_methods_and_write_tool_names() {
     let temp = fixture();
+    let original = fs::read(temp.path().join("inbox/capture.md")).unwrap();
     let requests = vec![
         call(1, "delete_note", json!({"path":"inbox/capture.md"})),
         request(2, "resources/read", json!({"uri":"file:///etc/passwd"})),
@@ -308,10 +309,7 @@ fn rejects_unsupported_methods_and_write_tool_names() {
     assert_eq!(responses[1]["error"]["code"], -32601);
     assert_eq!(responses[2]["error"]["code"], -32601);
     assert_eq!(responses[3]["error"]["code"], -32601);
-    assert_eq!(
-        fs::read(temp.path().join("inbox/capture.md")).unwrap(),
-        fs::read(temp.path().join("inbox/capture.md")).unwrap()
-    );
+    assert_eq!(fs::read(temp.path().join("inbox/capture.md")).unwrap(), original);
 }
 
 #[test]
