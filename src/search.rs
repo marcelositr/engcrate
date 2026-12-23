@@ -358,14 +358,24 @@ fn create_database(database: &Path) -> Result<Connection, String> {
 fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
     let mut file = fs::File::open(path)
         .map_err(|error| format!("{}: cannot open Markdown: {error}", path.display()))?;
-    let mut bytes = Vec::new();
-    file.by_ref()
-        .take(maximum + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| format!("{}: cannot read Markdown: {error}", path.display()))?;
-    if bytes.len() as u64 > maximum {
+    let before = file.metadata()
+        .map_err(|error| format!("{}: cannot inspect Markdown: {error}", path.display()))?;
+    if before.len() > maximum {
         return Err(format!(
             "{}: Markdown exceeds the {maximum}-byte MCP per-file read limit",
+            path.display()
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(maximum)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read Markdown: {error}", path.display()))?;
+    let after = file.metadata()
+        .map_err(|error| format!("{}: cannot recheck Markdown: {error}", path.display()))?;
+    if after.len() > maximum {
+        return Err(format!(
+            "{}: Markdown changed beyond the {maximum}-byte MCP per-file read limit",
             path.display()
         ));
     }
