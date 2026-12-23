@@ -20,6 +20,37 @@ fn run(
         .expect("engcrate process should start")
 }
 
+fn run_with_stdin(
+    bin: &std::path::Path,
+    cwd: &std::path::Path,
+    config: &std::path::Path,
+    args: &[&str],
+    input: &str,
+) -> std::process::Output {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut command = Command::new(bin);
+    command
+        .current_dir(cwd)
+        .env("XDG_CONFIG_HOME", config)
+        .env("HOME", config)
+        .env("APPDATA", config)
+        .env_remove("ENGCRATE_INSTANCE")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().expect("engcrate process should start");
+    child
+        .stdin
+        .take()
+        .expect("stdin is piped")
+        .write_all(input.as_bytes())
+        .expect("write test note body");
+    child.wait_with_output().expect("wait for engcrate process")
+}
+
 #[test]
 fn new_user_can_init_capture_project_decision_and_validate() {
     let started = std::time::Instant::now();
@@ -239,4 +270,186 @@ fn instance_commands_register_list_use_and_show_current() {
     );
     assert!(String::from_utf8_lossy(&current.stdout).contains(id));
     assert!(String::from_utf8_lossy(&current.stdout).contains("registry active_instance_id"));
+}
+
+
+#[test]
+fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    let capture = run(&bin, &vault, &config, &["capture", "A fictitious daily capture"]);
+    assert!(capture.status.success(), "{}", String::from_utf8_lossy(&capture.stderr));
+
+    let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
+    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+    let state_path = vault.join("projects").join("orbit-ledger").join("state.md");
+    let original_state = std::fs::read(&state_path).unwrap();
+
+    let status = run(
+        &bin,
+        &vault,
+        &config,
+        &["project", "status", "orbit-ledger", "--json"],
+    );
+    assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stderr));
+    let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(status_json["project"], "orbit-ledger");
+    assert_eq!(status_json["title"], "Orbit Ledger");
+    assert!(status_json["body"].as_str().unwrap().contains("Current status"));
+    assert_eq!(std::fs::read(&state_path).unwrap(), original_state);
+
+    let note = run_with_stdin(
+        &bin,
+        &vault,
+        &config,
+        &["note", "new", "orbit-ledger", "fictitious-meeting"],
+        "Context recorded for a fictional project.\nA second line.\n",
+    );
+    assert!(note.status.success(), "{}", String::from_utf8_lossy(&note.stderr));
+    let note_path = vault
+        .join("projects")
+        .join("orbit-ledger")
+        .join("notes")
+        .join("fictitious-meeting.md");
+    let note_text = std::fs::read_to_string(&note_path).unwrap();
+    let parsed_note = engcrate::parse_frontmatter(&note_text, &note_path).unwrap();
+    assert_eq!(parsed_note.metadata["type"], "project-note");
+    assert_eq!(parsed_note.metadata["project"], "orbit-ledger");
+    assert_eq!(parsed_note.metadata["title"], "Fictitious Meeting");
+    assert_eq!(parsed_note.body, "Context recorded for a fictional project.\nA second line.\n");
+
+    let duplicate = run_with_stdin(
+        &bin,
+        &vault,
+        &config,
+        &["note", "new", "orbit-ledger", "fictitious-meeting"],
+        "This must not overwrite the original note.",
+    );
+    assert!(!duplicate.status.success());
+    assert_eq!(std::fs::read(&note_path).unwrap(), note_text.as_bytes());
+
+    let today = run(&bin, &vault, &config, &["today", "--json"]);
+    assert!(today.status.success(), "{}", String::from_utf8_lossy(&today.stderr));
+    let today_json: serde_json::Value = serde_json::from_slice(&today.stdout).unwrap();
+    assert_eq!(today_json["captures"].as_array().unwrap().len(), 1);
+    assert_eq!(today_json["captures"][0]["title"], "A fictitious daily capture");
+    assert_eq!(today_json["active_projects"].as_array().unwrap().len(), 1);
+    assert_eq!(today_json["active_projects"][0]["slug"], "orbit-ledger");
+
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    let doctor_json: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+    assert_eq!(doctor_json["healthy"], true);
+    assert_eq!(doctor_json["registry"]["valid"], true);
+    assert_eq!(doctor_json["resolution"]["resolved"], true);
+    assert_eq!(doctor_json["resolution"]["source"], "nearest ancestor marker");
+
+    let version = run(&bin, &vault, &config, &["version", "--json"]);
+    assert!(version.status.success());
+    let version_json: serde_json::Value = serde_json::from_slice(&version.stdout).unwrap();
+    assert_eq!(version_json["product_version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(version_json["content_format_version"], 1);
+    assert!(version_json["index_schema_version"].is_null());
+}
+
+#[test]
+fn doctor_reports_corrupt_registry_without_hiding_resolution_source() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let registry_path = config.join("engcrate").join("instances.json");
+    std::fs::write(&registry_path, "{ invalid JSON").unwrap();
+
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+    assert_eq!(report["healthy"], false);
+    assert_eq!(report["registry"]["state"], "invalid");
+    assert!(report["registry"]["error"].as_str().unwrap().contains("invalid registry JSON"));
+    assert_eq!(report["resolution"]["resolved"], true);
+    assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
+    assert!(report["registry"]["suggested_action"].as_str().is_some());
+}
+
+#[test]
+fn validate_rejects_bad_names_attachments_and_reserved_paths_and_hides_secret_values() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
+    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+
+    let attachments = vault.join("attachments");
+    std::fs::write(attachments.join("demo-image.png"), b"fictional image bytes").unwrap();
+    let notes = vault.join("projects").join("orbit-ledger").join("notes");
+    let invalid_note = notes.join("Bad Name.md");
+    std::fs::write(
+        &invalid_note,
+        "---\nschema_version: 1\ntype: project-note\ntitle: Invalid Name\nproject: orbit-ledger\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\n---\n\napi_key = fake-value-DO-NOT-PRINT-123\n![outside](../../outside.pdf)\n[reserved](../../../.engcrate/instance.json)\n![good](../../../attachments/demo-image.png)\n"
+    )
+    .unwrap();
+
+    let output = run(&bin, &vault, &config, &["validate", "--json"]);
+    assert!(!output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["valid"], false);
+    assert!(stdout.contains("kebab-case"));
+    assert!(stdout.contains("must be stored under attachments"));
+    assert!(stdout.contains("reserved internal path"));
+    assert!(stdout.contains("credential assignment"));
+    assert!(!stdout.contains("fake-value-DO-NOT-PRINT-123"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("fake-value-DO-NOT-PRINT-123"));
+}
+
+#[cfg(unix)]
+#[test]
+fn validate_detects_symlink_that_escapes_instance() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
+    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+
+    let outside = temp.path().join("outside.md");
+    std::fs::write(&outside, "outside the instance").unwrap();
+    let link = vault
+        .join("projects")
+        .join("orbit-ledger")
+        .join("notes")
+        .join("escape.md");
+    symlink(&outside, &link).unwrap();
+
+    let output = run(&bin, &vault, &config, &["validate", "--json"]);
+    assert!(!output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("symlink escapes the instance root"));
 }
