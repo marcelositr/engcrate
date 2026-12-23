@@ -394,6 +394,30 @@ pub fn marker_path(root: &Path) -> PathBuf {
     root.join(".engcrate").join("instance.json")
 }
 
+const MAX_INSTANCE_MARKER_BYTES: u64 = 64 * 1024;
+
+fn read_utf8_limited(path: &Path, maximum: u64, label: &str) -> Result<String, String> {
+    let mut file = fs::File::open(path)
+        .map_err(|error| format!("{}: cannot open {label}: {error}", path.display()))?;
+    let before = file.metadata()
+        .map_err(|error| format!("{}: cannot inspect {label}: {error}", path.display()))?;
+    if before.len() > maximum {
+        return Err(format!("{}: {label} exceeds the {maximum}-byte read limit", path.display()));
+    }
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(maximum)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read {label}: {error}", path.display()))?;
+    let after = file.metadata()
+        .map_err(|error| format!("{}: cannot recheck {label}: {error}", path.display()))?;
+    if after.len() > maximum {
+        return Err(format!("{}: {label} changed beyond the {maximum}-byte read limit", path.display()));
+    }
+    String::from_utf8(bytes)
+        .map_err(|_| format!("{}: {label} is not valid UTF-8", path.display()))
+}
+
 pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let path = marker_path(root);
     let canonical_root = root
@@ -412,9 +436,8 @@ pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
             path.display()
         ));
     }
-    let text = fs::read_to_string(&path).map_err(|e| format!(
-        "{}: cannot read instance marker: {e}; run engcrate init or register the correct instance", path.display()
-    ))?;
+    let text = read_utf8_limited(&path, MAX_INSTANCE_MARKER_BYTES, "instance marker")
+        .map_err(|error| format!("{error}; run engcrate init or register the correct instance"))?;
     let value: Value = serde_json::from_str(&text).map_err(|e| {
         format!(
             "{}: invalid JSON: {e}; restore a valid instance marker",
