@@ -703,3 +703,31 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
     assert!(!note.status.success());
     assert!(!outside_project.join("notes").join("outside-write.md").exists());
 }
+
+
+#[cfg(unix)]
+#[test]
+fn validate_rejects_attachment_symlink_that_escapes_instance() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    let attachment_placeholder = vault.join("attachments").join(".gitkeep");
+    std::fs::remove_file(attachment_placeholder).unwrap();
+    let outside = temp.path().join("outside-attachment.bin");
+    std::fs::write(&outside, b"fictional bytes outside the instance").unwrap();
+    symlink(&outside, vault.join("attachments").join("outside-file.bin")).unwrap();
+
+    let output = run(&bin, &vault, &config, &["validate", "--json"]);
+    assert!(!output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("attachment symlink escapes the instance root"));
+}
