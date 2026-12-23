@@ -10,15 +10,17 @@ Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 deriv
 
 Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`. Estrutura: `inbox/`, `projects/<slug>/state.md`, `decisions/`, `notes/`, `reference/maps/`, `archive/`, `attachments/`, `templates/`, `AGENTS.md` e `README.md`. Nomes kebab-case ASCII; títulos no idioma do usuário; links Markdown relativos.
 
-CLI: `init`, `capture`, `today`, `instance register/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `export`, `import`, `upgrade`, `mcp`, `version`. MCP 1.0 é local, stdio, somente leitura e limitado à raiz da instância.
+CLI: `init`, `capture`, `today`, `instance register/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `export`, `import`, `upgrade`, `mcp`, `version`. O MCP é local, stdio, somente leitura e limitado à raiz da instância.
 
 Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, sincronização remota, HTTP público, embeddings, telemetria, criptografia, classificação automática e escrita por agentes. Linux, macOS e Windows desde beta. Software MIT; notas pertencem ao autor.
 
 Pendências pré-beta: reservar `engcrate` no crates.io; verificar manualmente `engcrate.com.br` (RDAP do Registro.br bloqueou consulta automatizada com HTTP 403). A verificação fornecida pelo proprietário encontrou HTTP 404 no índice crates.io e no RDAP Verisign para `engcrate.com`.
 
-## Estado da Fase 3
+## Estado das fases
 
-A implementação de busca FTS5 e a validação local Linux foram concluídas na branch `phase-3-search`, commit `5854672`. A fase aguarda auditoria independente e aprovação do Marcelo; ainda não foi integrada à `main`. Resultados e limitações estão no [relatório da Fase 3](fase-3.md).
+As Fases 0, 1, 2 e 3 estão aprovadas e integradas à `main`. A Fase 3 entrou pelo PR #5, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Resultados e limitações estão no [relatório da Fase 3](fase-3.md).
+
+A Fase 4 foi autorizada e está em implementação na branch `phase-4-mcp-readonly`: servidor MCP local via stdio, exatamente oito ferramentas somente leitura. A CI continua pausada.
 
 ## Cobertura da documentação em português
 
