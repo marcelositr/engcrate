@@ -110,12 +110,9 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         .join("inbox")
         .read_dir()
         .unwrap()
+        .filter_map(Result::ok)
         .filter(|entry| {
-            entry
-                .as_ref()
-                .ok()
-                .and_then(|entry| entry.path().extension().map(|ext| ext == "md"))
-                .unwrap_or(false)
+            entry.path().extension().and_then(|ext| ext.to_str()) == Some("md")
         })
         .count();
     assert_eq!(markdown_capture_count, 2);
