@@ -6,7 +6,7 @@ This document records the command syntax and stable read/validation output avail
 
 - `init [PATH]`: initialize an empty instance, create `.engcrate/instance.json`, and register it. Refuses a non-empty destination. Does not silently change the active default.
 - `capture [TEXT]`: capture only the supplied Markdown body to `inbox/`. If TEXT is omitted, read the body from stdin or the configured editor (`VISUAL`, then `EDITOR`). Never prompt for classification or metadata. Generate frontmatter, title from the first non-empty body line, UUID, UTC RFC3339 timestamps and filename automatically.
-- `today [--json]`: read the active instance without an index. Show the 10 most recent valid captures in `inbox/`, sorted by frontmatter `created_at` descending, and active projects in `projects/`. A project is considered active for this view when it has a regular `state.md` file in its project directory. The command does not modify files.
+- `today [--json]`: read the active instance without an index. Show all valid captures in `inbox/`, sorted by frontmatter `created_at` descending, and active projects in `projects/`. A project is considered active for this view when it has a regular `state.md` file in its project directory. The command does not modify files.
 - `instance register <PATH> [--label LABEL]`: verify an existing marker and register the instance.
 - `instance list [--json]`: list registered instances and identify the configured default.
 - `instance use <UUID>`: set the default active instance.
