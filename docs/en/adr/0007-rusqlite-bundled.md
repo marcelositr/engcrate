@@ -1,6 +1,6 @@
 # ADR 0007: Bundled rusqlite binding for the derived FTS5 index
 
-Status: Accepted for Phase 3 implementation; Linux proof required before audit. Date: 2026-12-23.
+Status: Accepted for Phase 3 implementation; exact dependency built on Linux; awaiting independent Phase 3 audit. Date: 2026-12-23.
 
 ## Context
 
@@ -39,11 +39,6 @@ Phase 3 therefore does not reuse the spike as product code or treat its dependen
 
 ## Cost and proof
 
-Bundling SQLite adds a native C compilation step and is expected to increase build time and executable size compared with the existing binary. Those costs must be measured rather than guessed:
+Bundling SQLite adds a native C compilation step and is expected to increase build time and executable size compared with the existing binary. Those costs were measured on Marcelo's Linux container. The clean Release build took 582.784 seconds real (975.971 seconds user CPU, 51.006 seconds system CPU). The resulting executable was listed as 13 MB; `size` reported text 9,807,253, data 368,584 and bss 2,704 bytes (10,178,541 total). The latest 10,000-note Release benchmark generated the corpus in 199.40 ms, rebuilt the index in 1.50 s, and measured end-to-end search p50 202.94 ms / p95 218.33 ms over nine real CLI invocations. Recall@10 was 18/18 (1.000).
 
-1. Build the Phase 2 baseline from main in release mode and record the executable byte size.
-2. Build this Phase 3 branch in release mode and record the executable byte size.
-3. Record clean-build duration and repeat-build duration on the same Linux machine.
-4. Run the FTS5 availability, accent, search corpus and 10,000-note benchmark tests.
-
-No build-time, executable-size, recall or latency result is asserted by this ADR. Those measurements belong in the final Phase 3 report after Marcelo's local Linux proof. The Phase 0 evidence is recorded in [the Phase 0 report](../phase-0-report.md), run #23. The exact 0.40.2 binding has not yet been proven on Windows/macOS; portable code is required and the cross-platform matrix remains a pre-beta requirement.
+A Phase 2 baseline executable size was not captured, so no incremental binary-size delta is claimed. The nine-sample p95 is a small-sample estimate. Full environment, test evidence and limitations are recorded in the [Phase 3 report](../phase-3-report.md). The exact dependency has only been built on Linux; Windows/macOS proof remains deferred to the pre-beta matrix. The Phase 0 evidence is recorded in [the Phase 0 report](../phase-0-report.md), run #23. The exact 0.40.2 binding has not yet been proven on Windows/macOS; portable code is required and the cross-platform matrix remains a pre-beta requirement.
