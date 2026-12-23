@@ -117,6 +117,9 @@ pub fn validate_json_schema(instance: &Value, schema_text: &str, label: &str) ->
 pub fn validate_document(parsed: &ParsedDocument, path: &Path) -> Vec<String> {
     validate_json_schema(&parsed.metadata, DOCUMENT_SCHEMA, &path.display().to_string())
         .err().unwrap_or_default()
+        .into_iter()
+        .map(|error| format!("{error}; correct the frontmatter to match schemas/document.schema.json"))
+        .collect()
 }
 
 pub fn slugify(input: &str) -> String {
