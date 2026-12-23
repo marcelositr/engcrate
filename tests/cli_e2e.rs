@@ -84,10 +84,9 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         .join("inbox")
         .read_dir()
         .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .path();
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().and_then(|ext| ext.to_str()) == Some("md"))
+        .unwrap();
     let capture_text = std::fs::read_to_string(&capture_path).unwrap();
     let parsed = engcrate::parse_frontmatter(&capture_text, &capture_path).unwrap();
     assert_eq!(parsed.metadata["type"], "capture");
@@ -107,7 +106,19 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         "{}",
         String::from_utf8_lossy(&second_capture.stderr)
     );
-    assert_eq!(vault.join("inbox").read_dir().unwrap().count(), 2);
+    let markdown_capture_count = vault
+        .join("inbox")
+        .read_dir()
+        .unwrap()
+        .filter(|entry| {
+            entry
+                .as_ref()
+                .ok()
+                .and_then(|entry| entry.path().extension().map(|ext| ext == "md"))
+                .unwrap_or(false)
+        })
+        .count();
+    assert_eq!(markdown_capture_count, 2);
 
     let project = run(bin, &vault, &config, &["project", "new", "orbit-ledger"]);
     assert!(
