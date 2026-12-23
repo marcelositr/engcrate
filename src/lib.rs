@@ -427,7 +427,7 @@ fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()
             if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") { continue; }
             if matches!(name, ".engcrate" | ".obsidian" | "templates") { continue; }
             walk_markdown(root, &path, files)?;
-        } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "md") {
+        } else if file_type.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("md") {
             files.push(path);
         }
     }
