@@ -1,6 +1,6 @@
 # Phase 0 report
 
-Status: specification updates and disposable feasibility spike are prepared for Muçarelo audit. The updated schema, registry fixture, validator and FTS5 spike passed the complete Linux/macOS/Windows matrix in run #23. PR remains unmerged; no product implementation is included.
+Status: approved in Muçarelo's audit and integrated into main. PR #1 was merged with a merge commit on 2026-12-23: 5eeda7e90ab9d2bdd2605f3539cccdf96ce7cbed. The updated schemas, registry fixture, validator and disposable FTS5 spike passed the complete Linux/macOS/Windows matrix in run #23. The spike remains in fts5-spike/ as explicitly disposable feasibility evidence; it is not product code and is not reused by the Phase 1 core.
 
 ## Deliverables
 - Product, content-format, CLI, MCP and compatibility contracts.
@@ -86,7 +86,7 @@ Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/act
 - Registry name reservation and manual .com.br domain verification remain pre-beta.
 - No CLI, vault engine, MCP server, importer, exporter, task manager, AI integration, or product database code was written.
 - No personal notes, customer data, secrets or real project content are present.
-- The FTS5 spike is disposable and must be removed only after feasibility acceptance and explicit authorization.
+- The FTS5 spike remains explicitly disposable after the approved feasibility check. It must not be treated as product code or pulled into the core; removal can be handled as isolated cleanup.
 
 ## CI execution history
 The workflow warning about `actions/upload-artifact@v5` was corrected to `@v6`. The updated workflow was exercised by run #23; the three platform jobs completed successfully.
