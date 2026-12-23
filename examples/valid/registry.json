@@ -1,0 +1,16 @@
+{
+  "registry_version": 1,
+  "active_instance_id": "123e4567-e89b-12d3-a456-426614174000",
+  "instances": [
+    {
+      "instance_id": "123e4567-e89b-12d3-a456-426614174000",
+      "path": "/home/example/knowledge",
+      "label": "Personal knowledge"
+    },
+    {
+      "instance_id": "123e4567-e89b-12d3-a456-426614174001",
+      "path": "/home/example/work",
+      "label": "Work"
+    }
+  ]
+}
