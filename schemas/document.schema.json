@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://engcrate.dev/schemas/document.schema.json",
+  "title": "Engcrate Markdown frontmatter",
+  "description": "Normative frontmatter contract for format version 1. The Markdown body follows the YAML frontmatter and is not represented here.",
+  "oneOf": [
+    { "$ref": "#/$defs/capture" },
+    { "$ref": "#/$defs/projectState" },
+    { "$ref": "#/$defs/decision" },
+    { "$ref": "#/$defs/projectNote" },
+    { "$ref": "#/$defs/reference" },
+    { "$ref": "#/$defs/map" },
+    { "$ref": "#/$defs/runbook" },
+    { "$ref": "#/$defs/postmortem" }
+  ],
+  "$defs": {
+    "common": {
+      "type": "object",
+      "required": ["schema_version", "type", "title", "created_at", "updated_at"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "type": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "id": { "type": "string", "format": "uuid" },
+        "project": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "tags": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }, "uniqueItems": true },
+        "source": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "capture": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "properties": { "type": { "const": "capture" } } }
+      ]
+    },
+    "projectState": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "required": ["project"], "properties": { "type": { "const": "project-state" } } }
+      ]
+    },
+    "decision": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "required": ["project", "status"], "properties": { "type": { "const": "decision" }, "status": { "enum": ["proposed", "accepted", "superseded", "rejected"] } } }
+      ]
+    },
+    "projectNote": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "required": ["project"], "properties": { "type": { "const": "project-note" } } }
+      ]
+    },
+    "reference": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "properties": { "type": { "const": "reference" } } }
+      ]
+    },
+    "map": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "properties": { "type": { "const": "map" } } }
+      ]
+    },
+    "runbook": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "properties": { "type": { "const": "runbook" } } }
+      ]
+    },
+    "postmortem": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        { "properties": { "type": { "const": "postmortem" } } }
+      ]
+    }
+  }
+}
