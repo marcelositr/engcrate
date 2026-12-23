@@ -283,11 +283,14 @@ fn manual_benchmark_search_with_ten_thousand_notes() {
     use std::time::Instant;
 
     let temp = tempdir().unwrap();
-    let root = temp.path();
-    let inbox = root.join("inbox");
-    fs::create_dir_all(&inbox).unwrap();
-    fs::create_dir_all(root.join(".engcrate")).unwrap();
+    let vault = temp.path().join("benchmark-instance");
+    let config = temp.path().join("config");
+    let bin = binary();
 
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", stdout(&init));
+
+    let inbox = vault.join("inbox");
     let started = Instant::now();
     for number in 0..10_000 {
         let title = format!("Synthetic engineering note {number:05}");
@@ -299,17 +302,28 @@ fn manual_benchmark_search_with_ten_thousand_notes() {
     let generation_time = started.elapsed();
 
     let build_started = Instant::now();
-    let build = engcrate::search::rebuild_index(root).unwrap();
+    let build = run(&bin, &vault, &config, &["index", "rebuild", "--json"]);
     let build_time = build_started.elapsed();
-    assert_eq!(build.indexed_documents, 10_000);
+    assert!(build.status.success(), "{}", stdout(&build));
+    let build_json: Value = serde_json::from_slice(&build.stdout).unwrap();
+    assert_eq!(build_json["indexed_documents"], 10_000);
+    assert_eq!(build_json["scan_complete"], true);
 
     let mut samples = Vec::new();
     for _ in 0..9 {
         let query_started = Instant::now();
-        let report =
-            engcrate::search::run_search(root, "benchmark corpus", None, None, 10).unwrap();
+        let output = run(
+            &bin,
+            &vault,
+            &config,
+            &["search", "benchmark", "corpus", "--limit", "10", "--json"],
+        );
         samples.push(query_started.elapsed());
-        assert_eq!(report.results.len(), 10);
+        assert!(output.status.success(), "{}", stdout(&output));
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["results"].as_array().unwrap().len(), 10);
+        assert_eq!(report["updated_documents"], 0);
+        assert_eq!(report["scan_complete"], true);
     }
     samples.sort();
     let p50 = samples[samples.len() / 2];
@@ -317,8 +331,8 @@ fn manual_benchmark_search_with_ten_thousand_notes() {
 
     println!("Generated notes: 10,000");
     println!("Corpus generation: {:.2?}", generation_time);
-    println!("Initial index build: {:.2?}", build_time);
-    println!("Search latency p50 (9 runs): {:.2?}", p50);
-    println!("Search latency p95 (9 runs): {:.2?}", p95);
+    println!("Initial CLI index rebuild: {:.2?}", build_time);
+    println!("End-to-end CLI search latency p50 (9 runs): {:.2?}", p50);
+    println!("End-to-end CLI search latency p95 (9 runs): {:.2?}", p95);
     println!("Query: benchmark corpus; result limit: 10");
 }
