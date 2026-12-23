@@ -1,0 +1,310 @@
+{
+  "corpus_name": "Engcrate fictional bilingual search corpus",
+  "corpus_version": 1,
+  "note": "All records and projects in this corpus are invented for automated search-quality tests. They contain no user or production data.",
+  "documents": [
+    {
+      "path": "inbox/cafe-conexao.md",
+      "type": "capture",
+      "title": "Café da conexão",
+      "project": null,
+      "tags": [
+        "banco",
+        "conexao"
+      ],
+      "body": "Registro fictício de uma falha de conexão com banco de dados PostgreSQL. O teste descreve timeout de conexão e recuperação do serviço."
+    },
+    {
+      "path": "reference/backup-retencao.md",
+      "type": "reference",
+      "title": "Rotina de backup e retenção",
+      "project": null,
+      "tags": [
+        "backup",
+        "retencao"
+      ],
+      "body": "Procedimento fictício para snapshots, cópias de segurança, retenção semanal e restauração verificada."
+    },
+    {
+      "path": "inbox/deployment-rollback.md",
+      "type": "capture",
+      "title": "Deployment pipeline rollback",
+      "project": null,
+      "tags": [
+        "deployment",
+        "rollback"
+      ],
+      "body": "A fictional release pipeline validates deployment health and performs rollback to the previous artifact."
+    },
+    {
+      "path": "reference/sqlite-fts5.md",
+      "type": "reference",
+      "title": "SQLite FTS5 índice de busca",
+      "project": null,
+      "tags": [
+        "sqlite",
+        "fts5",
+        "indice"
+      ],
+      "body": "Documento fictício sobre full text search, ranking BM25, reconstrução do índice derivado e tokenizer unicode61."
+    },
+    {
+      "path": "projects/core-engine/notes/rust-ownership.md",
+      "type": "project-note",
+      "title": "Rust ownership e borrowing",
+      "project": "core-engine",
+      "tags": [
+        "rust",
+        "ownership"
+      ],
+      "body": "Nota fictícia sobre ownership, borrowing, lifetimes, referências e gerenciamento de memória em Rust."
+    },
+    {
+      "path": "projects/cli-hardening/decisions/symlink-confinement.md",
+      "type": "decision",
+      "status": "accepted",
+      "title": "Confinamento de escrita por symlink",
+      "project": "cli-hardening",
+      "tags": [
+        "symlink",
+        "confinamento",
+        "paths"
+      ],
+      "body": "Decisão fictícia para rejeitar symlinks que escapam da raiz e confinar caminhos de escrita à instância."
+    },
+    {
+      "path": "reference/tokenization-diacritics.md",
+      "type": "reference",
+      "title": "Tokenização e diacríticos",
+      "project": null,
+      "tags": [
+        "tokenizacao",
+        "unicode",
+        "busca"
+      ],
+      "body": "Explicação fictícia do tokenizer unicode61, normalização de acentos, diacríticos e correspondência sem acento em português."
+    },
+    {
+      "path": "reference/mcp-stdio.md",
+      "type": "reference",
+      "title": "MCP stdio read-only boundary",
+      "project": null,
+      "tags": [
+        "mcp",
+        "stdio",
+        "read-only"
+      ],
+      "body": "Fictional architecture note describing a local standard input output process with bounded read-only context tools."
+    },
+    {
+      "path": "projects/core-engine/notes/architecture-decisions.md",
+      "type": "project-note",
+      "title": "Arquitetura e decisões do motor",
+      "project": "core-engine",
+      "tags": [
+        "arquitetura",
+        "decisoes"
+      ],
+      "body": "Nota fictícia sobre arquitetura do motor, limites entre módulos e registro de decisões técnicas."
+    },
+    {
+      "path": "inbox/incident-root-cause.md",
+      "type": "capture",
+      "title": "Incident root cause analysis",
+      "project": null,
+      "tags": [
+        "incident",
+        "root-cause"
+      ],
+      "body": "Fictional incident report with impact summary, timeline, root cause, contributing factors and follow-up actions."
+    },
+    {
+      "path": "reference/ssh-auth-agent.md",
+      "type": "reference",
+      "title": "SSH authentication agent",
+      "project": null,
+      "tags": [
+        "ssh",
+        "authentication"
+      ],
+      "body": "Fictional note about SSH agent forwarding, public keys and secure authentication for repository access."
+    },
+    {
+      "path": "reference/rust-build-toolchain.md",
+      "type": "reference",
+      "title": "Rust compiler toolchain",
+      "project": null,
+      "tags": [
+        "rust",
+        "compiler",
+        "toolchain"
+      ],
+      "body": "Fictional build notes about rustc, cargo, linker configuration, target triples and native compilation."
+    },
+    {
+      "path": "inbox/reuniao-integracao.md",
+      "type": "capture",
+      "title": "Reunião de integração",
+      "project": null,
+      "tags": [
+        "cafe",
+        "conexao",
+        "integracao"
+      ],
+      "body": "Resumo fictício de uma reunião sobre café, conexão de serviços e integração do banco de dados."
+    },
+    {
+      "path": "reference/sqlite-transactions.md",
+      "type": "reference",
+      "title": "Transações SQLite",
+      "project": null,
+      "tags": [
+        "sqlite",
+        "transacoes"
+      ],
+      "body": "Documento fictício sobre transações, atomicidade, commit, rollback e consistência do banco SQLite."
+    },
+    {
+      "path": "projects/cli-hardening/notes/path-validation.md",
+      "type": "project-note",
+      "title": "Validação de caminho e raiz",
+      "project": "cli-hardening",
+      "tags": [
+        "validacao",
+        "caminho",
+        "symlink"
+      ],
+      "body": "Nota fictícia sobre validação de caminhos, canonicalização, traversal e confinamento sob a raiz da instância."
+    },
+    {
+      "path": "archive/retired/deployment-runbook.md",
+      "type": "runbook",
+      "title": "Deployment rollback runbook",
+      "project": null,
+      "tags": [
+        "deployment",
+        "rollback",
+        "runbook"
+      ],
+      "body": "Fictional archived runbook for deployment rollback, restoring the previous release and verifying service recovery."
+    },
+    {
+      "path": "reference/network-routing.md",
+      "type": "reference",
+      "title": "Network packet routing",
+      "project": null,
+      "tags": [
+        "network",
+        "routing"
+      ],
+      "body": "Fictional networking reference covering packet routing, gateways, subnet masks and diagnostic traces."
+    },
+    {
+      "path": "inbox/latency-benchmark.md",
+      "type": "capture",
+      "title": "Latência de consulta",
+      "project": null,
+      "tags": [
+        "latencia",
+        "benchmark",
+        "consulta"
+      ],
+      "body": "Registro fictício de benchmark que mede latência de consulta, percentis p50 e p95 e tempo de atualização do índice."
+    }
+  ],
+  "queries": [
+    {
+      "query": "cafe conexao",
+      "relevant": [
+        "inbox/cafe-conexao.md",
+        "inbox/reuniao-integracao.md"
+      ]
+    },
+    {
+      "query": "backup retencao",
+      "relevant": [
+        "reference/backup-retencao.md"
+      ]
+    },
+    {
+      "query": "deployment rollback",
+      "relevant": [
+        "inbox/deployment-rollback.md",
+        "archive/retired/deployment-runbook.md"
+      ]
+    },
+    {
+      "query": "fts5 indice",
+      "relevant": [
+        "reference/sqlite-fts5.md"
+      ]
+    },
+    {
+      "query": "rust ownership borrowing",
+      "relevant": [
+        "projects/core-engine/notes/rust-ownership.md"
+      ]
+    },
+    {
+      "query": "symlink confinamento",
+      "relevant": [
+        "projects/cli-hardening/decisions/symlink-confinement.md",
+        "projects/cli-hardening/notes/path-validation.md"
+      ]
+    },
+    {
+      "query": "tokenizacao diacriticos",
+      "relevant": [
+        "reference/tokenization-diacritics.md"
+      ]
+    },
+    {
+      "query": "mcp stdio",
+      "relevant": [
+        "reference/mcp-stdio.md"
+      ]
+    },
+    {
+      "query": "arquitetura decisoes",
+      "relevant": [
+        "projects/core-engine/notes/architecture-decisions.md"
+      ]
+    },
+    {
+      "query": "incident root cause",
+      "relevant": [
+        "inbox/incident-root-cause.md"
+      ]
+    },
+    {
+      "query": "compiler toolchain rust",
+      "relevant": [
+        "reference/rust-build-toolchain.md"
+      ]
+    },
+    {
+      "query": "transacoes sqlite",
+      "relevant": [
+        "reference/sqlite-transactions.md"
+      ]
+    },
+    {
+      "query": "validacao caminho",
+      "relevant": [
+        "projects/cli-hardening/notes/path-validation.md"
+      ]
+    },
+    {
+      "query": "latencia consulta",
+      "relevant": [
+        "inbox/latency-benchmark.md"
+      ]
+    },
+    {
+      "query": "network routing",
+      "relevant": [
+        "reference/network-routing.md"
+      ]
+    }
+  ]
+}
