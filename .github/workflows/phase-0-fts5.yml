@@ -52,7 +52,7 @@ jobs:
           cargo test -- --nocapture 2>&1 | tee -a test-output.txt
       - name: Upload platform evidence
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: fts5-evidence-${{ matrix.os }}
           path: fts5-spike/test-output.txt
