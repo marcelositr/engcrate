@@ -28,3 +28,17 @@ fn project_state_golden_output_is_stable() {
     let rendered = render_document(&metadata, body).unwrap();
     assert_eq!(rendered, include_str!("golden/project-state.md"));
 }
+
+#[test]
+fn valid_and_invalid_fixtures_are_checked_against_the_phase_zero_schema() {
+    use engcrate::{parse_frontmatter, validate_document};
+    use std::path::Path;
+
+    let valid = include_str!("fixtures/valid/capture.md");
+    let parsed = parse_frontmatter(valid, Path::new("valid/capture.md")).unwrap();
+    assert!(validate_document(&parsed, Path::new("valid/capture.md")).is_empty());
+
+    let invalid = include_str!("fixtures/invalid/bad-frontmatter.md");
+    let parsed = parse_frontmatter(invalid, Path::new("invalid/bad-frontmatter.md")).unwrap();
+    assert!(!validate_document(&parsed, Path::new("invalid/bad-frontmatter.md")).is_empty());
+}
