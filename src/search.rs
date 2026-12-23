@@ -1,0 +1,954 @@
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::{
+    expected_document_type, parse_frontmatter, validate_document, validate_managed_path,
+    walk_markdown, ValidationReport,
+};
+
+/// Internal index schema version. It is deliberately independent from both
+/// the product version and the Markdown content-format version.
+pub const INDEX_SCHEMA_VERSION: i64 = 1;
+const INDEX_RELATIVE_PATH: &str = ".engcrate/index.sqlite";
+const DEFAULT_LIMIT: usize = 10;
+const MAX_LIMIT: usize = 100;
+
+#[derive(Debug, Clone)]
+struct SearchDocument {
+    path: String,
+    title: String,
+    body: String,
+    tags: String,
+    project: String,
+    doc_type: String,
+    fingerprint: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SearchResult {
+    pub path: String,
+    pub title: String,
+    #[serde(rename = "type")]
+    pub doc_type: String,
+    pub project: Option<String>,
+    pub tags: Vec<String>,
+    pub snippet: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SearchReport {
+    pub query: String,
+    pub project: Option<String>,
+    #[serde(rename = "type")]
+    pub doc_type: Option<String>,
+    pub limit: usize,
+    pub indexed_documents: usize,
+    pub updated_documents: usize,
+    pub removed_documents: usize,
+    pub index_rebuilt: bool,
+    pub results: Vec<SearchResult>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RebuildReport {
+    pub index_path: String,
+    pub index_schema_version: i64,
+    pub indexed_documents: usize,
+    pub skipped_documents: usize,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Default)]
+struct SyncStats {
+    indexed_documents: usize,
+    updated_documents: usize,
+    removed_documents: usize,
+}
+
+fn index_path(root: &Path) -> Result<PathBuf, String> {
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|error| format!("{}: cannot resolve instance root: {error}", root.display()))?;
+    let metadata_dir = canonical_root.join(".engcrate");
+
+    match fs::symlink_metadata(&metadata_dir) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            return Err(format!(
+                "{}: generated metadata directory must not be a symlink; restore a real .engcrate directory inside the instance",
+                metadata_dir.display()
+            ));
+        }
+        Ok(metadata) if !metadata.is_dir() => {
+            return Err(format!(
+                "{}: generated metadata path is not a directory; restore .engcrate",
+                metadata_dir.display()
+            ));
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir(&metadata_dir).map_err(|create_error| {
+                format!(
+                    "{}: cannot create generated metadata directory: {create_error}",
+                    metadata_dir.display()
+                )
+            })?;
+        }
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect generated metadata directory: {error}",
+                metadata_dir.display()
+            ));
+        }
+    }
+
+    let canonical_metadata = metadata_dir.canonicalize().map_err(|error| {
+        format!(
+            "{}: cannot resolve generated metadata directory: {error}",
+            metadata_dir.display()
+        )
+    })?;
+    if !canonical_metadata.starts_with(&canonical_root) {
+        return Err(format!(
+            "{}: generated metadata directory escapes the instance root",
+            metadata_dir.display()
+        ));
+    }
+
+    Ok(canonical_metadata.join("index.sqlite"))
+}
+
+fn sidecar_path(database: &Path, suffix: &str) -> PathBuf {
+    PathBuf::from(format!("{}{suffix}", database.to_string_lossy()))
+}
+
+fn remove_regular_file(path: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(format!(
+            "{}: refusing to remove a symlink while rebuilding the derived index",
+            path.display()
+        )),
+        Ok(metadata) if metadata.is_file() => fs::remove_file(path)
+            .map_err(|error| format!("{}: cannot remove derived index file: {error}", path.display())),
+        Ok(_) => Err(format!(
+            "{}: expected a regular derived-index file; refusing to remove another filesystem object",
+            path.display()
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!(
+            "{}: cannot inspect derived-index file: {error}",
+            path.display()
+        )),
+    }
+}
+
+fn remove_database_files(database: &Path) -> Result<(), String> {
+    remove_regular_file(database)?;
+    for suffix in ["-wal", "-shm", "-journal"] {
+        remove_regular_file(&sidecar_path(database, suffix))?;
+    }
+    Ok(())
+}
+
+fn database_is_compatible(connection: &Connection) -> bool {
+    let integrity: Result<String, _> =
+        connection.query_row("PRAGMA quick_check", [], |row| row.get(0));
+    if integrity.as_deref() != Ok("ok") {
+        return false;
+    }
+
+    let version: Result<i64, _> =
+        connection.pragma_query_value(None, "user_version", |row| row.get(0));
+    if version != Ok(INDEX_SCHEMA_VERSION) {
+        return false;
+    }
+
+    let has_documents: Result<i64, _> = connection.query_row(
+        "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents'",
+        [],
+        |row| row.get(0),
+    );
+    let has_fts: Result<i64, _> = connection.query_row(
+        "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents_fts'",
+        [],
+        |row| row.get(0),
+    );
+    has_documents == Ok(1) && has_fts == Ok(1)
+}
+
+fn create_database(database: &Path) -> Result<Connection, String> {
+    let connection = Connection::open(database).map_err(|error| {
+        format!(
+            "{}: cannot create the SQLite FTS5 search index: {error}",
+            database.display()
+        )
+    })?;
+    connection
+        .busy_timeout(std::time::Duration::from_secs(5))
+        .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+    connection
+        .execute_batch(
+            "PRAGMA journal_mode = DELETE;
+             PRAGMA synchronous = FULL;
+             CREATE TABLE documents (
+                 id INTEGER PRIMARY KEY,
+                 path TEXT NOT NULL UNIQUE,
+                 title TEXT NOT NULL,
+                 body TEXT NOT NULL,
+                 tags TEXT NOT NULL,
+                 project TEXT NOT NULL,
+                 doc_type TEXT NOT NULL,
+                 fingerprint TEXT NOT NULL
+             );
+             CREATE VIRTUAL TABLE documents_fts USING fts5(
+                 title,
+                 body,
+                 tags,
+                 project,
+                 tokenize = 'unicode61 remove_diacritics 2'
+             );
+             PRAGMA user_version = 1;",
+        )
+        .map_err(|error| {
+            format!(
+                "{}: cannot initialize SQLite FTS5 schema; verify that the bundled SQLite build includes FTS5: {error}",
+                database.display()
+            )
+        })?;
+    Ok(connection)
+}
+
+fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
+    let database = index_path(root)?;
+    let mut warnings = Vec::new();
+
+    match fs::symlink_metadata(&database) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            return Err(format!(
+                "{}: search index path is a symlink; replace it with a regular file inside .engcrate",
+                database.display()
+            ));
+        }
+        Ok(metadata) if !metadata.is_file() => {
+            return Err(format!(
+                "{}: search index path is not a regular file; move it aside and run engcrate index rebuild",
+                database.display()
+            ));
+        }
+        Ok(_) => {
+            if let Ok(connection) = Connection::open(&database) {
+                if database_is_compatible(&connection) {
+                    connection
+                        .busy_timeout(std::time::Duration::from_secs(5))
+                        .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+                    return Ok((connection, false, warnings));
+                }
+                drop(connection);
+            }
+            remove_database_files(&database)?;
+            warnings.push(format!(
+                "{}: missing, corrupt or incompatible search index was discarded and rebuilt from Markdown",
+                database.strip_prefix(root).unwrap_or(&database).display()
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            warnings.push(
+                "search index was missing; it was generated automatically from Markdown"
+                    .to_string(),
+            );
+        }
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect search index: {error}",
+                database.display()
+            ));
+        }
+    }
+
+    let connection = create_database(&database)?;
+    Ok((connection, true, warnings))
+}
+
+fn fingerprint(text: &str) -> String {
+    // FNV-1a is used only as a fast change detector, not as a security hash.
+    let mut hash = 0xcbf29ce484222325_u64;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("{hash:016x}")
+}
+
+fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<String>), String> {
+    let mut files = Vec::new();
+    let mut validation = ValidationReport::default();
+    walk_markdown(root, root, &mut files, &mut validation)?;
+
+    let mut warnings = validation.errors;
+    warnings.extend(validation.warnings);
+    let mut documents = Vec::new();
+
+    for path in files {
+        let path_errors = validate_managed_path(root, &path);
+        if !path_errors.is_empty() {
+            warnings.extend(
+                path_errors
+                    .into_iter()
+                    .map(|error| format!("invalid document skipped: {error}")),
+            );
+            continue;
+        }
+
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                warnings.push(format!(
+                    "{}: cannot read Markdown for search ({error}); file was skipped",
+                    path.display()
+                ));
+                continue;
+            }
+        };
+
+        let parsed = match parse_frontmatter(&text, &path) {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                warnings.push(format!("invalid document skipped: {error}"));
+                continue;
+            }
+        };
+
+        let mut errors = validate_document(&parsed, &path);
+        let expected_type = expected_document_type(root, &path);
+        let doc_type = parsed.metadata["type"].as_str().unwrap_or("");
+        if let Some(expected) = expected_type {
+            if doc_type != expected {
+                errors.push(format!(
+                    "{}: document type does not match its location; expected '{}'",
+                    path.display(),
+                    expected
+                ));
+            }
+        }
+
+        let relative = match path.strip_prefix(root) {
+            Ok(relative) => relative,
+            Err(_) => {
+                warnings.push(format!(
+                    "{}: document path is outside the instance; file was skipped",
+                    path.display()
+                ));
+                continue;
+            }
+        };
+        let components: Vec<&str> = relative
+            .components()
+            .filter_map(|component| match component {
+                std::path::Component::Normal(value) => value.to_str(),
+                _ => None,
+            })
+            .collect();
+        if components.first().copied() == Some("projects") && components.len() >= 2 {
+            if parsed.metadata["project"].as_str() != Some(components[1]) {
+                errors.push(format!(
+                    "{}: frontmatter project does not match the containing project directory",
+                    path.display()
+                ));
+            }
+        }
+
+        if !errors.is_empty() {
+            warnings.extend(
+                errors
+                    .into_iter()
+                    .map(|error| format!("invalid document skipped: {error}")),
+            );
+            continue;
+        }
+
+        let title = match parsed.metadata["title"].as_str() {
+            Some(title) if !title.trim().is_empty() => title.to_string(),
+            _ => {
+                warnings.push(format!(
+                    "{}: document has no usable title; file was skipped",
+                    path.display()
+                ));
+                continue;
+            }
+        };
+        let tags = parsed.metadata["tags"]
+            .as_array()
+            .map(|values| {
+                values
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .unwrap_or_default();
+        let project = parsed.metadata["project"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let path_text = relative.to_string_lossy().replace('\\', "/");
+
+        documents.push(SearchDocument {
+            path: path_text,
+            title,
+            body: parsed.body,
+            tags,
+            project,
+            doc_type: doc_type.to_string(),
+            fingerprint: fingerprint(&text),
+        });
+    }
+
+    warnings.sort();
+    warnings.dedup();
+    documents.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok((documents, warnings))
+}
+
+fn sync_index(
+    connection: &mut Connection,
+    documents: &[SearchDocument],
+    force_rebuild: bool,
+) -> Result<SyncStats, String> {
+    let transaction = connection
+        .transaction()
+        .map_err(|error| format!("cannot start search-index transaction: {error}"))?;
+    let mut stats = SyncStats::default();
+
+    if force_rebuild {
+        transaction
+            .execute("DELETE FROM documents_fts", [])
+            .map_err(|error| format!("cannot clear FTS5 index: {error}"))?;
+        transaction
+            .execute("DELETE FROM documents", [])
+            .map_err(|error| format!("cannot clear search document metadata: {error}"))?;
+    }
+
+    let mut current_paths = HashSet::with_capacity(documents.len());
+    for document in documents {
+        current_paths.insert(document.path.as_str());
+        let existing: Option<(i64, String)> = transaction
+            .query_row(
+                "SELECT id, fingerprint FROM documents WHERE path = ?1",
+                [&document.path],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(|error| format!("cannot inspect indexed document: {error}"))?;
+
+        let row_id = match existing {
+            Some((row_id, old_fingerprint))
+                if old_fingerprint == document.fingerprint && !force_rebuild =>
+            {
+                continue;
+            }
+            Some((row_id, _)) => {
+                transaction
+                    .execute("DELETE FROM documents_fts WHERE rowid = ?1", [row_id])
+                    .map_err(|error| format!("cannot remove stale FTS row: {error}"))?;
+                transaction
+                    .execute(
+                        "UPDATE documents
+                         SET title = ?1, body = ?2, tags = ?3, project = ?4,
+                             doc_type = ?5, fingerprint = ?6
+                         WHERE id = ?7",
+                        params![
+                            document.title,
+                            document.body,
+                            document.tags,
+                            document.project,
+                            document.doc_type,
+                            document.fingerprint,
+                            row_id
+                        ],
+                    )
+                    .map_err(|error| format!("cannot update indexed document: {error}"))?;
+                stats.updated_documents += 1;
+                row_id
+            }
+            None => {
+                transaction
+                    .execute(
+                        "INSERT INTO documents
+                         (path, title, body, tags, project, doc_type, fingerprint)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                        params![
+                            document.path,
+                            document.title,
+                            document.body,
+                            document.tags,
+                            document.project,
+                            document.doc_type,
+                            document.fingerprint
+                        ],
+                    )
+                    .map_err(|error| format!("cannot add indexed document: {error}"))?;
+                stats.updated_documents += 1;
+                transaction.last_insert_rowid()
+            }
+        };
+
+        transaction
+            .execute(
+                "INSERT INTO documents_fts (rowid, title, body, tags, project)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    row_id,
+                    document.title,
+                    document.body,
+                    document.tags,
+                    document.project
+                ],
+            )
+            .map_err(|error| format!("cannot add FTS5 document: {error}"))?;
+    }
+
+    let indexed_rows: Vec<(i64, String)> = {
+        let mut statement = transaction
+            .prepare("SELECT id, path FROM documents")
+            .map_err(|error| format!("cannot list indexed documents: {error}"))?;
+        let rows = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(|error| format!("cannot read indexed document list: {error}"))?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|error| format!("cannot collect indexed document list: {error}"))?
+    };
+
+    for (row_id, path) in indexed_rows {
+        if !current_paths.contains(path.as_str()) {
+            transaction
+                .execute("DELETE FROM documents_fts WHERE rowid = ?1", [row_id])
+                .map_err(|error| format!("cannot remove deleted document from FTS5: {error}"))?;
+            transaction
+                .execute("DELETE FROM documents WHERE id = ?1", [row_id])
+                .map_err(|error| format!("cannot remove deleted document metadata: {error}"))?;
+            stats.removed_documents += 1;
+        }
+    }
+
+    stats.indexed_documents = transaction
+        .query_row("SELECT count(*) FROM documents", [], |row| row.get::<_, i64>(0))
+        .map_err(|error| format!("cannot count indexed documents: {error}"))?
+        as usize;
+    transaction
+        .commit()
+        .map_err(|error| format!("cannot commit search-index update: {error}"))?;
+    Ok(stats)
+}
+
+fn match_expression(query: &str) -> Result<String, String> {
+    let terms: Vec<&str> = query
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|term| !term.is_empty())
+        .collect();
+    if terms.is_empty() {
+        return Err(
+            "search query contains no searchable terms; provide letters or numbers".to_string(),
+        );
+    }
+
+    // Every term is quoted and passed as a bound SQL value. Operators,
+    // quotes, parentheses and SQL text supplied by the user remain literal.
+    Ok(terms
+        .into_iter()
+        .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(" OR "))
+}
+
+fn validate_filters(project: Option<&str>, doc_type: Option<&str>, limit: usize) -> Result<(), String> {
+    if let Some(project) = project {
+        if project.is_empty() || super::slugify(project) != project {
+            return Err(format!(
+                "project filter '{}' must be lowercase ASCII kebab-case",
+                project
+            ));
+        }
+    }
+    if let Some(doc_type) = doc_type {
+        if ![
+            "capture",
+            "project-state",
+            "decision",
+            "project-note",
+            "reference",
+            "map",
+            "runbook",
+            "postmortem",
+        ]
+        .contains(&doc_type)
+        {
+            return Err(format!(
+                "unsupported document type filter '{}'; use one of the eight official types",
+                doc_type
+            ));
+        }
+    }
+    if !(1..=MAX_LIMIT).contains(&limit) {
+        return Err(format!(
+            "search limit must be between 1 and {MAX_LIMIT}"
+        ));
+    }
+    Ok(())
+}
+
+pub fn run_search(
+    root: &Path,
+    query: &str,
+    project: Option<&str>,
+    doc_type: Option<&str>,
+    limit: usize,
+) -> Result<SearchReport, String> {
+    let expression = match_expression(query)?;
+    validate_filters(project, doc_type, limit)?;
+
+    let (documents, mut warnings) = collect_search_documents(root)?;
+    let (mut connection, index_rebuilt, index_warnings) = open_index(root)?;
+    warnings.extend(index_warnings);
+    let stats = sync_index(&mut connection, &documents, false)?;
+
+    let mut statement = connection
+        .prepare(
+            "SELECT d.path, d.title, d.doc_type, d.project, d.tags,
+                    snippet(documents_fts, -1, '', '', ' … ', 20)
+             FROM documents_fts
+             JOIN documents AS d ON d.id = documents_fts.rowid
+             WHERE documents_fts MATCH ?1
+               AND (?2 IS NULL OR d.project = ?2)
+               AND (?3 IS NULL OR d.doc_type = ?3)
+             ORDER BY bm25(documents_fts, 8.0, 1.0, 3.0, 2.0), d.path
+             LIMIT ?4",
+        )
+        .map_err(|error| format!("cannot prepare FTS5 search: {error}"))?;
+
+    let rows = statement
+        .query_map(params![expression, project, doc_type, limit as i64], |row| {
+            let tags_text: String = row.get(4)?;
+            Ok(SearchResult {
+                path: row.get(0)?,
+                title: row.get(1)?,
+                doc_type: row.get(2)?,
+                project: match row.get::<_, String>(3)?.as_str() {
+                    "" => None,
+                    value => Some(value.to_string()),
+                },
+                tags: tags_text
+                    .split_whitespace()
+                    .filter(|tag| !tag.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+                snippet: row.get(5)?,
+            })
+        })
+        .map_err(|error| format!("FTS5 search failed: {error}"))?;
+
+    let results = rows
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("cannot read FTS5 search results: {error}"))?;
+    warnings.sort();
+    warnings.dedup();
+
+    Ok(SearchReport {
+        query: query.to_string(),
+        project: project.map(str::to_string),
+        doc_type: doc_type.map(str::to_string),
+        limit,
+        indexed_documents: stats.indexed_documents,
+        updated_documents: stats.updated_documents,
+        removed_documents: stats.removed_documents,
+        index_rebuilt,
+        results,
+        warnings,
+    })
+}
+
+pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
+    let (documents, mut warnings) = collect_search_documents(root)?;
+    let (mut connection, _was_created_or_repaired, index_warnings) = open_index(root)?;
+    warnings.extend(index_warnings);
+    let stats = sync_index(&mut connection, &documents, true)?;
+    warnings.sort();
+    warnings.dedup();
+
+    Ok(RebuildReport {
+        index_path: INDEX_RELATIVE_PATH.to_string(),
+        index_schema_version: INDEX_SCHEMA_VERSION,
+        indexed_documents: stats.indexed_documents,
+        skipped_documents: warnings.len(),
+        warnings,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{make_metadata, render_document};
+    use serde_json::json;
+    use tempfile::tempdir;
+
+    fn test_root(root: &Path) {
+        for directory in ["inbox", "projects", "reference", "archive", ".engcrate"] {
+            fs::create_dir_all(root.join(directory)).unwrap();
+        }
+    }
+
+    fn write_document(
+        root: &Path,
+        relative: &str,
+        doc_type: &str,
+        title: &str,
+        body: &str,
+        project: Option<&str>,
+        tags: &[&str],
+    ) {
+        let path = root.join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let timestamp = "2026-01-01T00:00:00Z";
+        let mut metadata = make_metadata(doc_type, title, project, None, None, timestamp);
+        metadata["tags"] = json!(tags);
+        let content = render_document(&metadata, body).unwrap();
+        fs::write(path, content).unwrap();
+    }
+
+    #[test]
+    fn search_matches_case_and_removes_portuguese_diacritics() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "inbox/cafe.md",
+            "capture",
+            "Café da conexão",
+            "Documento fictício sobre conexão de banco de dados.",
+            None,
+            &["banco"],
+        );
+
+        let report = run_search(temp.path(), "CAFE CONEXAO", None, None, 10).unwrap();
+        assert_eq!(report.results.len(), 1);
+        assert_eq!(report.results[0].path, "inbox/cafe.md");
+    }
+
+    #[test]
+    fn deleted_and_corrupt_indexes_are_recreated_automatically() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "inbox/index.md",
+            "capture",
+            "Índice de teste",
+            "Conteúdo fictício regenerável.",
+            None,
+            &[],
+        );
+
+        let first = run_search(temp.path(), "regeneravel", None, None, 10).unwrap();
+        assert!(first.index_rebuilt);
+        assert_eq!(first.results.len(), 1);
+
+        let database = temp.path().join(INDEX_RELATIVE_PATH);
+        fs::remove_file(&database).unwrap();
+        let after_delete = run_search(temp.path(), "regeneravel", None, None, 10).unwrap();
+        assert!(after_delete.index_rebuilt);
+        assert_eq!(after_delete.results.len(), 1);
+
+        fs::write(&database, b"not a sqlite database").unwrap();
+        let after_corruption = run_search(temp.path(), "regeneravel", None, None, 10).unwrap();
+        assert!(after_corruption.index_rebuilt);
+        assert_eq!(after_corruption.results.len(), 1);
+    }
+
+    #[test]
+    fn external_markdown_edits_are_detected_incrementally() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "inbox/manual-edit.md",
+            "capture",
+            "Nota fictícia",
+            "Conteúdo antigo de teste.",
+            None,
+            &[],
+        );
+        let before = run_search(temp.path(), "zebraficticia", None, None, 10).unwrap();
+        assert!(before.results.is_empty());
+
+        write_document(
+            temp.path(),
+            "inbox/manual-edit.md",
+            "capture",
+            "Nota fictícia",
+            "Conteúdo novo zebraficticia atualizado fora da CLI.",
+            None,
+            &[],
+        );
+        let after = run_search(temp.path(), "zebraficticia", None, None, 10).unwrap();
+        assert_eq!(after.results.len(), 1);
+        assert_eq!(after.updated_documents, 1);
+    }
+
+    #[test]
+    fn search_filters_by_project_and_type_and_weights_titles() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "projects/orbit-ledger/state.md",
+            "project-state",
+            "Orbit Ledger",
+            "Fictional project status.",
+            Some("orbit-ledger"),
+            &[],
+        );
+        write_document(
+            temp.path(),
+            "projects/orbit-ledger/notes/architecture.md",
+            "project-note",
+            "Vector ranking architecture",
+            "A short note about a query.",
+            Some("orbit-ledger"),
+            &["fts5"],
+        );
+        write_document(
+            temp.path(),
+            "inbox/other.md",
+            "capture",
+            "General note",
+            "Vector appears in this body several times: vector vector vector vector vector vector.",
+            None,
+            &[],
+        );
+
+        let filtered = run_search(
+            temp.path(),
+            "vector",
+            Some("orbit-ledger"),
+            Some("project-note"),
+            10,
+        )
+        .unwrap();
+        assert_eq!(filtered.results.len(), 1);
+        assert_eq!(filtered.results[0].path, "projects/orbit-ledger/notes/architecture.md");
+
+        let ranked = run_search(temp.path(), "vector", None, None, 10).unwrap();
+        assert_eq!(ranked.results[0].path, "projects/orbit-ledger/notes/architecture.md");
+    }
+
+    #[test]
+    fn empty_and_hostile_queries_are_handled_without_sql_execution() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "inbox/safe.md",
+            "capture",
+            "Safe note",
+            "Fictional alpha content.",
+            None,
+            &[],
+        );
+
+        assert!(run_search(temp.path(), " !!! ", None, None, 10).is_err());
+        let hostile = run_search(
+            temp.path(),
+            r#"alpha") OR 1=1; DROP TABLE documents_fts --"#,
+            None,
+            None,
+            10,
+        )
+        .unwrap();
+        assert!(hostile.results.is_empty());
+
+        let normal = run_search(temp.path(), "alpha", None, None, 10).unwrap();
+        assert_eq!(normal.results.len(), 1);
+    }
+
+    #[test]
+    fn versioned_fictional_corpus_meets_recall_at_ten_target() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        let corpus: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/search/corpus.json")).unwrap();
+        let mut projects = HashSet::new();
+
+        for document in corpus["documents"].as_array().unwrap() {
+            let relative = document["path"].as_str().unwrap();
+            let project = document["project"].as_str();
+            if let Some(project) = project {
+                if projects.insert(project.to_string()) {
+                    write_document(
+                        temp.path(),
+                        &format!("projects/{project}/state.md"),
+                        "project-state",
+                        project,
+                        "Projeto totalmente fictício usado somente no corpus de testes.",
+                        Some(project),
+                        &[],
+                    );
+                }
+            }
+            let doc_type = document["type"].as_str().unwrap();
+            let title = document["title"].as_str().unwrap();
+            let body = document["body"].as_str().unwrap();
+            let tags: Vec<&str> = document["tags"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+            let status = document["status"].as_str();
+            let timestamp = "2026-01-01T00:00:00Z";
+            let mut metadata = make_metadata(
+                doc_type,
+                title,
+                project,
+                status,
+                None,
+                timestamp,
+            );
+            metadata["tags"] = json!(tags);
+            let content = render_document(&metadata, body).unwrap();
+            let path = temp.path().join(relative);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, content).unwrap();
+        }
+
+        let mut relevant_total = 0usize;
+        let mut relevant_found = 0usize;
+        for evaluation in corpus["queries"].as_array().unwrap() {
+            let query = evaluation["query"].as_str().unwrap();
+            let relevant: HashSet<&str> = evaluation["relevant"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+            relevant_total += relevant.len();
+            let report = run_search(temp.path(), query, None, None, 10).unwrap();
+            for result in report.results {
+                if relevant.contains(result.path.as_str()) {
+                    relevant_found += 1;
+                }
+            }
+        }
+
+        let recall_at_10 = relevant_found as f64 / relevant_total as f64;
+        eprintln!(
+            "fictional search corpus: recall@10 = {relevant_found}/{relevant_total} = {recall_at_10:.3}"
+        );
+        assert!(
+            recall_at_10 >= 0.90,
+            "recall@10 {recall_at_10:.3} is below the required 0.90"
+        );
+    }
+}
