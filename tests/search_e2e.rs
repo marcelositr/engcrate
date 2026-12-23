@@ -20,13 +20,7 @@ fn run(bin: &Path, cwd: &Path, config: &Path, args: &[&str]) -> Output {
         .expect("engcrate process should start")
 }
 
-fn run_with_stdin(
-    bin: &Path,
-    cwd: &Path,
-    config: &Path,
-    args: &[&str],
-    input: &str,
-) -> Output {
+fn run_with_stdin(bin: &Path, cwd: &Path, config: &Path, args: &[&str], input: &str) -> Output {
     use std::io::Write;
 
     let mut command = Command::new(bin);
@@ -61,7 +55,12 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     let config = temp.path().join("config");
     let bin = binary();
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
     assert!(init.status.success(), "{}", stdout(&init));
 
     let capture = run(
@@ -152,7 +151,12 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
         &bin,
         &vault,
         &config,
-        &["decision", "new", "orbit-ledger", "security-search-decision"],
+        &[
+            "decision",
+            "new",
+            "orbit-ledger",
+            "security-search-decision",
+        ],
     );
     assert!(decision.status.success(), "{}", stdout(&decision));
     let decision_search = run(
@@ -169,7 +173,11 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
             "--json",
         ],
     );
-    assert!(decision_search.status.success(), "{}", stdout(&decision_search));
+    assert!(
+        decision_search.status.success(),
+        "{}",
+        stdout(&decision_search)
+    );
     let decision_json: Value = serde_json::from_slice(&decision_search.stdout).unwrap();
     assert_eq!(decision_json["results"].as_array().unwrap().len(), 1);
 
@@ -181,16 +189,28 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     )
     .unwrap();
 
-    let edited = run(&bin, &vault, &config, &["search", "manualeditnew", "--json"]);
+    let edited = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", "manualeditnew", "--json"],
+    );
     assert!(edited.status.success(), "{}", stdout(&edited));
     let edited_json: Value = serde_json::from_slice(&edited.stdout).unwrap();
-    assert!(edited_json["results"].as_array().unwrap().iter().any(|item| {
-        item["path"] == "projects/orbit-ledger/notes/search-context.md"
-    }));
+    assert!(edited_json["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| { item["path"] == "projects/orbit-ledger/notes/search-context.md" }));
 
     let index = vault.join(".engcrate/index.sqlite");
     fs::remove_file(&index).unwrap();
-    let after_delete = run(&bin, &vault, &config, &["search", "manualeditnew", "--json"]);
+    let after_delete = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", "manualeditnew", "--json"],
+    );
     assert!(after_delete.status.success(), "{}", stdout(&after_delete));
     let deleted_json: Value = serde_json::from_slice(&after_delete.stdout).unwrap();
     assert_eq!(deleted_json["index_rebuilt"], true);
@@ -203,7 +223,11 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
         &config,
         &["search", "manualeditnew", "--json"],
     );
-    assert!(after_corruption.status.success(), "{}", stdout(&after_corruption));
+    assert!(
+        after_corruption.status.success(),
+        "{}",
+        stdout(&after_corruption)
+    );
     let corrupt_json: Value = serde_json::from_slice(&after_corruption.stdout).unwrap();
     assert_eq!(corrupt_json["index_rebuilt"], true);
     assert_eq!(corrupt_json["results"].as_array().unwrap().len(), 1);
@@ -251,7 +275,12 @@ fn search_handles_empty_and_hostile_queries_and_enforces_limit() {
     let config = temp.path().join("config");
     let bin = binary();
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
     assert!(init.status.success(), "{}", stdout(&init));
 
     let empty = run(&bin, &vault, &config, &["search", "--json"]);
@@ -286,7 +315,11 @@ fn search_handles_empty_and_hostile_queries_and_enforces_limit() {
         &bin,
         &vault,
         &config,
-        &["search", r#"alpha") OR 1=1; DROP TABLE documents_fts --"#, "--json"],
+        &[
+            "search",
+            r#"alpha") OR 1=1; DROP TABLE documents_fts --"#,
+            "--json",
+        ],
     );
     assert!(hostile.status.success(), "{}", stdout(&hostile));
     let hostile_json: Value = serde_json::from_slice(&hostile.stdout).unwrap();
@@ -299,7 +332,7 @@ fn search_handles_empty_and_hostile_queries_and_enforces_limit() {
         &["search", "anything", "--limit", "1000"],
     );
     assert!(!invalid_limit.status.success());
-    assert!(stdout(&invalid_limit).contains("between 1 and 100"));
+    assert!(String::from_utf8_lossy(&invalid_limit.stderr).contains("between 1 and 100"));
 }
 
 #[test]
@@ -314,7 +347,12 @@ fn manual_benchmark_search_with_ten_thousand_notes() {
         .map(PathBuf::from)
         .unwrap_or_else(binary);
 
-    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
     assert!(init.status.success(), "{}", stdout(&init));
 
     let inbox = vault.join("inbox");

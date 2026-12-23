@@ -1432,7 +1432,11 @@ fn main_result() -> Result<(), String> {
                 );
                 println!(
                     "Markdown scan: {}",
-                    if report.scan_complete { "complete" } else { "partial" }
+                    if report.scan_complete {
+                        "complete"
+                    } else {
+                        "partial"
+                    }
                 );
                 if report.index_rebuilt {
                     println!("The derived index was recreated automatically.");

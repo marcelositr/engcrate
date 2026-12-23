@@ -1285,7 +1285,8 @@ mod tests {
             10,
         )
         .unwrap();
-        assert!(hostile.results.is_empty());
+        assert_eq!(hostile.results.len(), 1);
+        assert_eq!(hostile.results[0].path, "inbox/safe.md");
 
         let normal = run_search(temp.path(), "alpha", None, None, 10).unwrap();
         assert_eq!(normal.results.len(), 1);

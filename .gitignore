@@ -16,3 +16,6 @@ venv/
 .engcrate/index.sqlite
 .engcrate/index.sqlite-*
 .engcrate/cache/
+
+# Local backup copies
+*.old

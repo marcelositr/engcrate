@@ -146,9 +146,7 @@ pub fn parse_frontmatter(input: &str, path: &Path) -> Result<ParsedDocument, Str
     })
 }
 
-fn compile_schema_validator(
-    schema_text: &str,
-) -> Result<jsonschema::Validator, String> {
+fn compile_schema_validator(schema_text: &str) -> Result<jsonschema::Validator, String> {
     let schema: Value = serde_json::from_str(schema_text)
         .map_err(|error| format!("embedded schema is invalid: {error}"))?;
     jsonschema::draft202012::options()
@@ -187,18 +185,15 @@ pub fn validate_json_schema(
     label: &str,
 ) -> Result<(), Vec<String>> {
     if schema_text == DOCUMENT_SCHEMA {
-        let compiled = DOCUMENT_VALIDATOR
-            .get_or_init(|| compile_schema_validator(DOCUMENT_SCHEMA));
+        let compiled = DOCUMENT_VALIDATOR.get_or_init(|| compile_schema_validator(DOCUMENT_SCHEMA));
         return validate_with_compiled_schema(instance, label, compiled);
     }
     if schema_text == INSTANCE_SCHEMA {
-        let compiled = INSTANCE_VALIDATOR
-            .get_or_init(|| compile_schema_validator(INSTANCE_SCHEMA));
+        let compiled = INSTANCE_VALIDATOR.get_or_init(|| compile_schema_validator(INSTANCE_SCHEMA));
         return validate_with_compiled_schema(instance, label, compiled);
     }
     if schema_text == REGISTRY_SCHEMA {
-        let compiled = REGISTRY_VALIDATOR
-            .get_or_init(|| compile_schema_validator(REGISTRY_SCHEMA));
+        let compiled = REGISTRY_VALIDATOR.get_or_init(|| compile_schema_validator(REGISTRY_SCHEMA));
         return validate_with_compiled_schema(instance, label, compiled);
     }
 
