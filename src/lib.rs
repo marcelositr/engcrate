@@ -911,6 +911,11 @@ fn secret_category(line: &str) -> Option<&'static str> {
     for key in [
         "password",
         "passwd",
+        "db_password",
+        "aws_secret_access_key",
+        "aws_access_key_id",
+        "google_api_key",
+        "stripe_secret_key",
         "api_key",
         "api-key",
         "apikey",
