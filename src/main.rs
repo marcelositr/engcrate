@@ -164,10 +164,10 @@ fn main_result() -> Result<(), String> {
         explicit_instance = Some(args.remove(1));
         args.remove(0);
     }
-    if args.iter().any(|arg| arg == "--instance") {
-        return Err("place --instance <PATH|UUID> before the command so capture text is never parsed as an option".to_string());
-    }
     let command_name = args.first().map(String::as_str).unwrap_or("");
+    if command_name != "capture" && args.iter().any(|arg| arg == "--instance") {
+        return Err("place --instance <PATH|UUID> before the command".to_string());
+    }
     let accepts_json = matches!(command_name, "validate" | "doctor" | "instance");
     let json_output = accepts_json && args.iter().any(|a| a == "--json");
     let strict = command_name == "validate" && args.iter().any(|a| a == "--strict");
