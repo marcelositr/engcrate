@@ -147,6 +147,7 @@ pub fn validate_json_schema(
     let schema: Value = serde_json::from_str(schema_text)
         .map_err(|e| vec![format!("{label}: embedded schema is invalid: {e}")])?;
     let validator = jsonschema::draft202012::options()
+        .with_format("uuid", |value| Uuid::parse_str(value).is_ok())
         .should_validate_formats(true)
         .build(&schema)
         .map_err(|e| vec![format!("{label}: could not compile Draft 2020-12 schema: {e}")])?;
