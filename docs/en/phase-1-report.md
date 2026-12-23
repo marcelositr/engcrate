@@ -43,7 +43,8 @@ The CLI integration test creates its own temporary instance and isolated machine
 ## Actual test and CI results
 
 - Local Rust execution: **not run**. The execution environment used for this work has no `rustc` or `cargo`.
-- GitHub Actions run #66 stopped at rustfmt before compilation. The workflow now formats a temporary working copy and uploads the formatted Rust sources for review; a follow-up run is still required. Therefore Linux, macOS and Windows test/build results are **not available**.
+- Run #66: [GitHub Actions run](https://github.com/marcelositr/engcrate/actions/runs/51399451978). The only executed code-quality step was rustfmt; it failed before test/build. No test count or compile result exists.
+- GitHub Actions run #66: Ubuntu and Windows failed at the strict rustfmt check; macOS remained queued when last inspected. The test, build, binary smoke and Phase 0 revalidation steps were skipped on the failed jobs. I applied the exact rustfmt diff from that run to src/lib.rs, src/main.rs and tests/cli_e2e.rs, then restored the strict formatting-only check. No follow-up run is attached to the updated branch head. Therefore no test/build result is available for any platform. The workflow supports manual dispatch from the Actions page on branch phase-1-template-core.
 - No passing test count, build result, binary smoke output, or platform artifact is claimed.
 - Phase 0 validation evidence remains valid only for Phase 0: [run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021). It is not evidence that the Phase 1 Rust code compiles.
 
