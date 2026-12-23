@@ -826,13 +826,13 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         ));
         return errors;
     }
-    let file_name = match path.file_name().and_then(|name| name.to_str()) {
-        Some(name) => name,
-        None => {
-            errors.push(format!("{}: filename is not valid UTF-8; rename it to lowercase ASCII kebab-case", path.display()));
-            return errors;
-        }
-    };
+    if path.file_name().and_then(|name| name.to_str()).is_none() {
+        errors.push(format!(
+            "{}: filename is not valid UTF-8; rename it to lowercase ASCII kebab-case",
+            path.display()
+        ));
+        return errors;
+    }
     let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
     let is_project_state = matches!(components.as_slice(), ["projects", _, "state.md"]);
     if !is_project_state && !is_kebab_component(stem) {
