@@ -789,7 +789,9 @@ fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()
                 continue;
             }
             walk_markdown(root, &path, files)?;
-        } else if file_type.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("md")
+        } else if dir != root
+            && file_type.is_file()
+            && path.extension().and_then(|ext| ext.to_str()) == Some("md")
         {
             files.push(path);
         }
