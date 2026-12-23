@@ -1188,6 +1188,16 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
                 continue;
             }
             if kind.is_dir() {
+                let directory_name = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("");
+                if !is_kebab_component(directory_name) {
+                    report.errors.push(format!(
+                        "{}: attachment directory must use lowercase ASCII kebab-case",
+                        path.display()
+                    ));
+                }
                 pending.push(path);
                 continue;
             }
