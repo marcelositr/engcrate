@@ -545,6 +545,19 @@ fn command_project_status(root: &Path, input_slug: &str) -> Result<serde_json::V
         ));
     }
     let project_dir = root.join("projects").join(&slug);
+    let project_metadata = fs::symlink_metadata(&project_dir).map_err(|e| {
+        format!(
+            "{}: project does not exist or cannot be inspected: {e}; create it with engcrate project new {}",
+            project_dir.display(),
+            slug
+        )
+    })?;
+    if project_metadata.file_type().is_symlink() || !project_metadata.is_dir() {
+        return Err(format!(
+            "{}: project path must be a real directory, not a symlink or file; restore the project directory inside the instance",
+            project_dir.display()
+        ));
+    }
     let canonical_root = root
         .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
@@ -604,6 +617,19 @@ fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Resul
         return Err("project and note identifiers must be lowercase ASCII kebab-case".to_string());
     }
     let project_dir = root.join("projects").join(&project);
+    let project_metadata = fs::symlink_metadata(&project_dir).map_err(|e| {
+        format!(
+            "{}: project does not exist or cannot be inspected: {e}; create it first with engcrate project new {}",
+            project_dir.display(),
+            project
+        )
+    })?;
+    if project_metadata.file_type().is_symlink() || !project_metadata.is_dir() {
+        return Err(format!(
+            "{}: project path must be a real directory, not a symlink or file; restore the project directory inside the instance",
+            project_dir.display()
+        ));
+    }
     let canonical_root = root
         .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
