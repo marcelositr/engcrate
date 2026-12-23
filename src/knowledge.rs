@@ -169,11 +169,16 @@ fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, Stri
     valid_slug(project, "project")?;
     let canonical_root = canonical_root(root)?;
     let candidate = canonical_root.join("projects").join(project);
+    let metadata = fs::symlink_metadata(&candidate)
+        .map_err(|error| format!("project '{project}' does not exist or cannot be inspected: {error}"))?;
     let canonical = candidate.canonicalize().map_err(|error| {
         format!("project '{project}' does not exist or cannot be resolved: {error}")
     })?;
     if !canonical.starts_with(&canonical_root) {
         return Err(format!("project '{project}' resolves outside the active instance"));
+    }
+    if metadata.file_type().is_symlink() {
+        return Err(format!("project '{project}' must be a real directory, not a symlink"));
     }
     if !canonical.is_dir() {
         return Err(format!("project '{project}' is not a directory"));
@@ -192,14 +197,14 @@ pub fn list_projects(root: &Path, limit: usize) -> Result<Value, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"projects":[]})),
         Err(error) => return Err(format!("cannot inspect projects directory: {error}")),
     };
-    if metadata.file_type().is_symlink() {
-        let resolved = projects.canonicalize().map_err(|error| format!("projects directory cannot be resolved: {error}"))?;
-        if !resolved.starts_with(&canonical_root) {
-            return Err("projects directory symlink escapes the active instance".to_string());
-        }
-    }
     let canonical_projects = projects.canonicalize().map_err(|error| format!("cannot resolve projects directory: {error}"))?;
-    if !canonical_projects.starts_with(&canonical_root) || !canonical_projects.is_dir() {
+    if !canonical_projects.starts_with(&canonical_root) {
+        return Err("projects directory resolves outside the active instance".to_string());
+    }
+    if metadata.file_type().is_symlink() {
+        return Err("projects directory must be a real directory, not a symlink".to_string());
+    }
+    if !canonical_projects.is_dir() {
         return Err("projects directory is outside the active instance or is not a directory".to_string());
     }
     let mut entries = Vec::new();
@@ -210,6 +215,14 @@ pub fn list_projects(root: &Path, limit: usize) -> Result<Value, String> {
             continue;
         }
         let path = entry.path();
+        let entry_metadata = fs::symlink_metadata(&path).map_err(|error| format!("cannot inspect project '{name}': {error}"))?;
+        if entry_metadata.file_type().is_symlink() {
+            let resolved = path.canonicalize().map_err(|error| format!("cannot resolve project '{name}': {error}"))?;
+            if !resolved.starts_with(&canonical_root) {
+                continue;
+            }
+            continue;
+        }
         let resolved = match path.canonicalize() {
             Ok(path) if path.starts_with(&canonical_root) && path.is_dir() => path,
             Ok(_) => continue,
@@ -238,14 +251,14 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"project":project,"decisions":[]})),
         Err(error) => return Err(format!("cannot inspect decisions directory: {error}")),
     };
-    if metadata.file_type().is_symlink() {
-        let resolved = decisions.canonicalize().map_err(|error| format!("cannot resolve decisions directory: {error}"))?;
-        if !resolved.starts_with(&canonical_root) {
-            return Err("decisions directory symlink escapes the active instance".to_string());
-        }
-    }
     let canonical_decisions = decisions.canonicalize().map_err(|error| format!("cannot resolve decisions directory: {error}"))?;
-    if !canonical_decisions.starts_with(&canonical_root) || !canonical_decisions.is_dir() {
+    if !canonical_decisions.starts_with(&canonical_root) {
+        return Err("decisions directory resolves outside the active instance".to_string());
+    }
+    if metadata.file_type().is_symlink() {
+        return Err("decisions directory must be a real directory, not a symlink".to_string());
+    }
+    if !canonical_decisions.is_dir() {
         return Err("decisions directory is outside the active instance or is not a directory".to_string());
     }
     let mut entries = Vec::new();
@@ -350,14 +363,14 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"captures":[]})),
         Err(error) => return Err(format!("cannot inspect inbox: {error}")),
     };
-    if metadata.file_type().is_symlink() {
-        let resolved = inbox.canonicalize().map_err(|error| format!("cannot resolve inbox: {error}"))?;
-        if !resolved.starts_with(&canonical_root) {
-            return Err("inbox symlink escapes the active instance".to_string());
-        }
-    }
     let canonical_inbox = inbox.canonicalize().map_err(|error| format!("cannot resolve inbox: {error}"))?;
-    if !canonical_inbox.starts_with(&canonical_root) || !canonical_inbox.is_dir() {
+    if !canonical_inbox.starts_with(&canonical_root) {
+        return Err("inbox resolves outside the active instance".to_string());
+    }
+    if metadata.file_type().is_symlink() {
+        return Err("inbox must be a real directory, not a symlink".to_string());
+    }
+    if !canonical_inbox.is_dir() {
         return Err("inbox is outside the active instance or is not a directory".to_string());
     }
     let mut candidates = Vec::new();
