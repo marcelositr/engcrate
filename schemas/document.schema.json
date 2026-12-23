@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://engcrate.dev/schemas/document.schema.json",
+  "$id": "urn:engcrate:schema:document:v1",
   "title": "Engcrate Markdown frontmatter",
   "description": "Normative frontmatter contract for format version 1. The Markdown body follows the YAML frontmatter and is not represented here.",
   "oneOf": [

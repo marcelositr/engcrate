@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://engcrate.dev/schemas/instance.schema.json",
+  "$id": "urn:engcrate:schema:instance:v1",
   "title": "Engcrate instance metadata",
   "type": "object",
   "required": ["format_version", "instance_id"],
