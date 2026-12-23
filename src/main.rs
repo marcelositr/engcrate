@@ -82,14 +82,15 @@ fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
     let inbox = root.join("inbox");
     fs::create_dir_all(&inbox).map_err(|e| format!("{}: cannot create inbox: {e}", inbox.display()))?;
     let mut suffix = 1;
-    let path = loop {
+    loop {
         let filename = if suffix == 1 { format!("{date}-{base}.md") } else { format!("{date}-{base}-{suffix}.md") };
         let candidate = inbox.join(filename);
-        if !candidate.exists() { break candidate; }
-        suffix += 1;
-    };
-    atomic_write(&path, content.as_bytes(), false)?;
-    Ok(path)
+        match atomic_write(&candidate, content.as_bytes(), false) {
+            Ok(()) => return Ok(candidate),
+            Err(error) if candidate.exists() => suffix += 1,
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String> {
