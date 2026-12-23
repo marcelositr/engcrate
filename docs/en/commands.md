@@ -19,7 +19,7 @@ This document records the implemented CLI command syntax and stable human/JSON o
 - `note new <project> <slug>`: create a `project-note` in the project's `notes/` directory. Supply the Markdown body through stdin, or configure `VISUAL` / `EDITOR`. The first non-empty body line becomes the title; the slug becomes the filename. Creation never overwrites an existing note.
 - `validate [--strict] [--json]`: validate managed document schemas, required fields, type/location consistency, kebab-case paths, relative links, reserved paths, attachment location/names and heuristic secret patterns. Secret findings include only path, line and category, never the matched value. Missing relative targets and possible secrets are warnings; `--strict` promotes warnings to errors. Validation does not write to the instance.
 - `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction.
-- `version [--json]`: report product version, content-format version and the independent internal `index_schema_version` (currently `1`).
+- `version [--json]`: report product version, content-format version and the independent internal `index_schema_version` (currently `2`).
 
 Any command may accept `--instance <PATH|UUID>` before the command. This overrides `ENGCRATE_INSTANCE`, current-directory ancestor discovery and the registry default. Invalid explicit/environment selections fail closed; they do not silently fall through. Registry paths are machine-local absolute paths and are never synchronized with the vault.
 
@@ -28,7 +28,7 @@ Any command may accept `--instance <PATH|UUID>` before the command. This overrid
 All keys below are stable API fields for the corresponding command. Additional fields require a documented compatibility decision.
 
 - `today --json`: `{captures, active_projects, warnings}`; captures are `{path, title, created_at}` (newest first, without a fixed cap), projects are `{slug, path, title, body}` (sorted by slug). When instance resolution or directory reading fails, the same arrays remain present and an `error` string is added.
-- `search --json`: `{query, index_schema_version, project, type, limit, indexed_documents, updated_documents, removed_documents, index_rebuilt, results, warnings}`. Each result is `{path, title, type, project, tags, snippet}`. Search errors preserve the same envelope keys and add `error` and `suggested_action`.
+- `search --json`: `{query, index_schema_version, project, type, limit, indexed_documents, skipped_documents, updated_documents, removed_documents, index_rebuilt, results, warnings}`. Each result is `{path, title, type, project, tags, snippet}`. Search errors preserve the same envelope keys and add `error` and `suggested_action`.
 - `index rebuild --json`: `{index_path, index_schema_version, indexed_documents, skipped_documents, warnings}`; failures add `error` and `suggested_action`.
 - `project status <slug> --json`: `{project, path, title, body}`. On error, the same keys remain present with null path/title/body and the object includes `error` and `suggested_action`.
 - `doctor --json`:
@@ -54,12 +54,12 @@ Secret scanning is heuristic. It recognizes common credential assignments, selec
 ## Derived index behavior and dependency decision
 
 - The only index file is `.engcrate/index.sqlite`. It is generated metadata, ignored by the instance Git template, and never contains the only copy of user content.
-- Every search walks managed Markdown files and computes a lightweight content fingerprint. New or changed valid documents are inserted/updated incrementally; deleted or newly invalid documents are removed from the index. Manual edits are therefore visible on the next search without a mandatory full rebuild.
+- Every search walks managed Markdown paths and compares modification timestamps and byte lengths against cached metadata. Unchanged files are not reopened or reparsed; changed files receive a fresh content fingerprint and validation. New or changed valid documents are inserted/updated incrementally; deleted or newly invalid documents are removed from the index. Manual edits are therefore visible on the next search without a mandatory full rebuild.
 - A missing, corrupt or incompatible regular index is discarded and recreated automatically. A symlink or non-regular filesystem object at the index path is rejected rather than followed or deleted.
 - `index rebuild` forces a full regeneration. Deleting `.engcrate/index.sqlite` is safe: it removes only derived metadata, not notes, attachments or Git history. The next search recreates it.
 - The tokenizer is SQLite FTS5 `unicode61 remove_diacritics 2`. It handles case and common diacritics but does not provide stemming or language-specific morphology. Search terms are literal tokens joined with OR.
 - Ranking uses BM25 weights: title 8.0, body 1.0, tags 3.0 and project 2.0. Result limit defaults to 10 and is capped at 100.
-- Dependency decision: `rusqlite = 0.40.2` with `default-features = false` and `bundled` is selected to retain the project's Rust 1.88 MSRV while compiling a consistent SQLite build with FTS5 instead of relying on system SQLite feature flags. Rusqlite and libsqlite3-sys are MIT; bundled SQLite is public domain. The current 0.44 release requires Rust 1.89, so it is not used without a separate MSRV decision. The binding/native SQLite compilation and final binary-size cost must be measured on Linux before Phase 3 approval. No size or latency measurement is claimed by this command contract. See [ADR 0007](adr/0007-rusqlite-bundled.md) for the complete dependency and licensing review.
+- Dependency decision: `rusqlite = 0.40.2` with `default-features = false` and `bundled` is selected to retain the project's Rust 1.88 MSRV while compiling a consistent SQLite build with FTS5 instead of relying on system SQLite feature flags. Rusqlite and libsqlite3-sys are MIT; bundled SQLite is public domain. The current 0.44 release requires Rust 1.89, so it is not used without a separate MSRV decision. The binding/native SQLite compilation and final binary-size cost must be measured on Linux before Phase 3 approval. No size or latency measurement is claimed by this command contract. See [ADR 0007](adr/0007-rusqlite-bundled.md) for the complete dependency and licensing review. The index schema is currently version 2; cached metadata avoids rereading unchanged note bodies on every query.
 
 ## Contract commands not implemented in Phase 3
 
