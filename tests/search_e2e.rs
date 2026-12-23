@@ -59,7 +59,9 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     let temp = tempdir().unwrap();
     let vault = temp.path().join("knowledge");
     let config = temp.path().join("config");
-    let bin = binary();
+    let bin = std::env::var_os("ENGCRATE_BENCH_BIN")
+        .map(PathBuf::from)
+        .unwrap_or_else(binary);
 
     let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
     assert!(init.status.success(), "{}", stdout(&init));
