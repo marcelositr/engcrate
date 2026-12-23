@@ -814,7 +814,9 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         ));
         return errors;
     }
-    if !is_markdown_file(path) {
+    if !is_markdown_file(path)
+        || path.extension().and_then(|ext| ext.to_str()) != Some("md")
+    {
         errors.push(format!(
             "{}: managed document must use the lowercase .md extension",
             path.display()
@@ -840,26 +842,23 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         return errors;
     }
 
-    let allowed_static = ["inbox", "projects", "reference", "archive", "decisions", "notes", "maps"];
-    for (index, component) in components.iter().enumerate() {
-        let is_file = index + 1 == components.len();
-        if is_file {
-            continue;
+    let valid_location = match components.as_slice() {
+        [area, _] if area == "inbox" || area == "reference" || area == "archive" => true,
+        ["reference", "maps", _] => true,
+        ["projects", project, "state.md"] => is_kebab_component(project),
+        ["projects", project, kind, _]
+            if kind == "decisions" || kind == "notes" =>
+        {
+            is_kebab_component(project)
         }
-        if allowed_static.contains(&component.as_str()) {
-            continue;
-        }
-        if !is_kebab_component(component) {
-            errors.push(format!(
-                "{}: directory component '{}' must be lowercase ASCII kebab-case",
-                path.display(),
-                component
-            ));
-        }
-    }
-
-    if components[0] == "projects" && components.len() >= 2 && !is_kebab_component(&components[1]) {
-        errors.push(format!("{}: project directory name must be lowercase ASCII kebab-case", path.display()));
+        ["archive", ..] => components.len() >= 2,
+        _ => false,
+    };
+    if !valid_location {
+        errors.push(format!(
+            "{}: file is outside the approved content layout; use inbox/, projects/<slug>/state.md, projects/<slug>/decisions/, projects/<slug>/notes/, reference/, reference/maps/ or archive/",
+            path.display()
+        ));
     }
     errors
 }
@@ -889,7 +888,26 @@ fn secret_category(line: &str) -> Option<&'static str> {
     if lower.contains("-----begin ") && lower.contains(" private key-----") {
         return Some("private-key material");
     }
-    for key in ["password", "passwd", "api_key", "apikey", "client_secret", "access_token", "refresh_token", "secret_key"] {
+    for key in [
+        "password",
+        "passwd",
+        "api_key",
+        "api-key",
+        "apikey",
+        "client_secret",
+        "client-secret",
+        "access_token",
+        "access-token",
+        "refresh_token",
+        "refresh-token",
+        "secret_key",
+        "secret-key",
+        "private_key",
+        "private-key",
+        "authorization",
+        "token",
+        "secret",
+    ] {
         let rest = match lower.find(key) {
             Some(index) => &lower[index + key.len()..],
             None => continue,
@@ -1361,3 +1379,28 @@ mod tests {
     }
 
 
+
+
+#[cfg(test)]
+mod phase2_validation_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn validates_exact_managed_document_locations_and_types() {
+        let root = PathBuf::from("vault");
+        assert!(validate_managed_path(&root, &root.join("inbox/capture.md")).is_empty());
+        assert!(validate_managed_path(&root, &root.join("projects/demo/state.md")).is_empty());
+        assert!(validate_managed_path(&root, &root.join("projects/demo/notes/context.md")).is_empty());
+        assert!(!validate_managed_path(&root, &root.join("projects/demo/other/context.md")).is_empty());
+        assert!(!validate_managed_path(&root, &root.join("projects/demo/state.MD")).is_empty());
+        assert!(!validate_managed_path(&root, &root.join("inbox/nested/capture.md")).is_empty());
+    }
+
+    #[test]
+    fn secret_scanner_returns_categories_without_values() {
+        assert_eq!(secret_category("api_key = FICTITIOUS-NEVER-PRINT"), Some("credential assignment"));
+        assert_eq!(secret_category("Authorization: Bearer FICTITIOUS-TOKEN"), Some("credential assignment"));
+        assert_eq!(secret_category("ordinary project status without credentials"), None);
+    }
+}
