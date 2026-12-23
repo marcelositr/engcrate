@@ -202,18 +202,11 @@ pub fn split_editor_command(input: &str) -> Result<Vec<String>, String> {
         }
 
         match quote {
-            Some('"') => match character {
-                '"' => quote = None,
-                '\\' => escaped = true,
+            Some(active_quote) => match character {
+                c if c == active_quote => quote = None,
+                '\\' if active_quote == '"' => escaped = true,
                 _ => current.push(character),
             },
-            Some('\'') => {
-                if character == '\'' {
-                    quote = None;
-                } else {
-                    current.push(character);
-                }
-            }
             None => match character {
                 '\\' => escaped = true,
                 '"' | '\'' => {
