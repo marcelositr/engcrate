@@ -214,6 +214,18 @@ pub fn marker_path(root: &Path) -> PathBuf {
 
 pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let path = marker_path(root);
+    let canonical_root = root.canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let canonical_marker = path.canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance marker: {e}; run engcrate init or register the correct instance", path.display()))?;
+    if !canonical_marker.starts_with(&canonical_root) {
+        return Err(format!("{}: instance marker resolves outside its root; remove the escaping symlink and restore a regular marker file", path.display()));
+    }
+    let marker_type = fs::symlink_metadata(&path)
+        .map_err(|e| format!("{}: cannot inspect instance marker: {e}", path.display()))?;
+    if marker_type.file_type().is_symlink() {
+        return Err(format!("{}: instance marker must not be a symlink; replace it with a regular JSON file", path.display()));
+    }
     let text = fs::read_to_string(&path).map_err(|e| format!(
         "{}: cannot read instance marker: {e}; run engcrate init or register the correct instance", path.display()
     ))?;
@@ -260,6 +272,9 @@ pub fn load_registry() -> Result<Registry, String> {
     let mut ids = std::collections::HashSet::new();
     let mut paths = std::collections::HashSet::new();
     for entry in &registry.instances {
+        if !Path::new(&entry.path).is_absolute() {
+            return Err(format!("{}: registry path '{}' is not absolute; re-register the instance from its current location", path.display(), entry.path));
+        }
         if !ids.insert(entry.instance_id.clone()) {
             return Err(format!("{}: duplicate instance UUID {}; remove the duplicate registry entry", path.display(), entry.instance_id));
         }
