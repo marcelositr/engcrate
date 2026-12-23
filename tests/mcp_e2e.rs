@@ -438,6 +438,10 @@ fn empty_and_hostile_search_queries_are_safe_and_literal() {
             call(2, "search_notes", json!({"query":"!!!"})),
             call(3, "search_notes", json!({"query":"alpha\") OR 1=1; DROP TABLE documents_fts --"})),
             call(4, "search_notes", json!({"query":"nebula"})),
+            call(5, "search_notes", json!({"query":"nebula","types":["capture"]})),
+            call(6, "search_notes", json!({"query":"nebula","types":["decision"]})),
+            call(7, "search_notes", json!({"query":"nebula","types":["not-a-type"]})),
+            call(8, "search_notes", json!({"query":"nebula","types":[]})),
         ],
     );
     assert!(tool_is_error(&responses[0]));
@@ -445,6 +449,11 @@ fn empty_and_hostile_search_queries_are_safe_and_literal() {
     assert!(!tool_is_error(&responses[2]));
     assert!(!tool_is_error(&responses[3]));
     assert_eq!(tool_data(&responses[3])["results"][0]["path"], "inbox/capture.md");
+    assert_eq!(tool_data(&responses[4])["types"][0], "capture");
+    assert_eq!(tool_data(&responses[4])["results"][0]["path"], "inbox/capture.md");
+    assert_eq!(tool_data(&responses[5])["results"].as_array().unwrap().len(), 0);
+    assert!(tool_is_error(&responses[6]));
+    assert!(tool_is_error(&responses[7]));
 }
 
 #[test]
