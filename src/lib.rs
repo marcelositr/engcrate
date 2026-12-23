@@ -357,11 +357,7 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
     if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("http://")
         || trimmed.starts_with("https://") || trimmed.starts_with("mailto:") || trimmed.starts_with("data:")
     { return Ok(None); }
-    let link = if trimmed.starts_with('<') {
-        trimmed.strip_prefix('<').and_then(|s| s.strip_suffix('>')).unwrap_or(trimmed)
-    } else {
-        trimmed.split_whitespace().next().unwrap_or(trimmed)
-    };
+    let link = trimmed.trim_matches('<').trim_matches('>');
     let link = link.split('#').next().unwrap_or(link).split('?').next().unwrap_or(link);
     if link.is_empty() { return Ok(None); }
     let relative = Path::new(link);
@@ -512,6 +508,12 @@ pub fn title_from_slug(slug: &str) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn extracts_inline_and_reference_style_markdown_targets() {
+        let targets = markdown_targets("[inline](docs/one.md)\n[space](<docs/two file.md>)\n[ref]: docs/three.md");
+        assert_eq!(targets, vec!["docs/one.md", "docs/two file.md", "docs/three.md"]);
+    }
 
     #[test]
     fn parses_frontmatter_and_preserves_body() {
