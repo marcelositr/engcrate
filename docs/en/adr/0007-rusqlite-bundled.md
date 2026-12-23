@@ -31,6 +31,12 @@ Upstream references:
 - https://github.com/rusqlite/rusqlite/blob/v0.40.2/libsqlite3-sys/build.rs
 - https://github.com/rusqlite/rusqlite/tree/master/libsqlite3-sys
 
+## Relationship to the Phase 0 spike
+
+The original disposable Phase 0 spike used `rusqlite = 0.32` with `bundled-full`. GitHub Actions run #23 passed the FTS5 smoke test on Linux, macOS and Windows, including the Portuguese `cafe` / `Café` match and an English `deployment` query. This is evidence that the FTS5 design and Rust binding approach are feasible across the three target platforms; it is not evidence that the exact production pin 0.40.2 has already been built on all three.
+
+Phase 3 therefore does not reuse the spike as product code or treat its dependency choice as pre-approved. The production pin is justified separately above. The exact 0.40.2 build is being proven locally on Linux for this phase; Windows/macOS validation of this exact pin remains a pre-beta matrix item. The earlier cross-platform spike does not waive that remaining proof.
+
 ## Cost and proof
 
 Bundling SQLite adds a native C compilation step and is expected to increase build time and executable size compared with the existing binary. Those costs must be measured rather than guessed:
@@ -40,4 +46,4 @@ Bundling SQLite adds a native C compilation step and is expected to increase bui
 3. Record clean-build duration and repeat-build duration on the same Linux machine.
 4. Run the FTS5 availability, accent, search corpus and 10,000-note benchmark tests.
 
-No build-time, executable-size, recall or latency result is asserted by this ADR. Those measurements belong in the final Phase 3 report after Marcelo's local Linux proof. The exact 0.40.2 binding has not yet been proven on Windows/macOS; portable code is required and the cross-platform matrix remains a pre-beta requirement.
+No build-time, executable-size, recall or latency result is asserted by this ADR. Those measurements belong in the final Phase 3 report after Marcelo's local Linux proof. The Phase 0 evidence is recorded in [the Phase 0 report](../phase-0-report.md), run #23. The exact 0.40.2 binding has not yet been proven on Windows/macOS; portable code is required and the cross-platform matrix remains a pre-beta requirement.
