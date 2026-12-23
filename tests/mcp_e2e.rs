@@ -226,6 +226,7 @@ fn rejects_traversal_absolute_windows_unc_ads_and_encoded_paths() {
         call(20, "read_project_state", json!({"project":"../outside"})),
         call(21, "list_decisions", json!({"project":".."})),
         call(22, "read_decision", json!({"project":"demo","decision":"../outside"})),
+        call(23, "search_notes", json!({"query":"nebula","project":"../outside"})),
     ];
     let slug_responses = run_mcp(temp.path(), &slug_requests);
     assert!(slug_responses.iter().all(tool_is_error));
@@ -292,6 +293,32 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
         &[call(8, "recent_captures", json!({"limit":10}))],
     );
     assert!(tool_is_error(&response[0]));
+
+    let temp_decisions = fixture();
+    let decision_root = temp_decisions.path();
+    let outside_decisions = tempfile::tempdir().unwrap();
+    write_note(
+        &outside_decisions.path().join("secret.md"),
+        "decision",
+        "Outside decision",
+        Some("demo"),
+        Some("accepted"),
+        "outside decision body",
+    );
+    fs::remove_dir_all(decision_root.join("projects/demo/decisions")).unwrap();
+    symlink(
+        outside_decisions.path(),
+        decision_root.join("projects/demo/decisions"),
+    ).unwrap();
+    let decision_responses = run_mcp(
+        decision_root,
+        &[
+            call(9, "list_decisions", json!({"project":"demo"})),
+            call(10, "read_decision", json!({"project":"demo","decision":"secret"})),
+        ],
+    );
+    assert!(tool_is_error(&decision_responses[0]));
+    assert!(tool_is_error(&decision_responses[1]));
 }
 
 #[test]
