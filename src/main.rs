@@ -716,6 +716,77 @@ fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Resul
     Ok(path)
 }
 
+fn instance_layout_problems(root: &Path) -> Vec<String> {
+    let canonical_root = match root.canonicalize() {
+        Ok(path) => path,
+        Err(error) => {
+            return vec![format!(
+                "{}: cannot resolve instance root ({error}); use a valid initialized instance",
+                root.display()
+            )];
+        }
+    };
+    let mut problems = Vec::new();
+    for name in [
+        "inbox",
+        "projects",
+        "reference",
+        "archive",
+        "attachments",
+        "templates",
+        ".engcrate",
+    ] {
+        let path = root.join(name);
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                problems.push(format!(
+                    "{}: required instance directory is missing; restore it with engcrate init or recreate the directory",
+                    path.display()
+                ));
+                continue;
+            }
+            Err(error) => {
+                problems.push(format!(
+                    "{}: cannot inspect required instance directory ({error}); check the filesystem and permissions",
+                    path.display()
+                ));
+                continue;
+            }
+        };
+        if metadata.file_type().is_symlink() {
+            problems.push(format!(
+                "{}: required instance directory must not be a symlink; restore a real directory inside the instance",
+                path.display()
+            ));
+            continue;
+        }
+        if !metadata.is_dir() {
+            problems.push(format!(
+                "{}: required instance path is not a directory; restore the directory",
+                path.display()
+            ));
+            continue;
+        }
+        match path.canonicalize() {
+            Ok(canonical)
+                if canonical.starts_with(&canonical_root)
+                    && canonical.parent() == Some(canonical_root.as_path()) => {}
+            Ok(_) => problems.push(format!(
+                "{}: required instance directory resolves outside its expected root location; restore a regular directory",
+                path.display()
+            )),
+            Err(error) => problems.push(format!(
+                "{}: cannot resolve required instance directory ({error}); repair the directory",
+                path.display()
+            )),
+        }
+    }
+    problems.sort();
+    problems.dedup();
+    problems
+}
+
 fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Value {
     let registry_path_result = registry_path();
     let registry_result = load_registry();
@@ -807,26 +878,45 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
     };
 
     let resolution = resolve_instance(explicit_instance, cwd);
-    let (resolved, instance_path, instance_id, source, resolution_error, resolution_action) =
-        match resolution {
-            Ok(instance) => (
+    let (
+        resolved,
+        instance_path,
+        instance_id,
+        source,
+        resolution_error,
+        resolution_action,
+        layout_valid,
+        layout_problems,
+    ) = match resolution {
+        Ok(instance) => {
+            let problems = instance_layout_problems(&instance.root);
+            (
                 true,
                 json!(instance.root.to_string_lossy().to_string()),
                 json!(instance.marker.instance_id),
                 json!(instance.source),
                 serde_json::Value::Null,
                 serde_json::Value::Null,
-            ),
-            Err(error) => (
-                false,
-                serde_json::Value::Null,
-                serde_json::Value::Null,
-                serde_json::Value::Null,
-                json!(error),
-                json!("Run engcrate init <PATH>, or register an existing instance and select it with engcrate instance use <UUID>."),
-            ),
-        };
-    let healthy = registry_valid && registry_exists && registry_problems.is_empty() && resolved;
+                problems.is_empty(),
+                problems,
+            )
+        }
+        Err(error) => (
+            false,
+            serde_json::Value::Null,
+            serde_json::Value::Null,
+            serde_json::Value::Null,
+            json!(error),
+            json!("Run engcrate init <PATH>, or register an existing instance and select it with engcrate instance use <UUID>."),
+            false,
+            Vec::new(),
+        ),
+    };
+    let healthy = registry_valid
+        && registry_exists
+        && registry_problems.is_empty()
+        && resolved
+        && layout_valid;
     json!({
         "healthy": healthy,
         "registry": {
@@ -847,7 +937,9 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
             "instance_id": instance_id,
             "source": source,
             "error": resolution_error,
-            "suggested_action": resolution_action
+            "suggested_action": resolution_action,
+            "layout_valid": layout_valid,
+            "layout_problems": layout_problems
         }
     })
 }
@@ -895,6 +987,15 @@ fn print_doctor(report: &serde_json::Value) {
         println!("Resolved instance: {}", report["resolution"]["instance_path"].as_str().unwrap_or(""));
         println!("UUID: {}", report["resolution"]["instance_id"].as_str().unwrap_or(""));
         println!("Selected by: {}", report["resolution"]["source"].as_str().unwrap_or(""));
+        println!(
+            "Instance layout: {}",
+            if report["resolution"]["layout_valid"] == true { "valid" } else { "problems found" }
+        );
+        if let Some(problems) = report["resolution"]["layout_problems"].as_array() {
+            for problem in problems {
+                println!("  Problem: {}", problem.as_str().unwrap_or(""));
+            }
+        }
     } else {
         println!("Resolved instance: no");
         println!("Cause: {}", report["resolution"]["error"].as_str().unwrap_or("no active instance"));
