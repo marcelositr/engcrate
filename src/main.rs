@@ -436,10 +436,15 @@ fn safe_managed_directory(
         }
     };
     match path.canonicalize() {
-        Ok(canonical) if canonical.starts_with(&canonical_root) => Some(path),
+        Ok(canonical)
+            if canonical.starts_with(&canonical_root)
+                && canonical.parent() == Some(canonical_root.as_path()) =>
+        {
+            Some(path)
+        }
         Ok(_) => {
             warnings.push(format!(
-                "{}: managed directory resolves outside the instance root; restore an in-instance directory",
+                "{}: managed directory does not resolve to its direct child location inside the instance root; restore a regular directory",
                 path.display()
             ));
             None
