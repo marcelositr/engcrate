@@ -232,7 +232,7 @@ pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let value: Value = serde_json::from_str(&text)
         .map_err(|e| format!("{}: invalid JSON: {e}; restore a valid instance marker", path.display()))?;
     validate_json_schema(&value, INSTANCE_SCHEMA, &path.display().to_string())
-        .map_err(|e| e.join("\n"))?;
+        .map_err(|e| format!("{}; correct the marker to match schemas/instance.schema.json", e.join("\n")))?;
     serde_json::from_value(value).map_err(|e| format!("{}: invalid marker: {e}", path.display()))
 }
 
@@ -266,7 +266,8 @@ pub fn load_registry() -> Result<Registry, String> {
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: cannot read registry: {e}", path.display()))?;
     let value: Value = serde_json::from_str(&text)
         .map_err(|e| format!("{}: invalid registry JSON: {e}; move the file aside and re-register instances", path.display()))?;
-    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(|e| e.join("\n"))?;
+    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string())
+        .map_err(|e| format!("{}; correct the registry to match schemas/registry.schema.json", e.join("\n")))?;
     let registry: Registry = serde_json::from_value(value)
         .map_err(|e| format!("{}: invalid registry structure: {e}", path.display()))?;
     let mut ids = std::collections::HashSet::new();
