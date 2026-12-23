@@ -705,7 +705,7 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
     );
     assert!(!status.status.success());
     let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
-    assert!(status_json["error"].as_str().unwrap().contains("escapes the instance"));
+    assert!(status_json["error"].as_str().unwrap().contains("real directory, not a symlink"));
 
     let note = run(
         &bin,
