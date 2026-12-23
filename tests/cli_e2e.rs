@@ -655,3 +655,52 @@ fn today_does_not_follow_a_symlinked_inbox_outside_the_instance() {
     assert!(stdout.contains("managed directory is a symlink"));
     assert!(!stdout.contains("Outside Secret Note"));
 }
+
+
+#[cfg(unix)]
+#[test]
+fn project_status_and_note_new_reject_project_symlink_outside_instance() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    std::fs::remove_file(vault.join("projects").join(".gitkeep")).unwrap();
+    std::fs::remove_dir(vault.join("projects")).unwrap();
+    let outside_projects = temp.path().join("outside-projects");
+    let outside_project = outside_projects.join("orbit-ledger");
+    std::fs::create_dir_all(outside_project.join("notes")).unwrap();
+    std::fs::write(
+        outside_project.join("state.md"),
+        "---\nschema_version: 1\ntype: project-state\ntitle: Orbit Ledger\nproject: orbit-ledger\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\n---\n\nOutside state.\n",
+    )
+    .unwrap();
+    symlink(&outside_projects, vault.join("projects")).unwrap();
+
+    let status = run(
+        &bin,
+        &vault,
+        &config,
+        &["project", "status", "orbit-ledger", "--json"],
+    );
+    assert!(!status.status.success());
+    let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert!(status_json["error"].as_str().unwrap().contains("escapes the instance"));
+
+    let note = run_with_stdin(
+        &bin,
+        &vault,
+        &config,
+        &["note", "new", "orbit-ledger", "outside-write"],
+        "This must not be written outside the instance.",
+    );
+    assert!(!note.status.success());
+    assert!(!outside_project.join("notes").join("outside-write.md").exists());
+}
