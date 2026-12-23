@@ -495,7 +495,7 @@ mod tests {
         let input = "---\nschema_version: 1\ntype: capture\ntitle: Test\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nBody\nSecond line\n";
         let parsed = parse_frontmatter(input, &PathBuf::from("fixture.md")).unwrap();
         assert_eq!(parsed.metadata["type"], "capture");
-        assert_eq!(parsed.body, "\nBody\nSecond line\n");
+        assert_eq!(parsed.body, "Body\nSecond line\n");
     }
 
     #[test]
