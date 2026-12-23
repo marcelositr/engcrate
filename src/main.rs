@@ -190,6 +190,72 @@ fn read_capture_body() -> Result<String, String> {
         .map_err(|e| format!("cannot read edited capture body: {e}"))
 }
 
+fn checked_managed_directory(
+    root: &Path,
+    relative: &Path,
+    create_missing: bool,
+) -> Result<PathBuf, String> {
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let mut current = canonical_root.clone();
+
+    for component in relative.components() {
+        let name = match component {
+            std::path::Component::Normal(name) => name,
+            _ => {
+                return Err(format!(
+                    "{}: managed path must be relative and contain no traversal components",
+                    relative.display()
+                ))
+            }
+        };
+        current.push(name);
+
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "{}: managed path contains a symlink; replace it with a real directory inside the instance",
+                    current.display()
+                ))
+            }
+            Ok(metadata) if !metadata.is_dir() => {
+                return Err(format!(
+                    "{}: managed path component is not a directory; restore a real directory",
+                    current.display()
+                ))
+            }
+            Ok(_) => {}
+            Err(error)
+                if error.kind() == std::io::ErrorKind::NotFound && create_missing =>
+            {
+                fs::create_dir(&current).map_err(|e| {
+                    format!("{}: cannot create managed directory: {e}", current.display())
+                })?;
+            }
+            Err(error) => {
+                return Err(format!(
+                    "{}: managed directory is unavailable: {error}",
+                    current.display()
+                ))
+            }
+        }
+
+        let canonical = current.canonicalize().map_err(|e| {
+            format!("{}: cannot resolve managed directory: {e}", current.display())
+        })?;
+        if !canonical.starts_with(&canonical_root) {
+            return Err(format!(
+                "{}: managed directory escapes the instance root; restore an in-instance directory",
+                current.display()
+            ));
+        }
+        current = canonical;
+    }
+
+    Ok(current)
+}
+
 fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
     let body = if !args.is_empty() {
         args.join(" ")
@@ -211,9 +277,7 @@ fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
     } else {
         slug
     };
-    let inbox = root.join("inbox");
-    fs::create_dir_all(&inbox)
-        .map_err(|e| format!("{}: cannot create inbox: {e}", inbox.display()))?;
+    let inbox = checked_managed_directory(root, Path::new("inbox"), false)?;
     let mut suffix = 1;
     loop {
         let filename = if suffix == 1 {
@@ -235,27 +299,60 @@ fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String>
     if slug.is_empty() || slug != input_slug {
         return Err("project slug must already be lowercase ASCII kebab-case; choose a stable slug such as orbit-ledger".to_string());
     }
-    let dir = root.join("projects").join(&slug);
-    if dir.exists() {
-        return Err(format!(
-            "{}: project already exists; choose another slug instead of overwriting it",
-            dir.display()
-        ));
+    let projects_root = checked_managed_directory(root, Path::new("projects"), false)?;
+    let dir = projects_root.join(&slug);
+    match fs::symlink_metadata(&dir) {
+        Ok(_) => {
+            return Err(format!(
+                "{}: project already exists or is a reserved filesystem entry; choose another slug instead of overwriting it",
+                dir.display()
+            ))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect project destination: {error}",
+                dir.display()
+            ))
+        }
     }
-    let decisions_dir = dir.join("decisions");
-    fs::create_dir_all(&decisions_dir)
-        .map_err(|e| format!("{}: cannot create decisions directory: {e}", decisions_dir.display()))?;
-    let notes_dir = dir.join("notes");
-    fs::create_dir_all(&notes_dir)
-        .map_err(|e| format!("{}: cannot create notes directory: {e}", notes_dir.display()))?;
+
+    // Build beside the destination and publish the complete project with one
+    // same-filesystem rename, avoiding a partially-created project on failure.
+    let staging = Builder::new()
+        .prefix(".engcrate-project-")
+        .tempdir_in(&projects_root)
+        .map_err(|e| {
+            format!(
+                "{}: cannot create temporary project directory: {e}",
+                projects_root.display()
+            )
+        })?;
+    let decisions_dir = staging.path().join("decisions");
+    let notes_dir = staging.path().join("notes");
+    fs::create_dir(&decisions_dir).map_err(|e| {
+        format!(
+            "{}: cannot create decisions directory: {e}",
+            decisions_dir.display()
+        )
+    })?;
+    fs::create_dir(&notes_dir).map_err(|e| {
+        format!(
+            "{}: cannot create notes directory: {e}",
+            notes_dir.display()
+        )
+    })?;
     atomic_write(&decisions_dir.join(".gitkeep"), b"", false)?;
     atomic_write(&notes_dir.join(".gitkeep"), b"", false)?;
     let title = title_from_slug(&slug);
-    let body = format!("# {title}\n\n## Current status\n\nNot started.\n\n## Next step\n\nDefine the first concrete step.\n");
+    let body = format!(
+        "# {title}\n\n## Current status\n\nNot started.\n\n## Next step\n\nDefine the first concrete step.\n"
+    );
     let content = new_document("project-state", &title, Some(&slug), None, &body)?;
-    let path = dir.join("state.md");
-    atomic_write(&path, content.as_bytes(), false)?;
-    Ok(path)
+    atomic_write(&staging.path().join("state.md"), content.as_bytes(), false)?;
+    fs::rename(staging.path(), &dir)
+        .map_err(|e| format!("{}: cannot publish complete project directory: {e}", dir.display()))?;
+    Ok(dir.join("state.md"))
 }
 
 fn command_decision_new(
@@ -270,18 +367,18 @@ fn command_decision_new(
             "project and decision identifiers must be lowercase ASCII kebab-case".to_string(),
         );
     }
-    let project_dir = root.join("projects").join(&project);
-    if !project_dir.is_dir() {
-        return Err(format!(
-            "{}: project does not exist; create it first with engcrate project new {}",
-            project_dir.display(),
-            project
-        ));
-    }
+    let project_relative = Path::new("projects").join(&project);
+    checked_managed_directory(root, &project_relative, false).map_err(|error| {
+        format!(
+            "{error}; create or repair the project with engcrate project new {project}"
+        )
+    })?;
+    let decisions_dir =
+        checked_managed_directory(root, &project_relative.join("decisions"), false)?;
     let title = title_from_slug(&slug);
     let body = "## Context\n\nDescribe the context and constraints.\n\n## Decision\n\nRecord the decision.\n\n## Consequences\n\nRecord positive and negative consequences.\n";
     let content = new_document("decision", &title, Some(&project), Some("proposed"), body)?;
-    let path = project_dir.join("decisions").join(format!("{slug}.md"));
+    let path = decisions_dir.join(format!("{slug}.md"));
     atomic_write(&path, content.as_bytes(), false)?;
     Ok(path)
 }
@@ -616,62 +713,18 @@ fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Resul
     if project.is_empty() || slug.is_empty() || project != project_input || slug != slug_input {
         return Err("project and note identifiers must be lowercase ASCII kebab-case".to_string());
     }
-    let project_dir = root.join("projects").join(&project);
-    let project_metadata = fs::symlink_metadata(&project_dir).map_err(|e| {
+    let project_relative = Path::new("projects").join(&project);
+    checked_managed_directory(root, &project_relative, false).map_err(|error| {
         format!(
-            "{}: project does not exist or cannot be inspected: {e}; create it first with engcrate project new {}",
-            project_dir.display(),
-            project
+            "{error}; create or repair the project with engcrate project new {project}"
         )
     })?;
-    if project_metadata.file_type().is_symlink() || !project_metadata.is_dir() {
-        return Err(format!(
-            "{}: project path must be a real directory, not a symlink or file; restore the project directory inside the instance",
-            project_dir.display()
-        ));
-    }
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
-    let canonical_project = project_dir.canonicalize().map_err(|e| {
-        format!(
-            "{}: project does not exist; create it first with engcrate project new {}",
-            project_dir.display(),
-            project
-        )
-    })?;
-    if !canonical_project.starts_with(&canonical_root) {
-        return Err(format!(
-            "{}: project path escapes the instance through a symlink; use a regular in-instance project directory",
-            project_dir.display()
-        ));
-    }
     let body = read_capture_body()?;
     if body.trim().is_empty() {
         return Err("project note body is empty; pipe Markdown on stdin or configure VISUAL/EDITOR".to_string());
     }
-    let notes_dir = project_dir.join("notes");
-    if notes_dir.exists() {
-        let metadata = fs::symlink_metadata(&notes_dir)
-            .map_err(|e| format!("{}: cannot inspect notes directory: {e}", notes_dir.display()))?;
-        if metadata.file_type().is_symlink() || !metadata.is_dir() {
-            return Err(format!(
-                "{}: notes path must be a real directory inside the project; repair it before creating a note",
-                notes_dir.display()
-            ));
-        }
-        let canonical_notes = notes_dir.canonicalize()
-            .map_err(|e| format!("{}: cannot resolve notes directory: {e}", notes_dir.display()))?;
-        if !canonical_notes.starts_with(&canonical_root) {
-            return Err(format!(
-                "{}: notes directory escapes the instance; replace it with an in-instance directory",
-                notes_dir.display()
-            ));
-        }
-    } else {
-        fs::create_dir_all(&notes_dir)
-            .map_err(|e| format!("{}: cannot create notes directory: {e}", notes_dir.display()))?;
-    }
+    let notes_dir =
+        checked_managed_directory(root, &project_relative.join("notes"), true)?;
     let title = first_nonempty_line(&body)
         .ok_or_else(|| "project note body is empty; provide at least one non-empty line".to_string())?;
     let content = new_document("project-note", &title, Some(&project), None, &body)?;
@@ -1342,3 +1395,4 @@ fn main() {
         fail(error);
     }
 }
+
