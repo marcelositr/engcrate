@@ -689,31 +689,24 @@ fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Resul
         return Err("project and note identifiers must be lowercase ASCII kebab-case".to_string());
     }
     let project_dir = resolve_existing_project_dir(root, &project)?;
+    let notes_dir = match fs::symlink_metadata(project_dir.join("notes")) {
+        Ok(_) => resolve_existing_project_child(&project_dir, "notes")?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let path = project_dir.join("notes");
+            fs::create_dir(&path)
+                .map_err(|e| format!("{}: cannot create notes directory: {e}", path.display()))?;
+            path
+        }
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect notes directory: {error}",
+                project_dir.join("notes").display()
+            ));
+        }
+    };
     let body = read_capture_body()?;
     if body.trim().is_empty() {
         return Err("project note body is empty; pipe Markdown on stdin or configure VISUAL/EDITOR".to_string());
-    }
-    let notes_dir = project_dir.join("notes");
-    if notes_dir.exists() {
-        let metadata = fs::symlink_metadata(&notes_dir)
-            .map_err(|e| format!("{}: cannot inspect notes directory: {e}", notes_dir.display()))?;
-        if metadata.file_type().is_symlink() || !metadata.is_dir() {
-            return Err(format!(
-                "{}: notes path must be a real directory inside the project; repair it before creating a note",
-                notes_dir.display()
-            ));
-        }
-        let canonical_notes = notes_dir.canonicalize()
-            .map_err(|e| format!("{}: cannot resolve notes directory: {e}", notes_dir.display()))?;
-        if !canonical_notes.starts_with(&canonical_root) {
-            return Err(format!(
-                "{}: notes directory escapes the instance; replace it with an in-instance directory",
-                notes_dir.display()
-            ));
-        }
-    } else {
-        fs::create_dir_all(&notes_dir)
-            .map_err(|e| format!("{}: cannot create notes directory: {e}", notes_dir.display()))?;
     }
     let title = first_nonempty_line(&body)
         .ok_or_else(|| "project note body is empty; provide at least one non-empty line".to_string())?;
