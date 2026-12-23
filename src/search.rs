@@ -223,6 +223,21 @@ fn database_is_compatible(connection: &Connection) -> Result<bool, String> {
         return Ok(false);
     }
 
+    let fts_definition: String = match connection.query_row(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'documents_fts'",
+        [],
+        |row| row.get(0),
+    ) {
+        Ok(definition) => definition,
+        Err(error) => return compatibility_query_failed(error, "FTS5 table definition"),
+    };
+    let fts_definition = fts_definition.to_ascii_lowercase();
+    if !fts_definition.contains("using fts5")
+        || !fts_definition.contains("unicode61 remove_diacritics 2")
+    {
+        return Ok(false);
+    }
+
     let document_columns = match connection.prepare(
         "SELECT id, path, title, body, tags, project, doc_type, fingerprint,
                 modified_ns, byte_len, warnings
