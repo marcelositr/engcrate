@@ -8,13 +8,13 @@ ADR 0002 selects SQLite FTS5 as a disposable, rebuildable search index, but deli
 
 ## Decision
 
-Use the exact rusqlite 0.40.2 release with:
+Use the exact rusqlite 0.40.2 release, which resolves to libsqlite3-sys 0.38.2 for non-WASM targets, with:
 
     rusqlite = { version = "=0.40.2", default-features = false, features = ["bundled"] }
 
 This release line supports the project's Rust 1.88 MSRV. The newer 0.44 line requires Rust 1.89, so adopting it would silently change the project's compatibility contract. Pinning the selected version makes the build choice explicit; a later upgrade requires review of MSRV, FTS5 availability, licenses and measured binary/build costs.
 
-The bundled feature compiles SQLite with the application rather than relying on a system SQLite whose FTS5 compile option may be disabled or whose version may differ. Default rusqlite features are disabled; only the bundled SQLite path is enabled.
+The bundled feature compiles SQLite with the application rather than relying on a system SQLite whose FTS5 compile option may be disabled or whose version may differ. The v0.40.2 libsqlite3-sys build script explicitly passes `-DSQLITE_ENABLE_FTS5` to the C compiler. Default rusqlite features are disabled; only the bundled SQLite path is enabled.
 
 ## Dependency and license review
 
@@ -27,6 +27,8 @@ The bundled feature compiles SQLite with the application rather than relying on 
 Upstream references:
 - https://crates.io/crates/rusqlite/0.40.2
 - https://github.com/rusqlite/rusqlite/releases/tag/0.40.2
+- https://github.com/rusqlite/rusqlite/blob/v0.40.2/Cargo.toml
+- https://github.com/rusqlite/rusqlite/blob/v0.40.2/libsqlite3-sys/build.rs
 - https://github.com/rusqlite/rusqlite/tree/master/libsqlite3-sys
 
 ## Cost and proof
