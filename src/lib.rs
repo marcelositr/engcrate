@@ -626,7 +626,10 @@ pub fn safe_relative_target(
             }
             Component::CurDir => {}
             Component::ParentDir => {
-                if candidate == canonical_root || !candidate.pop() || !candidate.starts_with(&canonical_root) {
+                if candidate == canonical_root
+                    || !candidate.pop()
+                    || !candidate.starts_with(&canonical_root)
+                {
                     return Err(format!("{}: Markdown link '{}' escapes the instance root; keep linked files inside the instance", source.display(), target));
                 }
             }
