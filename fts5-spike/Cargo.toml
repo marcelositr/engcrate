@@ -1,0 +1,9 @@
+[package]
+name = "engcrate-fts5-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Disposable Phase 0 SQLite FTS5 cross-platform feasibility spike"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled-full"] }
