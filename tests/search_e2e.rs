@@ -82,6 +82,13 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     assert_eq!(first_json["skipped_documents"], 0);
     assert!(vault.join(".engcrate/index.sqlite").is_file());
 
+    let warm_search = run(&bin, &vault, &config, &["search", "cafe", "--json"]);
+    assert!(warm_search.status.success(), "{}", stdout(&warm_search));
+    let warm_json: Value = serde_json::from_slice(&warm_search.stdout).unwrap();
+    assert_eq!(warm_json["index_rebuilt"], false);
+    assert_eq!(warm_json["updated_documents"], 0);
+    assert_eq!(warm_json["removed_documents"], 0);
+
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
     assert!(project.status.success(), "{}", stdout(&project));
 
