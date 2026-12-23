@@ -117,7 +117,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         .count();
     assert_eq!(markdown_capture_count, 2);
 
-    let project = run(bin, &vault, &config, &["project", "new", "orbit-ledger"]);
+    let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
     assert!(
         project.status.success(),
         "{}",
@@ -141,7 +141,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         String::from_utf8_lossy(&decision.stderr)
     );
 
-    let validate = run(bin, &vault, &config, &["validate"]);
+    let validate = run(&bin, &vault, &config, &["validate"]);
     assert!(
         validate.status.success(),
         "{}",
@@ -149,7 +149,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     );
     assert!(String::from_utf8_lossy(&validate.stdout).contains("Validation passed"));
 
-    let doctor = run(bin, &vault, &config, &["doctor", "--json"]);
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
     assert!(doctor.status.success());
     assert!(String::from_utf8_lossy(&doctor.stdout).contains("nearest ancestor marker"));
     assert!(
@@ -164,8 +164,9 @@ fn init_refuses_non_empty_destination() {
     let vault = temp.path().join("not-empty");
     std::fs::create_dir_all(&vault).unwrap();
     std::fs::write(vault.join("keep.txt"), "user data").unwrap();
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
     let output = run(
-        env!("CARGO_BIN_EXE_engcrate"),
+        &bin,
         temp.path(),
         &temp.path().join("config"),
         &["init", vault.to_str().unwrap()],
@@ -182,7 +183,7 @@ fn instance_commands_register_list_use_and_show_current() {
     let temp = tempdir().unwrap();
     let vault = temp.path().join("knowledge");
     let config = temp.path().join("config");
-    let bin = env!("CARGO_BIN_EXE_engcrate");
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
     let init = run(
         &bin,
         temp.path(),
@@ -216,10 +217,10 @@ fn instance_commands_register_list_use_and_show_current() {
         "{}",
         String::from_utf8_lossy(&register.stderr)
     );
-    let list = run(bin, temp.path(), &config, &["instance", "list", "--json"]);
+    let list = run(&bin, temp.path(), &config, &["instance", "list", "--json"]);
     assert!(list.status.success());
     assert!(String::from_utf8_lossy(&list.stdout).contains(id));
-    let use_default = run(bin, temp.path(), &config, &["instance", "use", id]);
+    let use_default = run(&bin, temp.path(), &config, &["instance", "use", id]);
     assert!(
         use_default.status.success(),
         "{}",
