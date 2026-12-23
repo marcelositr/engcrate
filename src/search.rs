@@ -172,6 +172,18 @@ fn is_database_busy(error: &rusqlite::Error) -> bool {
     )
 }
 
+fn is_recoverable_index_error(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(
+            rusqlite::ffi::ErrorCode::DatabaseCorrupt
+                | rusqlite::ffi::ErrorCode::NotADatabase
+                | rusqlite::ffi::ErrorCode::SchemaChanged
+                | rusqlite::ffi::ErrorCode::Unknown
+        )
+    )
+}
+
 fn compatibility_query_failed(
     error: rusqlite::Error,
     operation: &str,
@@ -180,9 +192,42 @@ fn compatibility_query_failed(
         Err(format!(
             "search index is currently busy while checking {operation}: {error}; retry the search after the other Engcrate operation finishes"
         ))
-    } else {
+    } else if is_recoverable_index_error(&error) {
         Ok(false)
+    } else {
+        Err(format!(
+            "cannot verify derived search index during {operation}: {error}; check filesystem permissions and available storage before rebuilding"
+        ))
     }
+}
+
+fn validate_sidecar_paths(database: &Path) -> Result<(), String> {
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let sidecar = sidecar_path(database, suffix);
+        match fs::symlink_metadata(&sidecar) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "{}: SQLite sidecar must not be a symlink; move it aside and rebuild the derived index",
+                    sidecar.display()
+                ));
+            }
+            Ok(metadata) if !metadata.is_file() => {
+                return Err(format!(
+                    "{}: SQLite sidecar is not a regular file; inspect it before rebuilding",
+                    sidecar.display()
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(format!(
+                    "{}: cannot inspect SQLite sidecar: {error}",
+                    sidecar.display()
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn database_is_compatible(connection: &Connection) -> Result<bool, String> {
@@ -318,6 +363,7 @@ fn create_database(database: &Path) -> Result<Connection, String> {
 
 fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
     let database = index_path(root)?;
+    validate_sidecar_paths(&database)?;
     let mut warnings = Vec::new();
 
     match fs::symlink_metadata(&database) {
@@ -349,7 +395,13 @@ fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
                         "search index is currently busy: {error}; retry after the other Engcrate operation finishes"
                     ));
                 }
-                Err(_) => {}
+                Err(error) if is_recoverable_index_error(&error) => {}
+                Err(error) => {
+                    return Err(format!(
+                        "{}: cannot open search index ({error}); check permissions and available storage before rebuilding",
+                        database.display()
+                    ));
+                }
             }
             remove_database_files(&database)?;
             warnings.push(format!(
