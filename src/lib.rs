@@ -821,14 +821,21 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
         match parse_frontmatter(&text, &path) {
             Ok(parsed) => {
                 report.errors.extend(validate_document(&parsed, &path));
-                for target in markdown_targets(&text) {
+                for (target, line_number) in markdown_targets(&text) {
                     match safe_relative_target(root, &path, &target) {
                         Ok(Some(resolved)) if !resolved.exists() => report.warnings.push(format!(
-                            "{}: Markdown link '{}' does not exist; correct the relative path or add the target",
-                            path.display(), target
+                            "{}:{}: Markdown link '{}' does not exist; correct the relative path or add the target",
+                            path.display(), line_number, target
                         )),
                         Ok(_) => {}
-                        Err(error) => report.errors.push(error),
+                        Err(error) => {
+                            let prefix = format!("{}: ", path.display());
+                            let detail = error.strip_prefix(&prefix).unwrap_or(&error);
+                            report.errors.push(format!(
+                                "{}:{}: {}",
+                                path.display(), line_number, detail
+                            ));
+                        }
                     }
                 }
             }
