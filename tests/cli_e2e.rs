@@ -6,7 +6,8 @@ fn run(bin: &str, cwd: &std::path::Path, config: &std::path::Path, args: &[&str]
     command.current_dir(cwd)
         .env("XDG_CONFIG_HOME", config)
         .env("HOME", config)
-        .env("APPDATA", config);
+        .env("APPDATA", config)
+        .env_remove("ENGCRATE_INSTANCE");
     command.args(args).output().expect("engcrate process should start")
 }
 
