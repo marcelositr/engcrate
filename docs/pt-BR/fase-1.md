@@ -2,6 +2,16 @@
 
 **Estado: NÃO PRONTA PARA AUDITORIA.**
 
+**Decisão sobre validação multiplataforma (decisão do responsável, 23/12/2026):** a prova de Windows e macOS foi adiada intencionalmente até o fim do ciclo de desenvolvimento, antes do beta, quando será executada uma única matriz completa Linux/macOS/Windows, somente após pedido explícito. A auditoria da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real de execução local em Linux feita pelo usuário. Essa prova Linux ainda não está registrada neste relatório. A ausência de uma execução de CI **não** representa aprovação em Linux, Windows, macOS ou nas três plataformas. Windows/macOS continuam sem validação; esse risco foi assumido expressamente pelo responsável, sem alegação de compatibilidade comprovada.
+
+Os dois workflows do repositório agora são exclusivamente manuais (workflow_dispatch): os gatilhos de push, pull request e outros disparos automáticos foram removidos. Nenhum workflow deve ser disparado sem pedido explícito do responsável. A matriz completa das três plataformas permanece configurada no workflow da Fase 1 para a única validação antes do beta.
+
+Requisitos de portabilidade para todo o desenvolvimento restante:
+- Usar os tipos e métodos de caminho da biblioteca padrão Rust, como Path, PathBuf, join e components. Não montar caminhos concatenando strings nem presumir que o separador é barra.
+- Não presumir bits de permissão Unix, comportamento exclusivo de POSIX ou semântica de metadados específica de Unix.
+- Não depender de parsing, expansão, aspas ou operadores de shell. Quando precisar iniciar um subprocesso, usar a API de processos com argumentos explícitos, sem presumir um shell.
+- Manter comportamentos inevitavelmente específicos de sistema operacional estreitos e explícitos, com testes próprios. Esses requisitos orientam o desenvolvimento; não provam que Windows ou macOS já funcionam.
+
 O código, o template, a documentação e os testes foram adicionados à branch `phase-1-template-core`. Há evidência parcial de testes Rust na execução #119, mas a suíte E2E falhou e o head atual não tem CI concluída. Não fazer merge do PR #2.
 
 ## Entregas no branch
@@ -12,7 +22,7 @@ O código, o template, a documentação e os testes foram adicionados à branch 
 - Comandos: `init`, `capture`, `project new`, `decision new`, `validate`, `doctor` básico e `instance register/list/use/current`.
 - Testes unitários, golden, fixture válida/inválida e integração da CLI em diretório temporário. O E2E usa o binário instalado quando `ENGCRATE_TEST_INSTALLED_BIN` está definido.
 - Documentação dos comandos em inglês e equivalente em português.
-- Workflow CI para Linux, macOS e Windows.
+- Workflow CI com matriz Linux/macOS/Windows, configurado somente para execução manual.
 
 ## Como testar
 
@@ -37,26 +47,28 @@ O teste E2E cria uma instância e configuração temporárias isoladas. Ele perc
 - Run #119 não chegou ao build release, cargo install, aceitação do binário instalado nem à validação Python da Fase 0. o job macOS falhou sem logs.
 - Run #148, já com suporte a editor, terminou como falha sem logs ou saída de etapas. O head atual não tem CI concluída.
 - Portanto, não há suíte completa aprovada, resultado de instalação ou matriz verde nas três plataformas. A CI #23 da Fase 0 não comprova a Fase 1.
+- As tentativas posteriores (#174 e #180) foram bloqueadas antes de qualquer runner iniciar. A anotação do GitHub informou falha em pagamentos recentes da conta ou problema no limite de gastos. Essas tentativas não produziram evidência de teste e não representam falha nem aprovação do código.
+- Os dois workflows agora possuem somente workflow_dispatch; eventos de push e pull request não iniciam jobs. Nenhuma execução deve ocorrer sem pedido explícito do responsável.
 
 ## Critérios de aceite
 
 - [x] Arquivos do template e oito modelos presentes no branch.
-- [ ] Execução de init conferida nas três plataformas.
+- [ ] Usuário executou e conferiu init localmente no Linux; prova pendente de registro.
 - [x] Implementação do parser e validação contra schemas presente.
-- [ ] Parser e schemas compilados e aprovados nos testes.
+- [ ] Parser e schemas aprovados na suíte completa no Linux; a execução #119 é parcial porque o E2E falhou.
 - [x] Implementação de escrita temporária e persistência atômica presente.
-- [ ] Comportamento de escrita conferido nas três plataformas.
+- [ ] Comportamento de escrita atômica e sem sobrescrita coberto por testes aprovados no Linux; prova pendente.
 - [x] Geração de nomes kebab-case implementada.
-- [ ] Colisões e nomes conferidos por testes executados.
+- [ ] Colisões e nomes cobertos por testes aprovados no Linux; prova pendente.
 - [x] Resolução de links confinada à raiz implementada.
-- [ ] Testes de links executados nas três plataformas.
+- [ ] Testes de links aprovados no Linux; prova pendente.
 - [x] Todos os comandos solicitados estão no código.
-- [ ] Fluxo central de usuário novo passou em Linux, macOS e Windows.
+- [ ] Fluxo central de usuário novo aprovado de ponta a ponta no Linux; prova pendente.
 - [x] Testes unitários, golden, fixtures e E2E escritos.
-- [ ] Suíte de testes executada com sucesso.
+- [ ] Suíte completa executada e aprovada no Linux; por enquanto há somente sucesso parcial na execução #119.
 - [x] Documentação em inglês e pt-BR presente.
-- [x] Workflow CI multiplataforma configurado.
-- [ ] CI verde nos três sistemas.
+- [x] Matriz completa Linux/macOS/Windows mantida e os dois workflows configurados somente para execução manual.
+- [adiado] Validação de Windows/macOS e execução única da matriz completa ficam para a etapa pré-beta, mediante pedido explícito. Isso não representa aprovação nessas plataformas.
 
 ## Dependências e justificativas
 
@@ -81,13 +93,13 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 - Parser de links cobre links inline e definições de referência comuns, não toda a gramática CommonMark nem extensões Obsidian.
 - Lista de anexos permitidos e detecção de padrões de segredo não foram implementadas nesta fase.
 
-## Riscos bloqueadores
+## Riscos e limitações
 
-1. Não há build/teste completo nem CI concluída no head atual. A execução #119 compilou os alvos e passou parcialmente, mas a suíte E2E falhou.
-2. Falta versionar o `Cargo.lock` gerado pela CI.
-3. Comportamento multiplataforma de escrita atômica, registry, caminhos e editor ainda não foi verificado.
-4. `Cargo.lock` foi gerado em artefato da CI #119, mas ainda não está versionado no branch.
+1. **Bloqueio para a auditoria da Fase 1:** ainda não há evidência registrada da suíte completa, build e instalação no Linux, nem a prova real do usuário. O Cargo.lock também não está versionado. O artefato da execução #119 contém uma cópia gerada, mas ela não foi commitada. A auditoria continua pendente até que a evidência Linux seja apresentada e revisada.
+2. **Risco multiplataforma assumido pelo responsável:** Windows e macOS não serão validados durante esta fase. Uma única matriz completa das três plataformas ocorrerá antes do beta, mediante pedido explícito. Ausência de CI não significa aprovação nesses sistemas.
+3. Persistem sem verificação multiplataforma as diferenças de escrita atômica, diretórios do registry, caminhos, symlinks e inicialização do editor. O risco foi aceito para a fase atual, e a matriz foi adiada para a etapa pré-beta.
+4. O desenvolvimento restante deve seguir os requisitos de portabilidade definidos no início deste relatório: APIs de caminho da biblioteca padrão, nenhuma suposição de separador ou permissão Unix, nenhum comportamento de shell presumido e adaptações específicas por sistema operacional estreitas e testadas.
 
 PR #2 permanece em rascunho: https://github.com/marcelositr/engcrate/pull/2
 
-A auditoria do Muçarelo deve ocorrer somente depois de obter evidência real das três plataformas. A Fase 2 não foi iniciada.
+A auditoria do Muçarelo da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real do usuário no Linux. A evidência de Windows/macOS fica explicitamente adiada para uma única matriz completa antes do beta. A Fase 2 não foi iniciada.
