@@ -25,15 +25,23 @@ jobs:
           components: rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Run unit, golden and CLI integration tests
-        shell: bash
-        run: |
-          set -o pipefail
-          cargo test --all-targets -- --nocapture 2>&1 | tee phase-1-test-output.txt
       - name: Build release binary
         run: cargo build --release
       - name: Install CLI into isolated prefix
         run: cargo install --path . --root target/phase-1-install --force
+      - name: Select installed binary for CLI acceptance test
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            echo "ENGCRATE_TEST_INSTALLED_BIN=$(cygpath -m "$GITHUB_WORKSPACE/target/phase-1-install/bin/engcrate.exe")" >> "$GITHUB_ENV"
+          else
+            echo "ENGCRATE_TEST_INSTALLED_BIN=$GITHUB_WORKSPACE/target/phase-1-install/bin/engcrate" >> "$GITHUB_ENV"
+          fi
+      - name: Run unit, golden and installed CLI integration tests
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --all-targets -- --nocapture 2>&1 | tee phase-1-test-output.txt
       - name: Installed binary smoke
         shell: bash
         run: |
