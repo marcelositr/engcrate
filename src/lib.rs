@@ -638,7 +638,7 @@ pub fn safe_relative_target(
     if link.is_empty() {
         return Ok(None);
     }
-    if link.contains('\\\\') {
+    if link.contains('\\') {
         return Err(format!(
             "{}: Markdown link '{}' uses a backslash separator; use portable forward slashes in a relative path",
             source.display(),
