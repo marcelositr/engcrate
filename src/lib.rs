@@ -349,7 +349,7 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
         || trimmed.starts_with("https://") || trimmed.starts_with("mailto:") || trimmed.starts_with("data:")
     { return Ok(None); }
     let mut link = trimmed.trim_matches('<').trim_matches('>');
-    if let Some((before_title, _)) = link.split_once(" \\"") { link = before_title; }
+    link = link.split_whitespace().next().unwrap_or(link);
     let link = link.split('#').next().unwrap_or(link).split('?').next().unwrap_or(link);
     if link.is_empty() { return Ok(None); }
     let relative = Path::new(link);
@@ -516,6 +516,26 @@ mod tests {
         assert!(validate_json_schema(&invalid, DOCUMENT_SCHEMA, "test").is_err());
     }
 
+    #[test]
+    fn rejects_parent_traversal_even_when_target_does_not_exist() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("root");
+        fs::create_dir_all(root.join("inbox")).unwrap();
+        let source = root.join("inbox/note.md");
+        let error = safe_relative_target(&root, &source, "../../outside.md").unwrap_err();
+        assert!(error.contains("escapes the instance root"));
+    }
+
+    #[test]
+    fn atomic_write_refuses_to_overwrite_user_content() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("note.md");
+        atomic_write(&path, b"original", false).unwrap();
+        assert!(atomic_write(&path, b"replacement", false).is_err());
+        assert_eq!(fs::read_to_string(path).unwrap(), "original");
+    }
+
+    #[cfg(unix)]
     #[test]
     fn rejects_symlink_that_escapes_instance() {
         let temp = tempfile::tempdir().unwrap();
