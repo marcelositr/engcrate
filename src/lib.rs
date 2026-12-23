@@ -968,17 +968,17 @@ fn validate_managed_directory(root: &Path, directory: &Path, report: &mut Valida
             return;
         }
     };
-    let components: Vec<String> = relative
+    let components: Vec<&str> = relative
         .components()
         .filter_map(|component| match component {
-            Component::Normal(value) => value.to_str().map(str::to_string),
+            Component::Normal(value) => value.to_str(),
             _ => None,
         })
         .collect();
 
     if components
         .iter()
-        .any(|part| matches!(part.as_str(), ".engcrate" | ".obsidian" | ".git" | "templates"))
+        .any(|part| matches!(**part, ".engcrate" | ".obsidian" | ".git" | "templates"))
     {
         report.errors.push(format!(
             "{}: reserved internal directory exists inside managed content; move user files to an approved content directory",
