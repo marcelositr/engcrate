@@ -552,3 +552,36 @@ fn secret_scan_warns_without_disclosing_value_and_strict_promotes_warning() {
     assert!(!strict_text.contains("FAKE-SECRET-NEVER-PRINT-987654"));
     assert!(!String::from_utf8_lossy(&strict.stderr).contains("FAKE-SECRET-NEVER-PRINT-987654"));
 }
+
+
+#[test]
+fn doctor_detects_stale_registered_instance_entry() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let mut registry: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
+    let missing_path = temp.path().join("moved-instance-does-not-exist");
+    registry["instances"][0]["path"] = serde_json::Value::String(
+        missing_path.to_string_lossy().to_string()
+    );
+    std::fs::write(&registry_path, serde_json::to_vec_pretty(&registry).unwrap()).unwrap();
+
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+    assert_eq!(report["healthy"], false);
+    assert_eq!(report["registry"]["valid"], true);
+    assert_eq!(report["registry"]["entries"][0]["state"], "problem");
+    assert_eq!(report["registry"]["problems"].as_array().unwrap().len(), 1);
+    assert_eq!(report["resolution"]["resolved"], true);
+    assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
+}
