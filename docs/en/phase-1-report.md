@@ -27,7 +27,7 @@ Implementation files and test cases are present on branch `phase-1-template-core
 
 ## How to test
 
-From the repository root, with Rust 1.85 or newer:
+From the repository root, with Rust 1.88 or newer:
 
 ```sh
 cargo fmt --all -- --check
@@ -80,6 +80,8 @@ The CLI integration test creates its own temporary instance and isolated machine
 The direct dependency licenses are MIT-compatible. The transitive license/security inventory has not yet been generated because no Cargo.lock exists.
 
 ## Decisions made within the approved contract
+
+- The declared MSRV is Rust 1.88 because the resolved `time 0.3.55` release requires 1.88. Phase 0 did not set an MSRV; the manifest now states the actual dependency floor rather than claiming 1.85.
 
 - Manual argument parsing instead of a CLI framework: keeps the command surface small and avoids another runtime dependency. Global `--instance` is placed before the command so capture text is not consumed as an option.
 - The instance template is checked in and embedded at compile time; `init` copies it without relying on a source checkout at runtime.
