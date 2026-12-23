@@ -20,11 +20,22 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     let init = run(bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
     assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
     assert!(vault.join("AGENTS.md").is_file());
-    assert!(vault.join("templates/postmortem.md").is_file());
+    assert!(vault.join("README.md").is_file());
+    assert!(vault.join(".engcrate/instance.json").is_file());
+    assert!(std::fs::read_to_string(vault.join(".gitignore")).unwrap().contains(".obsidian/"));
+    for name in ["capture", "project-state", "decision", "project-note", "reference", "map", "runbook", "postmortem"] {
+        assert!(vault.join(format!("templates/{name}.md")).is_file(), "missing template {name}");
+    }
 
     let capture = run(bin, &vault, &config, &["capture", "First note from a new user"]);
     assert!(capture.status.success(), "{}", String::from_utf8_lossy(&capture.stderr));
-    assert!(vault.join("inbox").read_dir().unwrap().next().is_some());
+    let capture_path = vault.join("inbox").read_dir().unwrap().next().unwrap().unwrap().path();
+    let capture_text = std::fs::read_to_string(&capture_path).unwrap();
+    let parsed = engcrate::parse_frontmatter(&capture_text, &capture_path).unwrap();
+    assert_eq!(parsed.metadata["type"], "capture");
+    assert_eq!(parsed.metadata["title"], "First note from a new user");
+    assert_eq!(parsed.body, "First note from a new user");
+    assert!(engcrate::validate_document(&parsed, &capture_path).is_empty());
 
     let project = run(bin, &vault, &config, &["project", "new", "orbit-ledger"]);
     assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
@@ -36,6 +47,10 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     let validate = run(bin, &vault, &config, &["validate"]);
     assert!(validate.status.success(), "{}", String::from_utf8_lossy(&validate.stdout));
     assert!(String::from_utf8_lossy(&validate.stdout).contains("Validation passed"));
+
+    let doctor = run(bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    assert!(String::from_utf8_lossy(&doctor.stdout).contains("nearest ancestor marker"));
 }
 
 #[test]
