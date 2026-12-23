@@ -139,10 +139,10 @@ fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
         request(2, "tools/list", json!({})),
         call(3, "search_notes", json!({"query":"nebula","limit":10})),
         call(4, "read_note", json!({"path":"inbox/capture.md"})),
-        call(5, "list_projects", json!({"limit":50})),
+        call(5, "list_projects", json!({})),
         call(6, "read_project_state", json!({"project":"demo"})),
-        call(7, "list_decisions", json!({"project":"demo","limit":50})),
-        call(8, "read_decision", json!({"project":"demo","decision":"readonly-mcp"})),
+        call(7, "list_decisions", json!({"project":"demo"})),
+        call(8, "read_decision", json!({"project":"demo","slug":"readonly-mcp"})),
         call(9, "validate_instance", json!({"strict":false})),
         call(10, "recent_captures", json!({"limit":20})),
     ];
@@ -227,7 +227,7 @@ fn rejects_traversal_absolute_windows_unc_ads_and_encoded_paths() {
     let slug_requests = vec![
         call(20, "read_project_state", json!({"project":"../outside"})),
         call(21, "list_decisions", json!({"project":".."})),
-        call(22, "read_decision", json!({"project":"demo","decision":"../outside"})),
+        call(22, "read_decision", json!({"project":"demo","slug":"../outside"})),
         call(23, "search_notes", json!({"query":"nebula","project":"../outside"})),
     ];
     let slug_responses = run_mcp(temp.path(), &slug_requests);
@@ -259,7 +259,7 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
         call(2, "read_project_state", json!({"project":"escape"})),
         call(3, "list_decisions", json!({"project":"escape"})),
         call(4, "read_decision", json!({"project":"escape","decision":"secret"})),
-        call(5, "list_projects", json!({"limit":50})),
+        call(5, "list_projects", json!({})),
         call(6, "search_notes", json!({"query":"must never be returned"})),
         call(7, "validate_instance", json!({})),
     ];
@@ -364,7 +364,7 @@ fn enforces_per_note_and_total_read_budgets_and_result_limits() {
             call(3, "validate_instance", json!({})),
             call(4, "recent_captures", json!({"limit":50})),
             call(5, "search_notes", json!({"query":"budget","limit":21})),
-            call(6, "list_projects", json!({"limit":51})),
+            call(6, "list_projects", json!({})),
         ],
     );
     assert!(!tool_is_error(&responses[0]));
