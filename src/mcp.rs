@@ -149,7 +149,7 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
         }
         "read_project_state" => {
             check_arguments(arguments, &["project"])?;
-            knowledge::read_project_state(root, required_string(arguments, "project")?)
+            knowledge::read_project_state_bounded(root, required_string(arguments, "project")?)
         }
         "list_decisions" => {
             check_arguments(arguments, &["project", "limit"])?;
