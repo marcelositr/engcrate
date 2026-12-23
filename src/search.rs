@@ -53,6 +53,7 @@ pub struct SearchReport {
     pub limit: usize,
     pub indexed_documents: usize,
     pub skipped_documents: usize,
+    pub scan_complete: bool,
     pub updated_documents: usize,
     pub removed_documents: usize,
     pub index_rebuilt: bool,
@@ -368,6 +369,7 @@ fn collect_search_documents(
         Vec<String>,
         usize,
         HashSet<String>,
+        bool,
     ),
     String,
 > {
@@ -383,6 +385,7 @@ fn collect_search_documents(
 
     let mut warnings = validation.errors;
     warnings.extend(validation.warnings);
+    let scan_complete = walk_error.is_none();
     if let Some(error) = walk_error {
         warnings.push(format!(
             "Markdown traversal was incomplete; search results may omit unreadable directories: {error}"
@@ -631,7 +634,13 @@ fn collect_search_documents(
     warnings.sort();
     warnings.dedup();
     documents.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok((documents, warnings, skipped_documents, valid_paths))
+    Ok((
+        documents,
+        warnings,
+        skipped_documents,
+        valid_paths,
+        scan_complete,
+    ))
 }
 
 fn sync_index(
@@ -639,13 +648,14 @@ fn sync_index(
     documents: &[SearchDocument],
     valid_paths: &HashSet<String>,
     force_rebuild: bool,
+    scan_complete: bool,
 ) -> Result<SyncStats, String> {
     let transaction = connection
         .transaction()
         .map_err(|error| format!("cannot start search-index transaction: {error}"))?;
     let mut stats = SyncStats::default();
 
-    if force_rebuild {
+    if force_rebuild && scan_complete {
         transaction
             .execute("DELETE FROM documents_fts", [])
             .map_err(|error| format!("cannot clear FTS5 index: {error}"))?;
@@ -780,7 +790,7 @@ fn sync_index(
     };
 
     for (row_id, path) in indexed_rows {
-        if !valid_paths.contains(&path) {
+        if scan_complete && !valid_paths.contains(&path) {
             transaction
                 .execute("DELETE FROM documents_fts WHERE rowid = ?1", [row_id])
                 .map_err(|error| format!("cannot remove deleted document from FTS5: {error}"))?;
@@ -868,10 +878,16 @@ pub fn run_search(
     validate_filters(project, doc_type, limit)?;
 
     let (mut connection, index_rebuilt, index_warnings) = open_index(root)?;
-    let (documents, mut warnings, skipped_documents, valid_paths) =
+    let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
         collect_search_documents(root, &connection, false)?;
     warnings.extend(index_warnings);
-    let stats = sync_index(&mut connection, &documents, &valid_paths, false)?;
+    let stats = sync_index(
+        &mut connection,
+        &documents,
+        &valid_paths,
+        false,
+        scan_complete,
+    )?;
 
     let mut statement = connection
         .prepare(
@@ -922,6 +938,7 @@ pub fn run_search(
         limit,
         indexed_documents: stats.indexed_documents,
         skipped_documents,
+        scan_complete,
         updated_documents: stats.updated_documents,
         removed_documents: stats.removed_documents,
         index_rebuilt,
@@ -932,10 +949,16 @@ pub fn run_search(
 
 pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
     let (mut connection, _was_created_or_repaired, index_warnings) = open_index(root)?;
-    let (documents, mut warnings, skipped_documents, valid_paths) =
+    let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
         collect_search_documents(root, &connection, true)?;
     warnings.extend(index_warnings);
-    let stats = sync_index(&mut connection, &documents, &valid_paths, true)?;
+    let stats = sync_index(
+        &mut connection,
+        &documents,
+        &valid_paths,
+        true,
+        scan_complete,
+    )?;
     warnings.sort();
     warnings.dedup();
 
@@ -944,6 +967,7 @@ pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
         index_schema_version: INDEX_SCHEMA_VERSION,
         indexed_documents: stats.indexed_documents,
         skipped_documents,
+        scan_complete,
         warnings,
     })
 }
