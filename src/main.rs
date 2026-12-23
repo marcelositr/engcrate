@@ -1270,27 +1270,27 @@ fn main_result() -> Result<(), String> {
             while position < args.len() {
                 match args[position].as_str() {
                     "--project" => match args.get(position + 1) {
-                        Some(value) => {
+                        Some(value) if !value.starts_with("--") => {
                             project_filter = Some(value.clone());
                             position += 2;
                         }
-                        None => {
+                        _ => {
                             parse_error = Some("--project requires a project slug".to_string());
                             break;
                         }
                     },
                     "--type" => match args.get(position + 1) {
-                        Some(value) => {
+                        Some(value) if !value.starts_with("--") => {
                             type_filter = Some(value.clone());
                             position += 2;
                         }
-                        None => {
+                        _ => {
                             parse_error = Some("--type requires a document type".to_string());
                             break;
                         }
                     },
                     "--limit" => match args.get(position + 1) {
-                        Some(value) => match value.parse::<usize>() {
+                        Some(value) if !value.starts_with("--") => match value.parse::<usize>() {
                             Ok(parsed) => {
                                 limit = parsed;
                                 position += 2;
@@ -1303,7 +1303,7 @@ fn main_result() -> Result<(), String> {
                                 break;
                             }
                         },
-                        None => {
+                        _ => {
                             parse_error =
                                 Some("--limit requires a number between 1 and 100".to_string());
                             break;
