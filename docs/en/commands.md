@@ -65,7 +65,7 @@ Run the ignored 10,000-note synthetic benchmark:
 cargo test --test search_e2e manual_benchmark_search_with_ten_thousand_notes -- --ignored --nocapture
 ```
 
-The benchmark creates 10,000 fictional Markdown captures, measures corpus generation and initial index construction, then executes nine identical searches and reports p50 and p95 latency. It reports measurements only; it does not assert an invented latency threshold. The final Phase 3 report records the actual Linux output and the measurement environment.
+The benchmark creates 10,000 fictional Markdown captures, measures corpus generation and the initial `engcrate index rebuild` command, then launches nine real `engcrate search` processes and reports end-to-end p50 and p95 latency. The timing includes CLI startup, instance resolution, index compatibility checks, incremental file scan and the FTS5 query. It reports measurements only; it does not assert an invented latency threshold. The final Phase 3 report records the actual Linux output and measurement environment.
 
 ## Derived index behavior and dependency decision
 
