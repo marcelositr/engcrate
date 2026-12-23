@@ -73,7 +73,7 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 - Template é versionado no repositório e embutido no binário; init não depende de checkout no runtime.
 - Validação cobre frontmatter e links relativos em inbox/, projects/, reference/ e archive/. README, AGENTS.md e modelos editáveis não exigem frontmatter.
 - Destinos ausentes geram avisos; `--strict` promove avisos a erros.
-- Captura sem TEXTO lê stdin redirecionado. Integração com editor não foi incluída.
+- Sem TEXTO, a captura lê stdin redirecionado ou abre VISUAL/EDITOR quando stdin é terminal. O parser aceita argumentos entre aspas e inicia o editor sem shell.
 - Parser de links cobre links inline e definições de referência comuns, não toda a gramática CommonMark nem extensões Obsidian.
 - Lista de anexos permitidos e detecção de padrões de segredo não foram implementadas nesta fase.
 
