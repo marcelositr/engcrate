@@ -3,7 +3,7 @@
 Status: implementation completed; awaiting Muçarelo audit. No product implementation is included.
 
 ## Deliverables
-- Product, content-format, CLI, MCP and compatibility contracts.
+- Product, content-format, CLI, MCP and compatibility contracts, with a complete Portuguese equivalent.
 - JSON Schemas for Markdown frontmatter and instance metadata.
 - Invented fixtures covering capture, project state, decision, project note, map, runbook and postmortem.
 - Six accepted ADRs and a threat model.
