@@ -87,7 +87,7 @@ fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
         let candidate = inbox.join(filename);
         match atomic_write(&candidate, content.as_bytes(), false) {
             Ok(()) => return Ok(candidate),
-            Err(error) if candidate.exists() => suffix += 1,
+            Err(_) if candidate.exists() => suffix += 1,
             Err(error) => return Err(error),
         }
     }
