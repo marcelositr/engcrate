@@ -28,8 +28,8 @@ Qualquer comando pode receber `--instance <CAMINHO|UUID>` antes do comando. Essa
 As chaves abaixo são campos estáveis da saída de cada comando:
 
 - `today --json`: `{captures, active_projects, warnings}`. Capturas usam `{path, title, created_at}` (mais recente primeiro, sem limite artificial de quantidade); projetos usam `{slug, path, title, body}` (ordenados por slug). Se a instância não resolver ou a leitura falhar, os arrays continuam presentes e é adicionada a chave `error`.
-- `search --json`: `{query, index_schema_version, project, type, limit, indexed_documents, skipped_documents, updated_documents, removed_documents, index_rebuilt, results, warnings}`. Cada resultado usa `{path, title, type, project, tags, snippet}`. Erros preservam as chaves do envelope e adicionam `error` e `suggested_action`.
-- `index rebuild --json`: `{index_path, index_schema_version, indexed_documents, skipped_documents, warnings}`; falhas acrescentam `error` e `suggested_action`.
+- `search --json`: `{query, index_schema_version, project, type, limit, indexed_documents, skipped_documents, scan_complete, updated_documents, removed_documents, index_rebuilt, results, warnings}`. Cada resultado usa `{path, title, type, project, tags, snippet}`. Erros preservam as chaves do envelope e adicionam `error` e `suggested_action`.
+- `index rebuild --json`: `{index_path, index_schema_version, indexed_documents, skipped_documents, scan_complete, warnings}`; falhas acrescentam `error` e `suggested_action`.
 - `project status <slug> --json`: `{project, path, title, body}`. Em caso de erro, path/title/body ficam null e são acrescentadas as chaves `error` e `suggested_action`.
 - `doctor --json`: `healthy`, `registry` (`path, state, exists, valid, instance_count, active_instance_id, entries, problems, error, suggested_action`) e `resolution` (`resolved, instance_path, instance_id, source, error, suggested_action`). Cada entrada do registro informa estado, erro e correção; caminhos antigos e UUID divergente são detectados.
 - `version --json`: `{product_version, content_format_version, index_schema_version}`.
