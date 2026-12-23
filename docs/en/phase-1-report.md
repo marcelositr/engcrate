@@ -8,9 +8,9 @@ Implementation files and test cases are present on branch `phase-1-template-core
 
 - Checked-in instance template under `instance-template/`: README, AGENTS.md, .gitignore, directory placeholders and eight official type templates.
 - Rust library: YAML frontmatter parser, Phase 0 Draft 2020-12 schema validation, UTC timestamps, UUID generation, kebab-case slugging, same-directory temporary-file writes, machine-local registry and instance resolution.
-- Relative Markdown link checks: inline and reference-style links, lexical traversal checks, canonical path checks and symlink escape rejection.
+- Relative Markdown link checks: inline and reference-style links, source line diagnostics, lexical traversal checks, canonical path checks and symlink escape rejection.
 - CLI commands: `init`, `capture`, `project new`, `decision new`, `validate`, basic `doctor`, and `instance register/list/use/current`.
-- Unit tests, golden tests, valid/invalid fixtures and temporary-directory CLI integration tests.
+- Unit tests, golden tests, valid/invalid fixtures and temporary-directory CLI integration tests. The E2E test uses the installed binary when `ENGCRATE_TEST_INSTALLED_BIN` is set.
 - English Phase 1 command documentation and pt-BR command equivalent.
 - Linux/macOS/Windows GitHub Actions workflow.
 
