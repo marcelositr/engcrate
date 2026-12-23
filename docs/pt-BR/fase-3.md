@@ -1,0 +1,76 @@
+# Relatório da Fase 3: busca profissional com FTS5
+
+Status: implementação e validação local Linux concluídas; aguardando auditoria independente do Muçarelo e aprovação do Marcelo. Ainda não aprovada nem integrada à `main`. Data: 2026-12-23. Commit candidato à auditoria: `5854672`.
+
+## Escopo entregue
+
+- Índice SQLite FTS5 descartável em `.engcrate/index.sqlite`; Markdown continua sendo a única fonte da verdade.
+- Criação e recuperação automática quando o índice regular está ausente, corrompido ou incompatível; caminhos com symlink ou objeto que não seja arquivo regular são recusados.
+- Indexação incremental durante a busca, incluindo Markdown editado externamente; arquivos apagados ou que se tornaram inválidos saem do índice.
+- Comando `search` com saída humana e JSON estável, filtros por projeto/tipo, limites documentados, tratamento literal de tokens, busca sem distinção de caixa/acentos e pesos BM25 por campo.
+- Comando `index rebuild` para regeneração completa explícita sem modificar Markdown.
+- Corpus fictício versionado e testes para consultas vazias/hostis, recuperação do índice, edição manual e confinamento.
+- Documentação dos comandos em inglês e português brasileiro e este relatório.
+
+## Últimos resultados Linux registrados
+
+Somente o resultado mais recente do benchmark Release está registrado aqui. As execuções Debug e Release anteriores foram intencionalmente omitidas.
+
+| Medição | Último resultado |
+|---|---:|
+| Recall@10 do corpus fictício | 18/18 = 1,000 |
+| Geração do corpus sintético (10.000 notas Markdown) | 199,40 ms |
+| Reconstrução inicial do índice (10.000 notas) | 1,50 s |
+| Busca p50 ponta a ponta (9 invocações reais da CLI) | 202,94 ms |
+| Busca p95 ponta a ponta (9 invocações reais da CLI) | 218,33 ms |
+| Build Release limpo | 582,784 s |
+| Tamanho do executável Release | 13 MB (listagem do sistema de arquivos) |
+| Seções text + data + bss do executável | 10.178.541 bytes |
+
+O benchmark inicia nove processos reais da CLI e inclui inicialização do processo, resolução da instância, verificação de compatibilidade do índice, varredura incremental do sistema de arquivos e consulta FTS5. Com apenas nove amostras, p95 é uma estimativa de amostra pequena, não uma garantia estatística de latência. Os tempos são específicos deste ambiente Linux virtualizado e não representam uma medição multiplataforma.
+
+## Evidências de build e testes
+
+No código final formatado em `5854672`, Marcelo informou:
+
+- `cargo fmt --all -- --check`: passou.
+- `cargo build --release`: passou.
+- `cargo test --all-targets -- --nocapture`: passou:
+  - 24 testes unitários da biblioteca;
+  - 14 testes E2E da CLI;
+  - 4 testes golden;
+  - 2 testes E2E de busca;
+  - 1 teste de confinamento de escrita;
+  - avaliação de recall: 18/18 resultados esperados.
+- Um benchmark manual de 10 mil notas permanece marcado como ignorado na suíte normal; foi executado separadamente para produzir as medições mais recentes acima.
+- `git diff --check`: passou.
+- A branch `phase-3-search` foi enviada ao remoto em `5854672`; a árvore de trabalho foi informada como limpa e as branches local/remota alinhadas.
+
+Esses resultados são os testes locais reportados por Marcelo, não uma execução de CI. O GitHub Actions continua pausado/manual por decisão explícita; nenhum workflow foi acionado nesta fase.
+
+## Ambiente de medição e custo da dependência
+
+- Chromebook com ChromeOS e container Debian GNU/Linux 13.8 (Chrostini/KVM), arquitetura x86_64.
+- Intel Celeron N4020, com 2 CPUs visíveis no container.
+- Rust/Cargo 1.100.1.
+- `rusqlite 0.40.2`, resolvendo para `libsqlite3-sys 0.38.2`, com SQLite/FTS5 incorporada.
+- Build Release limpo após `cargo clean`: 582,784 segundos reais; 975,971 segundos de CPU user; 51,006 segundos de CPU system.
+- Binário Release: 13 MB conforme a listagem do sistema de arquivos; `size` informou text 9.807.253, data 368.584 e bss 2.704 bytes (total 10.178.541).
+
+O tamanho é do executável Engcrate completo. Como não foi fornecido tamanho de referência da Fase 2, não afirmamos o aumento incremental causado pelo SQLite. O tempo de build limpo é uma medição única neste ambiente, não uma comparação controlada.
+
+A escolha da dependência está registrada na ADR 0007: versão exata `rusqlite 0.40.2`, crates com licença compatível com MIT e SQLite em domínio público, com compilação incorporada para garantir FTS5 sem depender das opções da SQLite do sistema. A versão exata foi compilada no Linux. A prova em Windows/macOS para essa dependência permanece adiada para a matriz pré-beta, conforme decisão explícita do projeto.
+
+## Limitações e riscos conhecidos
+
+- O tokenizer FTS5 `unicode61 remove_diacritics 2` trata caixa e diacríticos comuns, mas não implementa stemming nem morfologia específica de idioma.
+- A atualização incremental usa timestamp de modificação e tamanho em bytes. Uma edição externa que preserve exatamente ambos pode escapar do detector leve; `index rebuild` força a varredura completa.
+- Nove amostras não sustentam conclusões fortes sobre latência de cauda.
+- A evidência atual é somente Linux. A execução multiplataforma anterior do spike da Fase 0 não comprova a versão de produção `rusqlite 0.40.2` em Windows/macOS.
+- A CI continua pausada. Nenhum resultado de CI é alegado.
+
+## Situação dos critérios de aceite
+
+A implementação e os testes Linux reportados atendem aos critérios funcionais da fase, incluindo recall@10 >= 0,90 (medido em 1,000). O benchmark com 10 mil notas e as medições de dependência/build estão documentados com suas limitações.
+
+**A Fase 3 está pronta para auditoria independente, mas ainda não está aprovada.** Aguardar a revisão do Muçarelo e a aprovação explícita do Marcelo antes de criar o PR. Não iniciar a Fase 4, integrar à `main` nem acionar CI sem autorização separada.
