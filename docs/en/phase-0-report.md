@@ -1,6 +1,6 @@
 # Phase 0 report
 
-Status: Phase 0 specification and disposable feasibility spike are prepared for audit. The latest capture/instance-registry contract changes require a fresh CI run. PR remains unmerged; no product implementation is included.
+Status: specification updates and disposable feasibility spike are prepared for Muçarelo audit. The updated schema, registry fixture, validator and FTS5 spike passed the complete Linux/macOS/Windows matrix in run #23. PR remains unmerged; no product implementation is included.
 
 ## Deliverables
 - Product, content-format, CLI, MCP and compatibility contracts.
@@ -31,16 +31,17 @@ The following Portuguese documents are available: `docs/pt-BR/README.md`, `espec
 
 Do not describe the Portuguese material as equivalent or complete until that work is finished and reviewed.
 
-## Spike procedure
+## Spike and validation procedure
 From `fts5-spike/`: `cargo run`, then `cargo test`. The executable creates an in-memory FTS5 table, inserts fictitious Portuguese/English text, verifies that `cafe` matches `Café`, and verifies an English term. Workflow `.github/workflows/phase-0-fts5.yml` runs on ubuntu-latest, macos-latest and windows-latest and uploads per-platform test-output artifacts.
 
-## Validation evidence before the latest contract revision
-Successful full matrix: [GitHub Actions run #13](https://github.com/marcelositr/engcrate/actions/runs/51393045771), head `12a03ab30ad5a0fe26910b4b2ea916d37f53734c`. All three jobs completed successfully for the schema/fixture/link set and FTS5 spike that existed at that commit.
+## Latest validation evidence
+Successful full matrix: [GitHub Actions run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021), head `e1254b2e166333c4f82a8f12470cdadbc4a86b0c`. All three jobs completed successfully.
 
-Validator output on each platform:
+Validator output on all three platforms:
 ```text
 Validated 8 Markdown fixtures against schemas/document.schema.json
 Validated instance metadata against schemas/instance.schema.json
+Validated local instance registry against schemas/registry.schema.json
 Resolved 2 relative Markdown links inside the fixture root
 ```
 
@@ -52,12 +53,14 @@ English full-text query: PASS
 SQLite version: 3.46.0
 ```
 
-Rust test result on each platform was `1 passed; 0 failed`. Formatting check passed on all three platforms. Artifacts:
-- Linux: [fts5-evidence-ubuntu-latest](https://github.com/marcelositr/engcrate/actions/runs/51393045771/artifacts/17687472530)
-- macOS: [fts5-evidence-macos-latest](https://github.com/marcelositr/engcrate/actions/runs/51393045771/artifacts/17686749214)
-- Windows: [fts5-evidence-windows-latest](https://github.com/marcelositr/engcrate/actions/runs/51393045771/artifacts/17687988563)
+Rust unit test on each platform: `1 passed; 0 failed`. Rust formatting passed. The run validates the new registry schema, multi-instance fixture and validator checks as well as the existing spike. It ran on commit `e1254b2`; subsequent commits in this branch update documentation only.
 
-These results predate the new registry schema and validator checks. They do not validate the latest revision. A fresh full matrix is required before claiming the updated Phase 0 contract passes CI.
+Artifacts:
+- Linux: [fts5-evidence-ubuntu-latest](https://github.com/marcelositr/engcrate/actions/runs/51395675021/artifacts/17687904464)
+- macOS: [fts5-evidence-macos-latest](https://github.com/marcelositr/engcrate/actions/runs/51395675021/artifacts/17688602318)
+- Windows: [fts5-evidence-windows-latest](https://github.com/marcelositr/engcrate/actions/runs/51395675021/artifacts/17688453406)
+
+Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/actions/runs/51393045771). Earlier failures remain in workflow history: initial runs exposed rustfmt differences; later fixture validation caught an incorrect relative link. Both were corrected before run #13 and the updated run #23 passed.
 
 ## Acceptance checklist
 - [x] Product scope, principles and non-goals documented.
@@ -67,8 +70,8 @@ These results predate the new registry schema and validator checks. They do not 
 - [x] Active-instance precedence and multi-instance selection commands specified.
 - [x] Security threat model and residual risks documented.
 - [x] Fictitious examples cover all eight document types.
-- [x] Existing FTS5 spike passed Linux/macOS/Windows at run #13.
-- [ ] Latest registry schema, fixture and validator changes pass fresh three-platform CI.
+- [x] Registry schema, fixture and validator pass fresh Linux/macOS/Windows CI.
+- [x] FTS5 spike passes Linux/macOS/Windows CI.
 - [ ] Portuguese translation of all normative docs listed above completed and reviewed.
 - [ ] Crates.io name reservation and manual .com.br check completed before beta.
 
@@ -86,4 +89,4 @@ These results predate the new registry schema and validator checks. They do not 
 - The FTS5 spike is disposable and must be removed only after feasibility acceptance and explicit authorization.
 
 ## CI execution history
-Earlier failures remain in workflow history: initial runs exposed rustfmt differences; later fixture validation caught an incorrect relative link. Both were corrected before run #13 passed. The workflow warning about `upload-artifact@v5` was corrected to `@v6` in a separate commit; its new run must also be inspected before considering the warning resolved.
+The workflow warning about `actions/upload-artifact@v5` was corrected to `@v6`. The updated workflow was exercised by run #23; the three platform jobs completed successfully.
