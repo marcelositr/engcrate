@@ -121,9 +121,9 @@ fn read_bounded(path: &Path, maximum: u64) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "managed note is not valid UTF-8".to_string())
 }
 
-pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
+fn read_note_with_limit(root: &Path, input: &str, maximum: u64) -> Result<Value, String> {
     let (path, relative) = resolve_managed_note(root, input)?;
-    let text = read_bounded(&path, MAX_NOTE_BYTES)?;
+    let text = read_bounded(&path, maximum)?;
     let parsed = parse_frontmatter(&text, &path)?;
     let errors = validate_document(&parsed, &path);
     if !errors.is_empty() {
@@ -165,9 +165,14 @@ pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
     }))
 }
 
-pub fn read_project_state(root: &Path, project: &str) -> Result<Value, String> {
+pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
+    read_note_with_limit(root, input, MAX_NOTE_BYTES)
+}
+
+fn read_project_state_with_limit(root: &Path, project: &str, maximum: u64) -> Result<Value, String> {
     valid_slug(project, "project")?;
-    let note = read_note(root, &format!("projects/{project}/state.md"))?;
+    let _project_dir = resolve_project_directory(root, project)?;
+    let note = read_note_with_limit(root, &format!("projects/{project}/state.md"), maximum)?;
     if note["type"] != "project-state"
         || note["project"].as_str() != Some(project)
         || note["path"].as_str() != Some(format!("projects/{project}/state.md").as_str())
@@ -180,6 +185,14 @@ pub fn read_project_state(root: &Path, project: &str) -> Result<Value, String> {
         "title":note["title"],
         "body":note["body"]
     }))
+}
+
+pub fn read_project_state(root: &Path, project: &str) -> Result<Value, String> {
+    read_project_state_with_limit(root, project, u64::MAX)
+}
+
+pub fn read_project_state_bounded(root: &Path, project: &str) -> Result<Value, String> {
+    read_project_state_with_limit(root, project, MAX_NOTE_BYTES)
 }
 
 fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, String> {
