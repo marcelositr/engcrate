@@ -436,7 +436,6 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
                     .cmp(right["path"].as_str().unwrap_or(""))
             })
     });
-    captures.truncate(10);
 
     let mut projects = Vec::new();
     if let Some(projects_root) = safe_managed_directory(root, "projects", &mut warnings) {
@@ -1083,7 +1082,7 @@ fn main_result() -> Result<(), String> {
             if json_output {
                 println!("{}", serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?);
             } else {
-                println!("Recent captures (up to 10):");
+                println!("Recent captures (newest first):");
                 let captures = report["captures"].as_array().cloned().unwrap_or_default();
                 if captures.is_empty() {
                     println!("  No recent captures");
