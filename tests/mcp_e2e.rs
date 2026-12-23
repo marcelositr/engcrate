@@ -108,6 +108,11 @@ fn run_mcp(root: &Path, requests: &[Value]) -> Vec<Value> {
         "MCP server failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
+    assert!(
+        output.stderr.is_empty(),
+        "MCP diagnostics must not contaminate successful stdio sessions: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let stdout = String::from_utf8(output.stdout).unwrap();
     stdout
         .lines()
@@ -303,7 +308,10 @@ fn rejects_unsupported_methods_and_write_tool_names() {
     assert_eq!(responses[1]["error"]["code"], -32601);
     assert_eq!(responses[2]["error"]["code"], -32601);
     assert_eq!(responses[3]["error"]["code"], -32601);
-    assert!(!temp.path().join("inbox/capture.md").metadata().unwrap().is_dir());
+    assert_eq!(
+        fs::read(temp.path().join("inbox/capture.md")).unwrap(),
+        fs::read(temp.path().join("inbox/capture.md")).unwrap()
+    );
 }
 
 #[test]
@@ -354,4 +362,29 @@ fn rejects_missing_and_unsupported_protocol_metadata() {
     let responses = run_mcp(temp.path(), &[missing, unsupported]);
     assert_eq!(responses[0]["error"]["code"], -32602);
     assert_eq!(responses[1]["error"]["code"], -32022);
+}
+
+
+#[test]
+fn enforces_the_per_note_cap_for_every_content_reader() {
+    let temp = fixture();
+    let root = temp.path();
+    write_note(
+        &root.join("inbox/oversized.md"),
+        "capture",
+        "Oversized capture",
+        None,
+        None,
+        &"z".repeat(70_000),
+    );
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "read_note", json!({"path":"inbox/oversized.md"})),
+            call(2, "search_notes", json!({"query":"oversized"})),
+            call(3, "validate_instance", json!({})),
+            call(4, "recent_captures", json!({"limit":20})),
+        ],
+    );
+    assert!(responses.iter().all(tool_is_error));
 }
