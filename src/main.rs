@@ -1311,7 +1311,7 @@ fn main_result() -> Result<(), String> {
                     },
                     option if option.starts_with("--") => {
                         parse_error = Some(format!(
-                            "unknown search option '{}'; run engcrate --help",
+                            "unknown search option '{}'; run engcrate --help or consult docs/en/commands.md",
                             option
                         ));
                         break;
