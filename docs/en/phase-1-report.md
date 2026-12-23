@@ -2,6 +2,16 @@
 
 **Status: NOT READY FOR AUDIT.**
 
+**Platform-validation decision (owner-directed, 2026-12-23):** Windows and macOS proof is intentionally deferred until the end of the development cycle, before beta, when one complete Linux/macOS/Windows matrix will be run after an explicit request. Phase 1 audit evidence will consist of source review, the authored tests, and the user's real local Linux proof. The user's Linux proof has not yet been recorded in this report. The absence of a current CI run is **not** approval on Linux, Windows, macOS, or all three platforms. Windows/macOS remain unverified; this is a risk explicitly accepted by the repository owner, not a portability claim.
+
+Both repository workflows are now manual-only (workflow_dispatch): push, pull-request, and other automatic triggers have been removed. No workflow is to be dispatched without an explicit owner request. The Phase 1 workflow keeps its full three-platform matrix for the single pre-beta validation run.
+
+Portability requirements for all remaining implementation work:
+- Use Rust standard-library path types and operations such as Path, PathBuf, join, and components. Do not build paths by concatenating strings or assuming slash is the separator.
+- Do not assume Unix permission bits, POSIX-only filesystem behavior, or Unix-specific metadata semantics.
+- Do not rely on shell parsing, expansion, quoting, or command operators. When a subprocess is needed, invoke it through the process API with explicit arguments, not through an assumed shell.
+- Keep unavoidable OS-specific behavior narrow and explicit, with platform-specific tests. These are development constraints, not evidence that Windows or macOS already work.
+
 Implementation files and test cases are present on branch `phase-1-template-core`. Partial Rust test evidence exists from run #119, but the E2E suite failed and the current branch head has no completed CI result. Do not merge PR #2. The acceptance workflow remains unverified.
 
 ## Scope delivered in source
@@ -12,7 +22,7 @@ Implementation files and test cases are present on branch `phase-1-template-core
 - CLI commands: `init`, `capture`, `project new`, `decision new`, `validate`, basic `doctor`, and `instance register/list/use/current`.
 - Unit tests, golden tests, valid/invalid fixtures and temporary-directory CLI integration tests. The E2E test uses the installed binary when `ENGCRATE_TEST_INSTALLED_BIN` is set.
 - English Phase 1 command documentation and pt-BR command equivalent.
-- Linux/macOS/Windows GitHub Actions workflow.
+- GitHub Actions workflow with the full Linux/macOS/Windows matrix, configured for manual dispatch only.
 
 ## Files added or changed
 
@@ -49,28 +59,29 @@ The CLI integration test creates its own temporary instance and isolated machine
 - Run #119 did not reach release build, `cargo install`, installed-binary acceptance or Phase 0 Python revalidation. The macOS job failed without logs.
 - [Run #148](https://github.com/marcelositr/engcrate/actions/runs/51403160445), which included the editor implementation, failed without job logs or step output. The current branch head has no completed CI run.
 - The [Ubuntu evidence artifact](https://github.com/marcelositr/engcrate/actions/runs/51401856373/artifacts/17690409616) contains the generated `Cargo.lock` and test output. The lockfile has not been committed to the branch.
-- No complete test suite, release build, install smoke or three-platform pass is claimed. The workflow supports manual dispatch from the Actions page on branch `phase-1-template-core`.
+- No complete test suite, release build, install smoke or three-platform pass is claimed. Both workflows now contain only workflow_dispatch; push and pull-request events do not launch jobs. No workflow run is authorized unless the owner explicitly requests it.
+- Later attempts (#174 and #180) were blocked before any runner started. GitHub's annotation reported recent account-payment failures or a spending-limit issue; those attempts produced no test evidence and are not code failures or passes.
 - Phase 0 validation evidence remains valid only for Phase 0: [run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021). It is not evidence that the Phase 1 Rust code passes.
 
 ## Acceptance checklist
 
 - [x] Complete template files and eight official type templates are present in the branch.
-- [ ] Template generation by `init` has been executed and inspected on Linux, macOS and Windows.
+- [ ] The user has executed and inspected init locally on Linux; proof is pending.
 - [x] Frontmatter parser and schema-validation implementation are present.
-- [ ] Parser and validator pass the complete unit/fixture suite. Run #119 compiled them; nine library unit tests passed, but the overall cargo test command failed in the CLI E2E target.
+- [ ] Parser and validator pass the complete unit/fixture suite on Linux; run #119 is only partial because the CLI E2E target failed.
 - [x] Atomic-write implementation uses same-directory temporary files and no-clobber creation for new notes.
-- [ ] Atomic replacement/no-clobber behavior has passed on all three operating systems.
+- [ ] Atomic replacement/no-clobber behavior is covered by a passing Linux test run; user proof is pending.
 - [x] Stable kebab-case filename generation is implemented, including common Portuguese diacritic folding.
-- [ ] Filename generation and collision behavior have passed tests on all three operating systems.
+- [ ] Filename generation and collision behavior are covered by a passing Linux test run; user proof is pending.
 - [x] Relative link resolution includes root confinement and symlink checks.
-- [ ] Link tests have executed successfully on all three operating systems.
+- [ ] Link tests pass on Linux; user proof is pending.
 - [x] All requested Phase 1 commands are implemented in source.
-- [ ] Central new-user workflow has passed end-to-end on Linux, macOS and Windows.
+- [ ] The central new-user workflow passes end-to-end on Linux; user proof is pending.
 - [x] Unit, golden, valid/invalid fixture and CLI integration tests are authored.
-- [ ] Full test suite has actually run and passed; only partial success is recorded in run #119.
+- [ ] The complete test suite has run and passed on Linux; only partial success is currently recorded in run #119.
 - [x] English and pt-BR command documentation is present.
-- [x] CI matrix is configured for Linux, macOS and Windows.
-- [ ] CI matrix has completed successfully on all three platforms for the current head.
+- [x] The full Linux/macOS/Windows matrix remains configured and both workflows are manual-only.
+- [deferred] Windows/macOS validation and the single complete three-platform matrix run are scheduled for the pre-beta gate, by explicit request only. This is not a pass on either platform.
 
 ## Dependency decisions
 
@@ -96,10 +107,12 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 
 ## Risks and limitations
 
-- **Blocking:** no complete test/build/CI evidence on the current head, and no Cargo.lock is committed. A CI-generated lockfile is present in the run #119 artifact, but it has not been committed to the branch. The workflow includes Cargo.lock in its test-evidence artifact. This is not ready for audit or merge.
+- **Blocking for the Phase 1 audit:** the complete Linux test/build/install evidence and the user's real Linux proof have not yet been recorded. No Cargo.lock is committed. A CI-generated lockfile is present in the run #119 artifact, but it has not been committed to the branch. This remains not ready for audit or merge until the Linux evidence is supplied and reviewed.
+- **Owner-accepted platform risk:** Windows and macOS are intentionally unverified during Phase 1. One complete three-platform matrix run is deferred until immediately before beta and requires an explicit request. The absence of CI is not approval on those platforms.
+- The current development baseline must follow the portability requirements above: standard-library path APIs, no assumed Unix separator or permission model, no assumed shell behavior, and narrow platform-specific adaptations.
 - The Markdown link parser covers common inline links and reference definitions, not the entire CommonMark grammar or every Obsidian extension.
 - The validator currently focuses on frontmatter schemas and relative links. Attachment allowlists and secret-pattern scanning are not implemented in this phase.
-- Cross-platform behavior of atomic persistence, registry locations and path handling remains unverified until the matrix runs.
+- Cross-platform behavior of atomic persistence, registry locations, path handling, symlinks, and editor process launching remains unverified. This is the risk accepted for the current phase; the matrix is deferred to the pre-beta gate.
 - Editor command parsing is intentionally a small quoting parser, not a full shell grammar; shell expansions and operators are not supported.
 - FTS5 product search, MCP, import/export, upgrade, embeddings, agent write access, sync, task management and telemetry remain out of scope.
 
@@ -107,4 +120,4 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 
 Draft PR #2: https://github.com/marcelositr/engcrate/pull/2
 
-Keep it unmerged. The Muçarelo audit must review the implementation and actual platform evidence first. Phase 2 has not started.
+Keep it unmerged. The Muçarelo audit for Phase 1 is based on source review, authored tests, and the user's real Linux proof. Windows/macOS evidence is explicitly deferred to one complete matrix run before beta. Phase 2 has not started.
