@@ -187,18 +187,19 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
             let errors: Vec<String> = report
                 .errors
                 .into_iter()
-                .map(|message| message.replace(&root_prefix, ""))
+                .map(|message| message.replace(root.display().to_string().as_str(), "."))
                 .collect();
             let warnings: Vec<String> = report
                 .warnings
                 .into_iter()
-                .map(|message| message.replace(&root_prefix, ""))
+                .map(|message| message.replace(root.display().to_string().as_str(), "."))
                 .collect();
+            let valid = errors.is_empty();
             Ok(json!({
                 "checked_files":report.checked_files,
                 "errors":errors,
                 "warnings":warnings,
-                "valid":errors.is_empty()
+                "valid":valid
             }))
         }
         "recent_captures" => {
@@ -300,6 +301,7 @@ fn validate_request_meta(params: &Value) -> Result<(), (i64, String)> {
 fn handle_request(root: &Path, request: Value) -> Option<Value> {
     let id = match request.get("id") {
         Some(Value::String(_) | Value::Number(_)) => request["id"].clone(),
+        None => return None,
         _ => return Some(error_response(Value::Null, -32600, "request id must be a string or number", None)),
     };
     if request.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
