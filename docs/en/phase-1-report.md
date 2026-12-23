@@ -1,6 +1,6 @@
 # Phase 1 report
 
-**Status: APPROVED BY MUÇARELO; PHASE 1 CLOSED.** The audit approved the implementation at code head `d0aa701` together with the user's real Linux proof. Commits `6058c92` and `3926e49` were added afterward solely to correct these reports; they do not change product code. Windows/macOS validation remains deferred to the pre-beta matrix. PR #2 has not been merged.
+**Status: APPROVED BY MUÇARELO; PHASE 1 CLOSED.** The audit approved the implementation at code head `d0aa701` together with the user's real Linux proof. All commits added after the audited code head update documentation only; none changes product code. Windows/macOS validation remains deferred to the pre-beta matrix. PR #2 has not been merged.
 
 **Platform-validation decision (owner-directed, 2026-12-23):** Windows and macOS proof is intentionally deferred until the end of the development cycle, before beta, when one complete Linux/macOS/Windows matrix will be run after an explicit request. The Phase 1 audit evidence now includes source review, the authored tests, and the user's real local Linux proof recorded below. The absence of a current CI run is **not** approval on Windows, macOS, or all three platforms. Windows/macOS remain unverified; this is a risk explicitly accepted by the repository owner, not a portability claim.
 
@@ -20,7 +20,7 @@ Muçarelo reviewed implementation head `d0aa701` together with the user's succes
 
 One non-blocking dependency observation remains for the pre-beta review: `tempfile` is a production dependency and has a partial production justification because the configured-editor capture flow uses it, although its heavier use is test support. Revisit that dependency and the footprint of `jsonschema` before beta. This is follow-up work, not a Phase 1 blocker.
 
-The audited product-code head was `d0aa701`. The subsequent documentation-only commits are `6058c92` and `3926e49`; current branch head is `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`. No product source changed after the audit.
+The audited product-code head was `d0aa701`. All commits after the audited code head are documentation-only; current branch head is `4bf9cfd3224355d0c579625b41f116edffa2ba56`. No product source changed after the audit.
 
 ## Scope delivered in source
 
