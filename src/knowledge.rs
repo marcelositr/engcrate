@@ -1,4 +1,4 @@
-use crate::{parse_frontmatter, slugify, validate_document, DOCUMENT_SCHEMA};
+use crate::{parse_frontmatter, slugify, validate_document};
 use serde_json::{json, Value};
 use std::fs::{self, File};
 use std::io::Read;
@@ -44,6 +44,11 @@ fn validate_relative_input(value: &str) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
+fn valid_note_filename(file: &str) -> bool {
+    file.strip_suffix(".md")
+        .is_some_and(|stem| !stem.is_empty() && slugify(stem) == stem)
+}
+
 fn is_managed_note_path(relative: &Path) -> bool {
     let parts: Vec<&str> = relative
         .components()
@@ -53,16 +58,19 @@ fn is_managed_note_path(relative: &Path) -> bool {
         })
         .collect();
     match parts.as_slice() {
-        ["inbox", file] => file.ends_with(".md"),
+        ["inbox", file] => valid_note_filename(file),
         ["projects", project, "state.md"] => valid_slug(project, "project").is_ok(),
         ["projects", project, "decisions", file] => {
-            valid_slug(project, "project").is_ok() && file.ends_with(".md")
+            valid_slug(project, "project").is_ok() && valid_note_filename(file)
         }
         ["projects", project, "notes", file] => {
-            valid_slug(project, "project").is_ok() && file.ends_with(".md")
+            valid_slug(project, "project").is_ok() && valid_note_filename(file)
         }
-        ["reference", "maps", file] => file.ends_with(".md"),
-        ["archive", rest @ ..] => !rest.is_empty() && rest.last().is_some_and(|file| file.ends_with(".md")),
+        ["reference", file] => valid_note_filename(file),
+        ["reference", "maps", file] => valid_note_filename(file),
+        ["archive", rest @ ..] => {
+            !rest.is_empty() && rest.last().is_some_and(|file| valid_note_filename(file))
+        }
         _ => false,
     }
 }
@@ -131,6 +139,7 @@ pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
         ["projects", _, "state.md"] => Some("project-state"),
         ["projects", _, "decisions", _] => Some("decision"),
         ["projects", _, "notes", _] => Some("project-note"),
+        ["reference", _] => Some("reference"),
         ["reference", "maps", _] => Some("map"),
         _ => None,
     };
