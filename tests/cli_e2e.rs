@@ -2,7 +2,7 @@ use std::process::Command;
 use tempfile::tempdir;
 
 fn run(
-    bin: &str,
+    bin: &std::path::Path,
     cwd: &std::path::Path,
     config: &std::path::Path,
     args: &[&str],
@@ -26,7 +26,9 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     let temp = tempdir().unwrap();
     let vault = temp.path().join("knowledge");
     let config = temp.path().join("config");
-    let bin = env!("CARGO_BIN_EXE_engcrate");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
     let init = run(
         bin,
@@ -47,7 +49,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     assert!(vault.join("reference/maps/.gitkeep").is_file());
     assert!(vault.join("archive/.gitkeep").is_file());
     assert!(vault.join("attachments/.gitkeep").is_file());
-    let initial_registry = run(bin, temp.path(), &config, &["instance", "list", "--json"]);
+    let initial_registry = run(&bin, temp.path(), &config, &["instance", "list", "--json"]);
     assert!(initial_registry.status.success());
     assert!(!String::from_utf8_lossy(&initial_registry.stdout).contains("active_instance_id"));
     assert!(std::fs::read_to_string(vault.join(".gitignore"))
