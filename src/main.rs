@@ -186,6 +186,9 @@ fn main_result() -> Result<(), String> {
         "instance" => match args.get(1).map(String::as_str) {
             Some("register") => {
                 let path = args.get(2).ok_or_else(|| "usage: engcrate instance register <PATH> [--label LABEL]".to_string())?;
+                if args.iter().any(|arg| arg == "--label") && !args.windows(2).any(|pair| pair[0] == "--label") {
+                    return Err("--label requires a non-empty label value".to_string());
+                }
                 let label = args.windows(2).find(|w| w[0] == "--label").map(|w| w[1].clone());
                 let marker = register_instance(Path::new(path), label)?;
                 println!("Registered instance {}", marker.instance_id);
