@@ -156,7 +156,9 @@ fn read_capture_body() -> Result<String, String> {
 
     let editor = env::var("VISUAL")
         .or_else(|_| env::var("EDITOR"))
-        .map_err(|_| "no note text supplied; pipe Markdown on stdin or configure VISUAL/EDITOR. Capture never asks for classification".to_string())?;
+        .map_err(|_| {
+            "no note text supplied; pipe Markdown on stdin or configure VISUAL/EDITOR. Capture never asks for classification".to_string()
+        })?;
     let arguments = split_editor_command(&editor)?;
     let temporary_file = Builder::new()
         .prefix("engcrate-capture-")
@@ -168,9 +170,17 @@ fn read_capture_body() -> Result<String, String> {
         .args(&arguments[1..])
         .arg(temporary_path.as_ref())
         .status()
-        .map_err(|e| format!("cannot start configured editor '{}': {e}; check VISUAL/EDITOR", arguments[0]))?;
+        .map_err(|e| {
+            format!(
+                "cannot start configured editor '{}': {e}; check VISUAL/EDITOR",
+                arguments[0]
+            )
+        })?;
     if !status.success() {
-        return Err(format!("configured editor '{}' exited with {status}; capture was not saved", arguments[0]));
+        return Err(format!(
+            "configured editor '{}' exited with {status}; capture was not saved",
+            arguments[0]
+        ));
     }
     fs::read_to_string(temporary_path.as_ref())
         .map_err(|e| format!("cannot read edited capture body: {e}"))
