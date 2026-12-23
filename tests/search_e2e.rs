@@ -77,7 +77,7 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     let first_json: Value = serde_json::from_slice(&first.stdout).unwrap();
     assert_eq!(first_json["results"].as_array().unwrap().len(), 1);
     assert_eq!(first_json["index_rebuilt"], true);
-    assert_eq!(first_json["index_schema_version"], Value::Null);
+    assert_eq!(first_json["index_schema_version"], 1);
     assert!(vault.join(".engcrate/index.sqlite").is_file());
 
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
