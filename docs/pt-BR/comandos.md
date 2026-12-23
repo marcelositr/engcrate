@@ -1,6 +1,6 @@
 # Comandos implementados na Fase 1
 
-Este documento cobre somente os comandos entregues nesta fase. Não representa tradução integral do contrato da CLI 1.0.
+Este documento cobre somente os comandos entregues nesta fase. Não representa tradução integral do contrato da CLI 1.0. A instalação a partir do checkout é feita com cargo install --path .; a CI também testa a instalação em um prefixo isolado.
 
 - `init [CAMINHO]`: inicializa um diretório vazio, cria marcador, README da instância, AGENTS.md, .gitignore, estrutura de pastas e oito modelos. Registra a instância, mas não altera a seleção padrão.
 - `capture [TEXTO]`: captura somente o corpo Markdown. Sem TEXTO, lê stdin quando redirecionado. Gera UUID, datas UTC RFC3339, título da primeira linha não vazia e nome estável com data e slug em inbox/.
