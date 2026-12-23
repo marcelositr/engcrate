@@ -14,7 +14,7 @@ fn fail(message: impl AsRef<str>) -> ! {
 
 fn usage() {
     println!(
-        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n\nGlobal option: --instance <PATH|UUID>",
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n\nGlobal option: --instance <PATH|UUID>",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -967,7 +967,7 @@ fn version_report() -> serde_json::Value {
     json!({
         "product_version": env!("CARGO_PKG_VERSION"),
         "content_format_version": 1,
-        "index_schema_version": null
+        "index_schema_version": search::INDEX_SCHEMA_VERSION
     })
 }
 
@@ -1024,7 +1024,7 @@ fn main_result() -> Result<(), String> {
     }
     let accepts_json = matches!(
         command_name.as_str(),
-        "today" | "validate" | "doctor" | "version"
+        "today" | "search" | "index" | "validate" | "doctor" | "version"
     ) || (command_name == "project"
         && args.get(1).map(String::as_str) == Some("status"))
         || (command_name == "instance"
@@ -1259,6 +1259,207 @@ fn main_result() -> Result<(), String> {
                 }
             }
         }
+        "search" => {
+            let mut query_parts = Vec::new();
+            let mut project_filter: Option<String> = None;
+            let mut type_filter: Option<String> = None;
+            let mut limit = search::DEFAULT_SEARCH_LIMIT;
+            let mut position = 1;
+
+            while position < args.len() {
+                match args[position].as_str() {
+                    "--project" => {
+                        let value = args.get(position + 1).ok_or_else(|| {
+                            "--project requires a project slug".to_string()
+                        })?;
+                        project_filter = Some(value.clone());
+                        position += 2;
+                    }
+                    "--type" => {
+                        let value = args.get(position + 1).ok_or_else(|| {
+                            "--type requires a document type".to_string()
+                        })?;
+                        type_filter = Some(value.clone());
+                        position += 2;
+                    }
+                    "--limit" => {
+                        let value = args.get(position + 1).ok_or_else(|| {
+                            "--limit requires a number between 1 and 100".to_string()
+                        })?;
+                        limit = value.parse::<usize>().map_err(|_| {
+                            "--limit requires a positive integer between 1 and 100".to_string()
+                        })?;
+                        position += 2;
+                    }
+                    option if option.starts_with("--") => {
+                        return Err(format!(
+                            "unknown search option '{}'; run engcrate search --help or engcrate --help",
+                            option
+                        ));
+                    }
+                    value => {
+                        query_parts.push(value.to_string());
+                        position += 1;
+                    }
+                }
+            }
+
+            let query = query_parts.join(" ");
+            let cwd = env::current_dir()
+                .map_err(|error| format!("cannot read current directory: {error}"))?;
+            let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
+                Ok(instance) => instance,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "query": query,
+                                "project": project_filter,
+                                "type": type_filter,
+                                "limit": limit,
+                                "indexed_documents": 0,
+                                "updated_documents": 0,
+                                "removed_documents": 0,
+                                "index_rebuilt": false,
+                                "results": [],
+                                "warnings": [],
+                                "error": error,
+                                "suggested_action": "Select a valid instance with --instance, ENGCRATE_INSTANCE, or the instance registry."
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
+
+            let report = match search::run_search(
+                &instance.root,
+                &query,
+                project_filter.as_deref(),
+                type_filter.as_deref(),
+                limit,
+            ) {
+                Ok(report) => report,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "query": query,
+                                "project": project_filter,
+                                "type": type_filter,
+                                "limit": limit,
+                                "indexed_documents": 0,
+                                "updated_documents": 0,
+                                "removed_documents": 0,
+                                "index_rebuilt": false,
+                                "results": [],
+                                "warnings": [],
+                                "error": error,
+                                "suggested_action": "Check the query and filters, then verify that .engcrate is a real directory and the local SQLite index can be rebuilt."
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
+
+            if json_output {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?
+                );
+            } else {
+                println!("Search results for: {}", report.query);
+                println!(
+                    "{} result(s), {} indexed document(s), {} update(s), {} removal(s)",
+                    report.results.len(),
+                    report.indexed_documents,
+                    report.updated_documents,
+                    report.removed_documents
+                );
+                if report.index_rebuilt {
+                    println!("The derived index was recreated automatically.");
+                }
+                if report.results.is_empty() {
+                    println!("  No matching documents");
+                }
+                for result in report.results {
+                    println!("  {} ({})", result.title, result.path);
+                    if !result.snippet.is_empty() {
+                        println!("    {}", result.snippet.replace('\n', " "));
+                    }
+                }
+                for warning in report.warnings {
+                    println!("warning: {warning}");
+                }
+            }
+        }
+        "index" if args.get(1).map(String::as_str) == Some("rebuild") => {
+            if args.len() > 2 {
+                return Err("usage: engcrate index rebuild [--json]".to_string());
+            }
+            let cwd = env::current_dir()
+                .map_err(|error| format!("cannot read current directory: {error}"))?;
+            let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
+                Ok(instance) => instance,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "index_path": ".engcrate/index.sqlite",
+                                "index_schema_version": search::INDEX_SCHEMA_VERSION,
+                                "indexed_documents": 0,
+                                "skipped_documents": 0,
+                                "warnings": [],
+                                "error": error,
+                                "suggested_action": "Select a valid instance before rebuilding its derived search index."
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
+            let report = match search::rebuild_index(&instance.root) {
+                Ok(report) => report,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "index_path": ".engcrate/index.sqlite",
+                                "index_schema_version": search::INDEX_SCHEMA_VERSION,
+                                "indexed_documents": 0,
+                                "skipped_documents": 0,
+                                "warnings": [],
+                                "error": error,
+                                "suggested_action": "Verify .engcrate and its permissions, then retry rebuilding the disposable index."
+                            })
+                        );
+                    }
+                    return Err(error);
+                }
+            };
+            if json_output {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?
+                );
+            } else {
+                println!(
+                    "Rebuilt {} (schema v{}): {} document(s) indexed; {} issue(s) skipped/reported",
+                    report.index_path,
+                    report.index_schema_version,
+                    report.indexed_documents,
+                    report.skipped_documents
+                );
+                for warning in report.warnings {
+                    println!("warning: {warning}");
+                }
+            }
+        }
         "doctor" => {
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
@@ -1285,7 +1486,7 @@ fn main_result() -> Result<(), String> {
                     report["product_version"].as_str().unwrap_or("")
                 );
                 println!("Content format: {}", report["content_format_version"]);
-                println!("Index schema: not introduced yet (search is Phase 3)");
+                println!("Index schema: {}", search::INDEX_SCHEMA_VERSION);
             }
         }
         "capture" => {
