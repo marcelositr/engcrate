@@ -6,6 +6,10 @@ on:
     paths:
       - "fts5-spike/**"
       - ".github/workflows/phase-0-fts5.yml"
+      - "schemas/**"
+      - "examples/**"
+      - "scripts/**"
+      - "requirements-phase0.txt"
   pull_request:
     branches: [main]
     paths:
