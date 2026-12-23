@@ -58,7 +58,7 @@ No resource, prompt, shell, network, arbitrary-file-read, write, or delete tool 
 
 Every requested file is resolved relative to the one active instance. The server canonicalizes the active root and target, resolves symlinks, then checks containment. A resolved target must remain inside the active root and still identify an approved managed Markdown location.
 
-`read_note.path` accepts only Markdown in `inbox/`, `projects/<slug>/state.md`, `projects/<slug>/decisions/`, `projects/<slug>/notes/`, `reference/maps/`, or `archive/`. It rejects:
+`read_note.path` accepts only Markdown in `inbox/`, `projects/<slug>/state.md`, `projects/<slug>/decisions/`, `projects/<slug>/notes/`, `reference/` (including `reference/maps/`), or `archive/`. It rejects:
 - absolute paths, root/prefix components, `.` and `..` traversal;
 - Windows drive paths, UNC paths, backslash separators and alternate data stream colons;
 - percent-encoded path forms (percent signs are rejected rather than decoded);
@@ -73,6 +73,7 @@ All limits are enforced in code, not merely documented defaults.
 | Operation | Hard limit |
 |---|---:|
 | Incoming stdio JSON-RPC line | 1 MiB |
+| Instance marker (`.engcrate/instance.json`) | 64 KiB |
 | One note read | 64 KiB |
 | Search scan | 500 Markdown files, 64 KiB per file, 8 MiB total read |
 | Search results | 20 |
