@@ -25,7 +25,7 @@ Any command may accept `--instance <PATH|UUID>` before the command. This overrid
 
 All keys below are stable API fields for the corresponding command. Additional fields require a documented compatibility decision.
 
-- `today --json`: `{captures, active_projects, warnings}`; captures are `{path, title, created_at}` (newest first, without a fixed cap), projects are `{slug, path, title, body}` (sorted by slug). When instance resolution or directory reading fails, the same arrays remain present and an `error` string is added.
+- `today --json`: `{captures, active_projects, warnings}`; captures are `{path, title, created_at}` (newest first, without a fixed cap), projects are `{slug, path, title, body}` (sorted by slug). When instance resolution or directory reading fails, the same arrays remain present and `error` plus `suggested_action` are added.
 - `project status <slug> --json`: `{project, path, title, body}`. On error, the same keys remain present with null path/title/body and the object includes `error` and `suggested_action`.
 - `doctor --json`:
   - `healthy`: false if the registry file is missing/invalid, any registered instance entry is stale, instance resolution fails, or required instance directories are missing, symlinked, or not direct children of the root.
