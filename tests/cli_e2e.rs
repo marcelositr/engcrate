@@ -289,7 +289,7 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     assert!(capture.status.success(), "{}", String::from_utf8_lossy(&capture.stderr));
     for index in 0..11 {
         let title = format!("Additional fictitious capture {index}");
-        let additional = run(&bin, &vault, &config, &["capture", &title]);
+        let additional = run(&bin, &vault, &config, &["capture", title.as_str()]);
         assert!(
             additional.status.success(),
             "{}",
