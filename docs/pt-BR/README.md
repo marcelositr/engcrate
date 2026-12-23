@@ -20,7 +20,7 @@ Pendências pré-beta: reservar `engcrate` no crates.io; verificar manualmente `
 
 As Fases 0, 1, 2 e 3 estão aprovadas e integradas à `main`. A Fase 3 entrou pelo PR #5, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Resultados e limitações estão no [relatório da Fase 3](fase-3.md).
 
-A Fase 4 foi autorizada e está em implementação na branch `phase-4-mcp-readonly`: servidor MCP local via stdio, exatamente oito ferramentas somente leitura. A CI continua pausada.
+A Fase 4 foi autorizada e está em implementação na branch `phase-4-mcp-readonly`: servidor MCP local via stdio, exatamente oito ferramentas somente leitura. Consulte o [contrato MCP em português](mcp.md) e a [versão em inglês](../en/mcp.md). A CI continua pausada.
 
 ## Cobertura da documentação em português
 
