@@ -206,6 +206,8 @@ fn rejects_traversal_absolute_windows_unc_ads_and_encoded_paths() {
     let temp = fixture();
     let bad_paths = [
         "../outside.md",
+        "inbox/./capture.md",
+        "inbox//capture.md",
         "/etc/passwd",
         "C:\\Windows\\win.ini",
         "C:/Windows/win.ini",
