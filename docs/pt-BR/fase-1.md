@@ -16,7 +16,7 @@ O código, o template, a documentação e os testes foram adicionados à branch 
 
 ## Como testar
 
-Com Rust 1.85 ou superior, na raiz do repositório:
+Com Rust 1.88 ou superior, na raiz do repositório:
 
 ```sh
 cargo fmt --all -- --check
@@ -57,6 +57,8 @@ O teste E2E cria uma instância e configuração temporárias isoladas. Ele perc
 - [ ] CI verde nos três sistemas.
 
 ## Dependências e justificativas
+
+O MSRV declarado é Rust 1.88 porque a versão resolvida de `time 0.3.55` exige essa versão. A Fase 0 não definiu MSRV; o manifesto declara o piso real da dependência.
 
 - `serde` e `serde_json`: estruturas tipadas e JSON, MIT OR Apache-2.0.
 - `serde_yaml_ng 0.10.0`: parser YAML via Serde, MIT.
