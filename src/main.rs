@@ -39,6 +39,11 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
     atomic_write(&root.join("README.md"), include_bytes!("../instance-template/README.md"), false)?;
     atomic_write(&root.join("AGENTS.md"), include_bytes!("../instance-template/AGENTS.md"), false)?;
     atomic_write(&root.join(".gitignore"), include_bytes!("../instance-template/.gitignore"), false)?;
+    atomic_write(&root.join("inbox/.gitkeep"), include_bytes!("../instance-template/inbox/.gitkeep"), false)?;
+    atomic_write(&root.join("projects/.gitkeep"), include_bytes!("../instance-template/projects/.gitkeep"), false)?;
+    atomic_write(&root.join("reference/maps/.gitkeep"), include_bytes!("../instance-template/reference/maps/.gitkeep"), false)?;
+    atomic_write(&root.join("archive/.gitkeep"), include_bytes!("../instance-template/archive/.gitkeep"), false)?;
+    atomic_write(&root.join("attachments/.gitkeep"), include_bytes!("../instance-template/attachments/.gitkeep"), false)?;
     for (name, body) in template_files() {
         atomic_write(&root.join("templates").join(name), body.as_bytes(), false)?;
     }
