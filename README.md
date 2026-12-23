@@ -1,12 +1,14 @@
 # Engcrate
 
-A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates, reads and searches project knowledge; a local read-only MCP server over stdio is planned for a later phase. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, remote service, automatic commits or task manager. MIT software license; notes belong to their author.
+A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates, reads and searches project knowledge; Phase 4 adds a local read-only MCP server over stdio. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, remote service, automatic commits or task manager. MIT software license; notes belong to their author.
 
 ## Project status
 
-**Phases 0, 1 and 2 are approved and integrated in `main`.** The specification and schemas, instance template, Rust core and complete Phase 2 CLI are approved.
+**Phases 0, 1, 2 and 3 are approved and integrated in `main`.** The specification, schemas, instance template, Rust core, complete CLI and FTS5 search are approved.
 
-**Phase 3 implementation and reported local Linux validation are complete on `phase-3-search`, commit `5854672`. It is awaiting independent audit and Marcelo's approval; it is not integrated into `main`.** This branch adds the derived SQLite FTS5 index and the `search` / `index rebuild` commands. Markdown remains the only source of truth; the index is disposable and lives at `.engcrate/index.sqlite`.
+**Phase 3 was merged into `main` by PR #5**, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. The derived SQLite FTS5 index and `search` / `index rebuild` commands are part of `main`. Markdown remains the only source of truth; the index is disposable and lives at `.engcrate/index.sqlite`.
+
+**Phase 4 is authorized and under implementation** on `phase-4-mcp-readonly`. Its scope is a local stdio MCP server with exactly eight read-only tools. CI remains paused.
 
 ### CLI commands
 
@@ -18,7 +20,7 @@ Phase 1 and 2 commands available in `main`:
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
 
-Additional commands under Phase 3 implementation on the current branch:
+Additional commands integrated from Phase 3:
 
 - `search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]`
 - `index rebuild [--json]`
@@ -31,10 +33,10 @@ Phase 2 has local Linux evidence: 32 tests passed. Phase 3 local Linux evidence 
 
 ### Work scheduled for later phases
 
-- Phase 4: local read-only MCP server over stdio.
+- Phase 4: local read-only MCP server over stdio (implementation in progress).
 - Later phases: import/export, upgrade and other explicitly scheduled work.
 
-**Phase 4 has not started and requires Marcelo's separate explicit authorization.**
+**Phase 4 is underway under Marcelo's explicit authorization. No Phase 5 work is authorized.**
 
 ## Reports and specifications
 
