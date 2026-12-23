@@ -78,6 +78,8 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     assert_eq!(first_json["results"].as_array().unwrap().len(), 1);
     assert_eq!(first_json["index_rebuilt"], true);
     assert_eq!(first_json["index_schema_version"], 2);
+    assert_eq!(first_json["scan_complete"], true);
+    assert_eq!(first_json["skipped_documents"], 0);
     assert!(vault.join(".engcrate/index.sqlite").is_file());
 
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
@@ -178,6 +180,7 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     assert!(rebuilt.status.success(), "{}", stdout(&rebuilt));
     let rebuild_json: Value = serde_json::from_slice(&rebuilt.stdout).unwrap();
     assert_eq!(rebuild_json["index_schema_version"], 2);
+    assert_eq!(rebuild_json["scan_complete"], true);
     assert!(rebuild_json["indexed_documents"].as_u64().unwrap() >= 3);
 
     let deletable = vault.join("inbox/deletion-check.md");
