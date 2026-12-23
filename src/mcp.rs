@@ -1,4 +1,4 @@
-use crate::{knowledge, search, validate_instance};
+use crate::{knowledge, search, validate_instance_with_limits};
 use serde_json::{json, Map, Value};
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
@@ -174,8 +174,15 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
                 Some(Value::Bool(value)) => *value,
                 _ => return Err("strict must be a boolean".to_string()),
             };
-            knowledge::ensure_validation_budget(root)?;
-            let report = validate_instance(root, strict)?;
+            let report = validate_instance_with_limits(
+                root,
+                strict,
+                Some((
+                    knowledge::MAX_SCAN_FILES,
+                    knowledge::MAX_SCAN_BYTES,
+                    knowledge::MAX_NOTE_BYTES,
+                )),
+            )?;
                     let errors: Vec<String> = report
                 .errors
                 .into_iter()
