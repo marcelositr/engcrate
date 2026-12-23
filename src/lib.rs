@@ -959,6 +959,89 @@ fn scan_secret_warnings(path: &Path, text: &str, report: &mut ValidationReport) 
     }
 }
 
+fn validate_managed_directory(root: &Path, directory: &Path, report: &mut ValidationReport) {
+    let relative = match directory.strip_prefix(root) {
+        Ok(relative) => relative,
+        Err(_) => {
+            report.errors.push(format!(
+                "{}: directory is outside the instance root",
+                directory.display()
+            ));
+            return;
+        }
+    };
+    let components: Vec<String> = relative
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(value) => value.to_str().map(str::to_string),
+            _ => None,
+        })
+        .collect();
+
+    if components
+        .iter()
+        .any(|part| matches!(part.as_str(), ".engcrate" | ".obsidian" | ".git" | "templates"))
+    {
+        report.errors.push(format!(
+            "{}: reserved internal directory exists inside managed content; move user files to an approved content directory",
+            directory.display()
+        ));
+        return;
+    }
+
+    match components.as_slice() {
+        [area] if matches!(area.as_str(), "inbox" | "projects" | "reference" | "archive") => {}
+        ["projects", project] => {
+            if !is_kebab_component(project) {
+                report.errors.push(format!(
+                    "{}: project directory name must be lowercase ASCII kebab-case",
+                    directory.display()
+                ));
+            }
+            let state_path = directory.join("state.md");
+            match fs::symlink_metadata(&state_path) {
+                Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                    report.errors.push(format!(
+                        "{}: project state must be a regular state.md file; replace the symlink or restore the file",
+                        state_path.display()
+                    ));
+                }
+                Ok(_) => {}
+                Err(error) => report.errors.push(format!(
+                    "{}: project directory is missing state.md ({error}); create or restore the project state",
+                    state_path.display()
+                )),
+            }
+        }
+        ["projects", project, kind]
+            if kind == "decisions" || kind == "notes" =>
+        {
+            if !is_kebab_component(project) {
+                report.errors.push(format!(
+                    "{}: project directory name must be lowercase ASCII kebab-case",
+                    directory.display()
+                ));
+            }
+        }
+        ["reference", "maps"] => {}
+        ["archive", ..] => {
+            for component in components.iter().skip(1) {
+                if !is_kebab_component(component) {
+                    report.errors.push(format!(
+                        "{}: archive directory '{}' must be lowercase ASCII kebab-case",
+                        directory.display(),
+                        component
+                    ));
+                }
+            }
+        }
+        _ => report.errors.push(format!(
+            "{}: directory is outside the approved content layout; use inbox/, projects/<slug>/{decisions,notes}/, reference/maps/ or archive/",
+            directory.display()
+        )),
+    }
+}
+
 fn walk_markdown(
     root: &Path,
     dir: &Path,
@@ -996,16 +1079,21 @@ fn walk_markdown(
             if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") {
                 continue;
             }
-            if dir != root && matches!(name, ".engcrate" | ".obsidian" | ".git" | "templates") {
-                report.errors.push(format!(
-                    "{}: reserved internal directory exists inside managed content; move user files out of this path",
-                    path.display()
-                ));
+            validate_managed_directory(root, &path, report);
+            walk_markdown(root, &path, files, report)?;
+        } else if dir != root && file_type.is_file() {
+            let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+            if name == ".gitkeep" {
                 continue;
             }
-            walk_markdown(root, &path, files, report)?;
-        } else if dir != root && file_type.is_file() && is_markdown_file(&path) {
-            files.push(path);
+            if is_markdown_file(&path) {
+                files.push(path);
+            } else {
+                report.errors.push(format!(
+                    "{}: managed content must be a Markdown .md file; move binary attachments to attachments/",
+                    path.display()
+                ));
+            }
         }
     }
     Ok(())
