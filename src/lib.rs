@@ -1053,6 +1053,12 @@ fn walk_markdown(
         let file_type = entry
             .file_type()
             .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
+        if dir == root {
+            let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+            if !matches!(name, "inbox" | "projects" | "reference" | "archive") {
+                continue;
+            }
+        }
         if file_type.is_symlink() {
             match path.canonicalize() {
                 Ok(target) if !target.starts_with(root) => report.errors.push(format!(
