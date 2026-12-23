@@ -179,6 +179,34 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
     let rebuild_json: Value = serde_json::from_slice(&rebuilt.stdout).unwrap();
     assert_eq!(rebuild_json["index_schema_version"], 1);
     assert!(rebuild_json["indexed_documents"].as_u64().unwrap() >= 3);
+
+    let deletable = vault.join("inbox/deletion-check.md");
+    fs::write(
+        &deletable,
+        "---\nschema_version: 1\ntype: capture\ntitle: Deletion fixture\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nunique-deletion-token\n",
+    )
+    .unwrap();
+    let before_delete = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", "unique-deletion-token", "--json"],
+    );
+    assert!(before_delete.status.success(), "{}", stdout(&before_delete));
+    let before_delete_json: Value = serde_json::from_slice(&before_delete.stdout).unwrap();
+    assert_eq!(before_delete_json["results"].as_array().unwrap().len(), 1);
+
+    fs::remove_file(&deletable).unwrap();
+    let after_delete = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", "unique-deletion-token", "--json"],
+    );
+    assert!(after_delete.status.success(), "{}", stdout(&after_delete));
+    let after_delete_json: Value = serde_json::from_slice(&after_delete.stdout).unwrap();
+    assert!(after_delete_json["results"].as_array().unwrap().is_empty());
+    assert_eq!(after_delete_json["removed_documents"], 1);
 }
 
 #[test]
@@ -198,6 +226,26 @@ fn search_handles_empty_and_hostile_queries_and_enforces_limit() {
         .as_str()
         .unwrap()
         .contains("no searchable terms"));
+    assert_eq!(empty_json["index_schema_version"], 1);
+
+    let missing_option = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", "alpha", "--project", "--json"],
+    );
+    assert!(!missing_option.status.success());
+    let missing_option_json: Value = serde_json::from_slice(&missing_option.stdout).unwrap();
+    assert!(missing_option_json["error"]
+        .as_str()
+        .unwrap()
+        .contains("--project requires"));
+    assert_eq!(missing_option_json["index_schema_version"], 1);
+
+    let version = run(&bin, &vault, &config, &["version", "--json"]);
+    assert!(version.status.success(), "{}", stdout(&version));
+    let version_json: Value = serde_json::from_slice(&version.stdout).unwrap();
+    assert_eq!(version_json["index_schema_version"], 1);
 
     let hostile = run(
         &bin,
