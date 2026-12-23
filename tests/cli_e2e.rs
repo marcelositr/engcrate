@@ -694,12 +694,11 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
     let status_json: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     assert!(status_json["error"].as_str().unwrap().contains("escapes the instance"));
 
-    let note = run_with_stdin(
+    let note = run(
         &bin,
         &vault,
         &config,
         &["note", "new", "orbit-ledger", "outside-write"],
-        "This must not be written outside the instance.",
     );
     assert!(!note.status.success());
     assert!(!outside_project.join("notes").join("outside-write.md").exists());
