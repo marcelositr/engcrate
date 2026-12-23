@@ -165,10 +165,7 @@ fn remove_database_files(database: &Path) -> Result<(), String> {
 fn is_database_busy(error: &rusqlite::Error) -> bool {
     matches!(
         error.sqlite_error_code(),
-        Some(
-            rusqlite::ffi::ErrorCode::DatabaseBusy
-                | rusqlite::ffi::ErrorCode::DatabaseLocked
-        )
+        Some(rusqlite::ffi::ErrorCode::DatabaseBusy | rusqlite::ffi::ErrorCode::DatabaseLocked)
     )
 }
 
@@ -184,10 +181,7 @@ fn is_recoverable_index_error(error: &rusqlite::Error) -> bool {
     )
 }
 
-fn compatibility_query_failed(
-    error: rusqlite::Error,
-    operation: &str,
-) -> Result<bool, String> {
+fn compatibility_query_failed(error: rusqlite::Error, operation: &str) -> Result<bool, String> {
     if is_database_busy(&error) {
         Err(format!(
             "search index is currently busy while checking {operation}: {error}; retry the search after the other Engcrate operation finishes"
@@ -239,11 +233,10 @@ fn database_is_compatible(connection: &Connection) -> Result<bool, String> {
         return Ok(false);
     }
 
-    let version: i64 =
-        match connection.pragma_query_value(None, "user_version", |row| row.get(0)) {
-            Ok(version) => version,
-            Err(error) => return compatibility_query_failed(error, "index schema version"),
-        };
+    let version: i64 = match connection.pragma_query_value(None, "user_version", |row| row.get(0)) {
+        Ok(version) => version,
+        Err(error) => return compatibility_query_failed(error, "index schema version"),
+    };
     if version != INDEX_SCHEMA_VERSION {
         return Ok(false);
     }
@@ -304,14 +297,11 @@ fn database_is_compatible(connection: &Connection) -> Result<bool, String> {
         }
         Err(error) => return compatibility_query_failed(error, "FTS5 table layout"),
     };
-    let fts_readable: i64 = match connection.query_row(
-        "SELECT count(*) FROM documents_fts",
-        [],
-        |row| row.get(0),
-    ) {
-        Ok(count) => count,
-        Err(error) => return compatibility_query_failed(error, "FTS5 index contents"),
-    };
+    let fts_readable: i64 =
+        match connection.query_row("SELECT count(*) FROM documents_fts", [], |row| row.get(0)) {
+            Ok(count) => count,
+            Err(error) => return compatibility_query_failed(error, "FTS5 index contents"),
+        };
 
     Ok(document_columns && fts_columns && fts_readable >= 0)
 }
@@ -384,7 +374,9 @@ fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
                 Ok(connection) => {
                     connection
                         .busy_timeout(std::time::Duration::from_secs(10))
-                        .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+                        .map_err(|error| {
+                            format!("cannot configure SQLite busy timeout: {error}")
+                        })?;
                     if database_is_compatible(&connection)? {
                         return Ok((connection, false, warnings));
                     }
@@ -515,9 +507,9 @@ fn collect_search_documents(
 
     let mut attachment_report = ValidationReport::default();
     if let Err(error) = scan_attachments(root, &mut attachment_report) {
-        attachment_report.errors.push(format!(
-            "attachments scan could not complete: {error}"
-        ));
+        attachment_report
+            .errors
+            .push(format!("attachments scan could not complete: {error}"));
     }
     warnings.extend(relative_warnings(root, attachment_report.errors));
     warnings.extend(relative_warnings(root, attachment_report.warnings));
@@ -935,7 +927,9 @@ fn sync_index(
     }
 
     stats.indexed_documents = transaction
-        .query_row("SELECT count(*) FROM documents", [], |row| row.get::<_, i64>(0))
+        .query_row("SELECT count(*) FROM documents", [], |row| {
+            row.get::<_, i64>(0)
+        })
         .map_err(|error| format!("cannot count indexed documents: {error}"))?
         as usize;
     transaction
@@ -964,7 +958,11 @@ fn match_expression(query: &str) -> Result<String, String> {
         .join(" OR "))
 }
 
-fn validate_filters(project: Option<&str>, doc_type: Option<&str>, limit: usize) -> Result<(), String> {
+fn validate_filters(
+    project: Option<&str>,
+    doc_type: Option<&str>,
+    limit: usize,
+) -> Result<(), String> {
     if let Some(project) = project {
         if project.is_empty() || super::slugify(project) != project {
             return Err(format!(
@@ -1037,24 +1035,27 @@ pub fn run_search(
         .map_err(|error| format!("cannot prepare FTS5 search: {error}"))?;
 
     let rows = statement
-        .query_map(params![expression, project, doc_type, limit as i64], |row| {
-            let tags_text: String = row.get(4)?;
-            Ok(SearchResult {
-                path: row.get(0)?,
-                title: row.get(1)?,
-                doc_type: row.get(2)?,
-                project: match row.get::<_, String>(3)?.as_str() {
-                    "" => None,
-                    value => Some(value.to_string()),
-                },
-                tags: tags_text
-                    .split_whitespace()
-                    .filter(|tag| !tag.is_empty())
-                    .map(str::to_string)
-                    .collect(),
-                snippet: row.get(5)?,
-            })
-        })
+        .query_map(
+            params![expression, project, doc_type, limit as i64],
+            |row| {
+                let tags_text: String = row.get(4)?;
+                Ok(SearchResult {
+                    path: row.get(0)?,
+                    title: row.get(1)?,
+                    doc_type: row.get(2)?,
+                    project: match row.get::<_, String>(3)?.as_str() {
+                        "" => None,
+                        value => Some(value.to_string()),
+                    },
+                    tags: tags_text
+                        .split_whitespace()
+                        .filter(|tag| !tag.is_empty())
+                        .map(str::to_string)
+                        .collect(),
+                    snippet: row.get(5)?,
+                })
+            },
+        )
         .map_err(|error| format!("FTS5 search failed: {error}"))?;
 
     let results = rows
@@ -1256,10 +1257,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(filtered.results.len(), 1);
-        assert_eq!(filtered.results[0].path, "projects/orbit-ledger/notes/architecture.md");
+        assert_eq!(
+            filtered.results[0].path,
+            "projects/orbit-ledger/notes/architecture.md"
+        );
 
         let ranked = run_search(temp.path(), "vector", None, None, 10).unwrap();
-        assert_eq!(ranked.results[0].path, "projects/orbit-ledger/notes/architecture.md");
+        assert_eq!(
+            ranked.results[0].path,
+            "projects/orbit-ledger/notes/architecture.md"
+        );
     }
 
     #[test]
@@ -1383,7 +1390,9 @@ mod tests {
         assert_eq!(first.results.len(), 1);
         let database = temp.path().join(INDEX_RELATIVE_PATH);
         let connection = Connection::open(&database).unwrap();
-        connection.execute_batch("PRAGMA user_version = 99;").unwrap();
+        connection
+            .execute_batch("PRAGMA user_version = 99;")
+            .unwrap();
         drop(connection);
 
         let rebuilt = run_search(temp.path(), "uniqueversionedterm", None, None, 10).unwrap();
@@ -1473,14 +1482,7 @@ mod tests {
                 .collect();
             let status = document["status"].as_str();
             let timestamp = "2026-01-01T00:00:00Z";
-            let mut metadata = make_metadata(
-                doc_type,
-                title,
-                project,
-                status,
-                None,
-                timestamp,
-            );
+            let mut metadata = make_metadata(doc_type, title, project, status, None, timestamp);
             metadata["tags"] = json!(tags);
             let content = render_document(&metadata, body).unwrap();
             let path = temp.path().join(relative);

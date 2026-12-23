@@ -105,11 +105,17 @@ fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
         &config,
         &["search", "incremental", "capture", "term", "--json"],
     );
-    assert!(capture_search.status.success(), "{}", stdout(&capture_search));
+    assert!(
+        capture_search.status.success(),
+        "{}",
+        stdout(&capture_search)
+    );
     let capture_json: Value = serde_json::from_slice(&capture_search.stdout).unwrap();
-    assert!(capture_json["results"].as_array().unwrap().iter().any(|item| {
-        item["title"] == "Fresh incremental capture term"
-    }));
+    assert!(capture_json["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| { item["title"] == "Fresh incremental capture term" }));
     assert_eq!(capture_json["index_rebuilt"], false);
     assert_eq!(capture_json["updated_documents"], 1);
 
