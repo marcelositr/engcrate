@@ -52,5 +52,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: phase-1-tests-${{ matrix.os }}
-          path: phase-1-test-output.txt
+          path: |
+            phase-1-test-output.txt
+            Cargo.lock
           if-no-files-found: warn
