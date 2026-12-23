@@ -2,7 +2,7 @@
 
 **Estado: NÃO PRONTA PARA AUDITORIA.**
 
-O código, o template, a documentação e os testes foram adicionados à branch `phase-1-template-core`. Ainda não há execução observada de build, testes Rust ou CI Linux/macOS/Windows para essa branch. Não fazer merge do PR #2.
+O código, o template, a documentação e os testes foram adicionados à branch `phase-1-template-core`. Há evidência parcial de testes Rust na execução #119, mas a suíte E2E falhou e o head atual não tem CI concluída. Não fazer merge do PR #2.
 
 ## Entregas no branch
 
@@ -22,17 +22,18 @@ Com Rust 1.88 ou superior, na raiz do repositório:
 cargo fmt --all -- --check
 cargo test --all-targets -- --nocapture
 cargo build --release
-./target/release/engcrate --help
+cargo install --path . --root target/phase-1-install --force
+./target/phase-1-install/bin/engcrate --help
 ```
 
-No Windows, o binário fica em `target/release/engcrate.exe`.
+No Windows, o binário instalado fica em `target/phase-1-install/bin/engcrate.exe`. Defina `ENGCRATE_TEST_INSTALLED_BIN` com esse caminho antes de `cargo test` para executar o E2E contra o binário instalado; sem isso, o teste usa o binário do Cargo.
 
 O teste E2E cria uma instância e configuração temporárias isoladas. Ele percorre init, captura, criação de projeto, decisão, validação e comandos de registro/seleção sem tocar na configuração real do usuário.
 
 ## Resultados reais disponíveis
 
 - Testes locais: não executados. O ambiente de execução usado aqui não possui `rustc` nem `cargo`.
-- Run #119 (Ubuntu/Windows): rustfmt passou e os alvos Rust compilaram. Nove testes unitários da biblioteca passaram. No E2E, dois testes passaram e um falhou porque o teste escolheu o `.gitkeep` da inbox em vez de uma captura Markdown. O teste foi corrigido para filtrar arquivos `.md`.
+- Run #119 (Ubuntu/Windows): rustfmt passou e os alvos Rust compilaram. Nove testes unitários passaram no Ubuntu e oito no Windows (o teste específico de symlink roda somente em Unix). No E2E, dois testes passaram e um falhou porque o teste escolheu o `.gitkeep` da inbox em vez de uma captura Markdown. O teste foi corrigido para filtrar arquivos `.md`.
 - Run #119 não chegou ao build release, cargo install, aceitação do binário instalado nem à validação Python da Fase 0. macOS ainda estava na fila.
 - Run #148, já com suporte a editor, terminou como falha sem logs ou saída de etapas. O head atual não tem CI concluída.
 - Portanto, não há suíte completa aprovada, resultado de instalação ou matriz verde nas três plataformas. A CI #23 da Fase 0 não comprova a Fase 1.
@@ -68,7 +69,7 @@ O MSRV declarado é Rust 1.88 porque a versão resolvida de `time 0.3.55` exige 
 - `time`: datas UTC RFC3339, MIT OR Apache-2.0.
 - `tempfile`: temporários seguros e persistência atômica, MIT OR Apache-2.0.
 
-Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são compatíveis com MIT. A auditoria das dependências transitivas ainda não foi gerada porque não há `Cargo.lock`.
+Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são compatíveis com MIT. A auditoria das dependências transitivas ainda não foi gerada porque não há `Cargo.lock` versionado.
 
 ## Decisões e limitações
 
@@ -82,8 +83,8 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 
 ## Riscos bloqueadores
 
-1. Sem build, testes ou CI executados. Não é possível afirmar que o código compila.
-2. Falta gerar e versionar `Cargo.lock`.
+1. Não há build/teste completo nem CI concluída no head atual. A execução #119 compilou os alvos e passou parcialmente, mas a suíte E2E falhou.
+2. Falta versionar o `Cargo.lock` gerado pela CI.
 3. Comportamento multiplataforma de escrita atômica, registry, caminhos e editor ainda não foi verificado.
 4. `Cargo.lock` foi gerado em artefato da CI #119, mas ainda não está versionado no branch.
 
