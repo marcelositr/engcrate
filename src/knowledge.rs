@@ -159,8 +159,11 @@ pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
 pub fn read_project_state(root: &Path, project: &str) -> Result<Value, String> {
     valid_slug(project, "project")?;
     let note = read_note(root, &format!("projects/{project}/state.md"))?;
-    if note["type"] != "project-state" || note["project"].as_str() != Some(project) {
-        return Err("project state frontmatter does not match the requested project".to_string());
+    if note["type"] != "project-state"
+        || note["project"].as_str() != Some(project)
+        || note["path"].as_str() != Some(format!("projects/{project}/state.md").as_str())
+    {
+        return Err("project state frontmatter or canonical path does not match the requested project".to_string());
     }
     Ok(json!({
         "project":project,
@@ -213,8 +216,13 @@ pub fn list_projects(root: &Path, limit: usize) -> Result<Value, String> {
         return Err("projects directory is outside the active instance or is not a directory".to_string());
     }
     let mut entries = Vec::new();
+    let mut scanned = 0usize;
     for entry in fs::read_dir(&canonical_projects).map_err(|error| format!("cannot list projects: {error}"))? {
         let entry = entry.map_err(|error| format!("cannot read project entry: {error}"))?;
+        scanned += 1;
+        if scanned > MAX_SCAN_FILES {
+            return Err("projects directory exceeds the 500-entry scan limit".to_string());
+        }
         let name = entry.file_name().to_string_lossy().to_string();
         if valid_slug(&name, "project").is_err() {
             continue;
@@ -235,9 +243,6 @@ pub fn list_projects(root: &Path, limit: usize) -> Result<Value, String> {
         };
         let _ = resolved;
         entries.push(json!({"project":name}));
-        if entries.len() > MAX_SCAN_FILES {
-            return Err("projects directory exceeds the 500-entry scan limit".to_string());
-        }
     }
     entries.sort_by(|left, right| left["project"].as_str().cmp(&right["project"].as_str()));
     entries.truncate(limit);
@@ -267,14 +272,23 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
         return Err("decisions directory is outside the active instance or is not a directory".to_string());
     }
     let mut entries = Vec::new();
+    let mut scanned = 0usize;
     for entry in fs::read_dir(&canonical_decisions).map_err(|error| format!("cannot list decisions: {error}"))? {
         let entry = entry.map_err(|error| format!("cannot read decision entry: {error}"))?;
+        scanned += 1;
+        if scanned > MAX_SCAN_FILES {
+            return Err("decisions directory exceeds the 500-entry scan limit".to_string());
+        }
         let path = entry.path();
         if path.extension().and_then(|extension| extension.to_str()) != Some("md") {
             continue;
         }
         let resolved = match path.canonicalize() {
-            Ok(path) if path.starts_with(&canonical_root) && path.is_file() => path,
+            Ok(path)
+                if path.starts_with(&canonical_decisions)
+                    && path.starts_with(&canonical_root)
+                    && path.is_file()
+                    && path.extension().and_then(|extension| extension.to_str()) == Some("md") => path,
             Ok(_) => continue,
             Err(_) => continue,
         };
@@ -283,9 +297,6 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
             continue;
         }
         entries.push(json!({"decision":slug,"path":format!("projects/{project}/decisions/{slug}.md")}));
-        if entries.len() > MAX_SCAN_FILES {
-            return Err("decisions directory exceeds the 500-entry scan limit".to_string());
-        }
     }
     entries.sort_by(|left, right| left["decision"].as_str().cmp(&right["decision"].as_str()));
     entries.truncate(limit);
@@ -296,8 +307,11 @@ pub fn read_decision(root: &Path, project: &str, decision: &str) -> Result<Value
     valid_slug(project, "project")?;
     valid_slug(decision, "decision")?;
     let note = read_note(root, &format!("projects/{project}/decisions/{decision}.md"))?;
-    if note["type"] != "decision" || note["project"].as_str() != Some(project) {
-        return Err("decision frontmatter does not match the requested project and decision location".to_string());
+    if note["type"] != "decision"
+        || note["project"].as_str() != Some(project)
+        || note["path"].as_str() != Some(format!("projects/{project}/decisions/{decision}.md").as_str())
+    {
+        return Err("decision frontmatter or canonical path does not match the requested project and decision".to_string());
     }
     Ok(note)
 }
@@ -363,6 +377,13 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
         }
         let relative_path = path.strip_prefix(&canonical_root).map_err(|_| "capture escaped active instance".to_string())?;
         if !is_managed_note_path(relative_path) {
+            continue;
+        }
+        let parts: Vec<&str> = relative_path.components().filter_map(|component| match component {
+            Component::Normal(value) => value.to_str(),
+            _ => None,
+        }).collect();
+        if parts.len() != 2 || parts.first() != Some(&"inbox") {
             continue;
         }
         let relative = relative_path.to_string_lossy().replace('\\', "/");
