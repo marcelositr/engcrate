@@ -5,7 +5,7 @@ use std::path::Path;
 
 pub const PROTOCOL_VERSION: &str = "2026-07-28";
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
-const MAX_TOOL_TEXT_BYTES: usize = 256 * 1024;
+const MAX_TOOL_TEXT_BYTES: usize = 128 * 1024;
 const MAX_SEARCH_RESULTS: usize = 20;
 
 fn server_meta() -> Value {
@@ -266,6 +266,13 @@ fn tools() -> Value {
     ])
 }
 
+fn check_parameter_keys(params: &Map<String, Value>, allowed: &[&str]) -> Result<(), String> {
+    if let Some(name) = params.keys().find(|name| !allowed.contains(&name.as_str())) {
+        return Err(format!("unknown MCP parameter '{name}'"));
+    }
+    Ok(())
+}
+
 fn validate_request_meta(params: &Value) -> Result<(), (i64, String)> {
     let meta = params
         .get("_meta")
@@ -312,6 +319,16 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
         return Some(error_response(id, code, &message, data));
     }
 
+    let params_object = params.as_object().expect("params object checked above");
+    let allowed_params: &[&str] = match method {
+        "server/discover" | "tools/list" => &["_meta"],
+        "tools/call" => &["_meta", "name", "arguments"],
+        _ => &["_meta"],
+    };
+    if let Err(message) = check_parameter_keys(params_object, allowed_params) {
+        return Some(error_response(id, -32602, &message, None));
+    }
+
     match method {
         "server/discover" => Some(response(
             id,
@@ -339,7 +356,10 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
             let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
             match call_tool(root, name, &arguments) {
                 Ok(data) => Some(tool_success(id, data)),
-                Err(error) => Some(tool_error(id, &error)),
+                Err(error) => {
+                    let safe_error = error.replace(root.display().to_string().as_str(), ".");
+                    Some(tool_error(id, &safe_error))
+                },
             }
         }
         _ => Some(error_response(id, -32601, "method not found", None)),
