@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 use tempfile::NamedTempFile;
@@ -1318,6 +1318,36 @@ fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
 }
 
 pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, String> {
+    validate_instance_with_limits(root, strict, None)
+}
+
+fn read_limited_markdown(path: &Path, maximum: u64) -> Result<String, String> {
+    let mut file = fs::File::open(path)
+        .map_err(|error| format!("{}: cannot open Markdown: {error}", path.display()))?;
+    let before = file.metadata()
+        .map_err(|error| format!("{}: cannot inspect Markdown: {error}", path.display()))?;
+    if before.len() > maximum {
+        return Err(format!("{}: Markdown exceeds the bounded read limit of {maximum} bytes", path.display()));
+    }
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(maximum)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read bounded Markdown: {error}", path.display()))?;
+    let after = file.metadata()
+        .map_err(|error| format!("{}: cannot recheck Markdown size: {error}", path.display()))?;
+    if after.len() > maximum {
+        return Err(format!("{}: Markdown changed beyond the bounded read limit", path.display()));
+    }
+    String::from_utf8(bytes)
+        .map_err(|_| format!("{}: Markdown is not valid UTF-8", path.display()))
+}
+
+pub fn validate_instance_with_limits(
+    root: &Path,
+    strict: bool,
+    limits: Option<(usize, u64, u64)>,
+) -> Result<ValidationReport, String> {
     let mut report = ValidationReport::default();
     let marker = load_marker(root)?;
     let marker_value =
@@ -1327,13 +1357,35 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
     }
     let mut files = Vec::new();
     walk_markdown(root, root, &mut files, &mut report)?;
+    if let Some((maximum_files, _, _)) = limits {
+        if files.len() > maximum_files {
+            return Err(format!("instance exceeds the bounded validation scan limit of {maximum_files} Markdown files"));
+        }
+    }
+    let mut total_bytes_read = 0u64;
     for path in files {
         report.checked_files += 1;
         for error in validate_managed_path(root, &path) {
             report.errors.push(error);
         }
-        let text = fs::read_to_string(&path)
-            .map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?;
+        let text = if let Some((_, maximum_total, maximum_file)) = limits {
+            let metadata = fs::symlink_metadata(&path)
+                .map_err(|error| format!("{}: cannot inspect Markdown before bounded validation: {error}", path.display()))?;
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(format!("{}: Markdown changed to a non-regular file during bounded validation", path.display()));
+            }
+            let remaining = maximum_total.saturating_sub(total_bytes_read);
+            let read_limit = maximum_file.min(remaining);
+            if metadata.len() > read_limit {
+                return Err(format!("{}: bounded validation read budget exceeded", path.display()));
+            }
+            let text = read_limited_markdown(&path, read_limit)?;
+            total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
+            text
+        } else {
+            fs::read_to_string(&path)
+                .map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?
+        };
         scan_secret_warnings(&path, &text, &mut report);
         for (index, line) in text.lines().enumerate() {
             if line.contains("[[") && line.contains("]]") {
@@ -1437,6 +1489,7 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
     report.warnings.sort();
     report.warnings.dedup();
     Ok(report)
+
 }
 
 pub fn title_from_slug(slug: &str) -> String {
