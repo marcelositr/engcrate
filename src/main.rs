@@ -293,14 +293,86 @@ fn relative_display(root: &Path, path: &Path) -> String {
         .to_string()
 }
 
+fn safe_managed_directory(
+    root: &Path,
+    name: &str,
+    warnings: &mut Vec<String>,
+) -> Option<PathBuf> {
+    let path = root.join(name);
+    let metadata = match fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(error) => {
+            warnings.push(format!(
+                "{}: cannot inspect managed directory ({error}); check the path and filesystem permissions",
+                path.display()
+            ));
+            return None;
+        }
+    };
+    if metadata.file_type().is_symlink() {
+        warnings.push(format!(
+            "{}: managed directory is a symlink and was not traversed; restore a real directory inside the instance",
+            path.display()
+        ));
+        return None;
+    }
+    if !metadata.is_dir() {
+        warnings.push(format!(
+            "{}: expected a directory; restore the managed directory",
+            path.display()
+        ));
+        return None;
+    }
+    let canonical_root = match root.canonicalize() {
+        Ok(root) => root,
+        Err(error) => {
+            warnings.push(format!(
+                "{}: cannot resolve instance root ({error}); use a valid instance directory",
+                root.display()
+            ));
+            return None;
+        }
+    };
+    match path.canonicalize() {
+        Ok(canonical) if canonical.starts_with(&canonical_root) => Some(path),
+        Ok(_) => {
+            warnings.push(format!(
+                "{}: managed directory resolves outside the instance root; restore an in-instance directory",
+                path.display()
+            ));
+            None
+        }
+        Err(error) => {
+            warnings.push(format!(
+                "{}: cannot resolve managed directory ({error}); repair the directory",
+                path.display()
+            ));
+            None
+        }
+    }
+}
+
 fn command_today(root: &Path) -> Result<serde_json::Value, String> {
-    let inbox = root.join("inbox");
     let mut captures = Vec::new();
     let mut warnings = Vec::new();
-    if inbox.exists() {
-        for entry in fs::read_dir(&inbox)
-            .map_err(|e| format!("{}: cannot list inbox: {e}", inbox.display()))?
-        {
+    if let Some(inbox) = safe_managed_directory(root, "inbox", &mut warnings) {
+        let entries = match fs::read_dir(&inbox) {
+            Ok(entries) => entries,
+            Err(error) => {
+                warnings.push(format!(
+                    "{}: cannot list captures ({error}); check the directory and permissions",
+                    inbox.display()
+                ));
+                return Ok(json!({
+                    "captures": captures,
+                    "active_projects": [],
+                    "warnings": warnings
+                }));
+            }
+        };
+        for entry in entries {
+
             let entry = entry
                 .map_err(|e| format!("{}: cannot read inbox entry: {e}", inbox.display()))?;
             let path = entry.path();
@@ -360,12 +432,24 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
     });
     captures.truncate(10);
 
-    let projects_root = root.join("projects");
     let mut projects = Vec::new();
-    if projects_root.exists() {
-        for entry in fs::read_dir(&projects_root)
-            .map_err(|e| format!("{}: cannot list projects: {e}", projects_root.display()))?
-        {
+    if let Some(projects_root) = safe_managed_directory(root, "projects", &mut warnings) {
+        let entries = match fs::read_dir(&projects_root) {
+            Ok(entries) => entries,
+            Err(error) => {
+                warnings.push(format!(
+                    "{}: cannot list projects ({error}); check the directory and permissions",
+                    projects_root.display()
+                ));
+                return Ok(json!({
+                    "captures": captures,
+                    "active_projects": projects,
+                    "warnings": warnings
+                }));
+            }
+        };
+        for entry in entries {
+
             let entry = entry
                 .map_err(|e| format!("{}: cannot read project entry: {e}", projects_root.display()))?;
             let project_dir = entry.path();
