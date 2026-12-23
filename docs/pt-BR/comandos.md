@@ -27,7 +27,7 @@ As chaves abaixo são campos estáveis da saída de cada comando:
 
 - `today --json`: `{captures, active_projects, warnings}`. Capturas usam `{path, title, created_at}` (mais recente primeiro, sem limite artificial de quantidade); projetos usam `{slug, path, title, body}` (ordenados por slug). Se a instância não resolver ou a leitura falhar, os arrays continuam presentes e é adicionada a chave `error`.
 - `project status <slug> --json`: `{project, path, title, body}`. Em caso de erro, path/title/body ficam null e são acrescentadas as chaves `error` e `suggested_action`.
-- `doctor --json`: `healthy`, `registry` (`path, state, exists, valid, instance_count, active_instance_id, entries, problems, error, suggested_action`) e `resolution` (`resolved, instance_path, instance_id, source, error, suggested_action`). Cada entrada do registro informa estado, erro e correção; caminhos antigos e UUID divergente são detectados.
+- `doctor --json`: `healthy`, `registry` (`path, state, exists, valid, instance_count, active_instance_id, entries, problems, error, suggested_action`) e `resolution` (`resolved, instance_path, instance_id, source, error, suggested_action`). Cada entrada do registro informa estado, erro e correção; caminhos antigos e UUID divergente são detectados. Registro ausente ou inválido também deixa `healthy: false`, com sugestão de `instance register` quando aplicável.
 - `version --json`: `{product_version, content_format_version, index_schema_version}`.
 - `validate --json`: `{checked_files, errors, warnings, valid}`. Valores de segredo nunca aparecem nos diagnósticos.
 - `instance list --json`: objeto validado do registro; em erro, `{registry, error, suggested_action}`.
