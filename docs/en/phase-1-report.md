@@ -85,7 +85,7 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 - The instance template is checked in and embedded at compile time; `init` copies it without relying on a source checkout at runtime.
 - The validator checks managed Markdown in inbox, projects, reference and archive. It does not require frontmatter on the instance README or AGENTS.md, and skips editable templates.
 - Missing relative-link targets are warnings; `--strict` promotes them to errors.
-- Capture reads piped stdin when TEXT is omitted. No editor integration was added.
+- With no TEXT, capture reads redirected stdin or opens VISUAL (preferred) / EDITOR when stdin is a terminal. Editor command parsing supports quoted arguments and launches directly without a shell.
 
 ## Risks and limitations
 
@@ -93,7 +93,7 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 - The Markdown link parser covers common inline links and reference definitions, not the entire CommonMark grammar or every Obsidian extension.
 - The validator currently focuses on frontmatter schemas and relative links. Attachment allowlists and secret-pattern scanning are not implemented in this phase.
 - Cross-platform behavior of atomic persistence, registry locations and path handling remains unverified until the matrix runs.
-- Capture has no editor integration; with no TEXT it requires piped stdin.
+- Editor command parsing is intentionally a small quoting parser, not a full shell grammar; shell expansions and operators are not supported.
 - FTS5 product search, MCP, import/export, upgrade, embeddings, agent write access, sync, task management and telemetry remain out of scope.
 
 ## Pull request
