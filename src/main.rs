@@ -4,6 +4,8 @@ use std::env;
 use std::fs;
 use std::io::{self, IsTerminal, Read};
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use tempfile::Builder;
 
 fn fail(message: impl AsRef<str>) -> ! {
     eprintln!("error: {}", message.as_ref());
@@ -143,18 +145,42 @@ fn template_files() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
+fn read_capture_body() -> Result<String, String> {
+    if !io::stdin().is_terminal() {
+        let mut body = String::new();
+        io::stdin()
+            .read_to_string(&mut body)
+            .map_err(|e| format!("cannot read note from stdin: {e}"))?;
+        return Ok(body);
+    }
+
+    let editor = env::var("VISUAL")
+        .or_else(|_| env::var("EDITOR"))
+        .map_err(|_| "no note text supplied; pipe Markdown on stdin or configure VISUAL/EDITOR. Capture never asks for classification".to_string())?;
+    let arguments = split_editor_command(&editor)?;
+    let temporary_file = Builder::new()
+        .prefix("engcrate-capture-")
+        .suffix(".md")
+        .tempfile()
+        .map_err(|e| format!("cannot create temporary Markdown file for editor: {e}"))?;
+    let temporary_path = temporary_file.into_temp_path();
+    let status = Command::new(&arguments[0])
+        .args(&arguments[1..])
+        .arg(&temporary_path)
+        .status()
+        .map_err(|e| format!("cannot start configured editor '{}': {e}; check VISUAL/EDITOR", arguments[0]))?;
+    if !status.success() {
+        return Err(format!("configured editor '{}' exited with {status}; capture was not saved", arguments[0]));
+    }
+    fs::read_to_string(temporary_path.as_ref())
+        .map_err(|e| format!("cannot read edited capture body: {e}"))
+}
+
 fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
     let body = if !args.is_empty() {
         args.join(" ")
     } else {
-        if io::stdin().is_terminal() {
-            return Err("no note text supplied; pass TEXT or pipe Markdown on stdin. Capture never asks for classification".to_string());
-        }
-        let mut text = String::new();
-        io::stdin()
-            .read_to_string(&mut text)
-            .map_err(|e| format!("cannot read note from stdin: {e}"))?;
-        text
+        read_capture_body()?
     };
     let title = first_nonempty_line(&body)
         .ok_or_else(|| "capture body is empty; provide at least one non-empty line".to_string())?;
