@@ -361,7 +361,11 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
         if !validate_document(&parsed, &path).is_empty() || parsed.metadata["type"] != "capture" {
             continue;
         }
-        let relative = path.strip_prefix(&canonical_root).map_err(|_| "capture escaped active instance".to_string())?.to_string_lossy().replace('\\', "/");
+        let relative_path = path.strip_prefix(&canonical_root).map_err(|_| "capture escaped active instance".to_string())?;
+        if !is_managed_note_path(relative_path) {
+            continue;
+        }
+        let relative = relative_path.to_string_lossy().replace('\\', "/");
         let snippet: String = parsed.body.chars().take(500).collect();
         captures.push(json!({
             "path":relative,
