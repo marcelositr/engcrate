@@ -323,7 +323,7 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
     let allowed_params: &[&str] = match method {
         "server/discover" | "tools/list" => &["_meta"],
         "tools/call" => &["_meta", "name", "arguments"],
-        _ => &["_meta"],
+        _ => return Some(error_response(id, -32601, "method not found", None)),
     };
     if let Err(message) = check_parameter_keys(params_object, allowed_params) {
         return Some(error_response(id, -32602, &message, None));
