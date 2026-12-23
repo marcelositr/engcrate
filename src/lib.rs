@@ -147,7 +147,11 @@ pub fn validate_json_schema(
     let schema: Value = serde_json::from_str(schema_text)
         .map_err(|e| vec![format!("{label}: embedded schema is invalid: {e}")])?;
     let validator = jsonschema::draft202012::options()
-        .with_format("uuid", |value| Uuid::parse_str(value).is_ok())
+        .with_format("uuid", |value| {
+            Uuid::parse_str(value)
+                .map(|parsed| value.eq_ignore_ascii_case(&parsed.to_string()))
+                .unwrap_or(false)
+        })
         .should_validate_formats(true)
         .build(&schema)
         .map_err(|e| vec![format!("{label}: could not compile Draft 2020-12 schema: {e}")])?;
@@ -816,6 +820,12 @@ mod tests {
             "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"
         });
         assert!(validate_json_schema(&invalid_uuid, DOCUMENT_SCHEMA, "test").is_err());
+        let noncanonical_uuid = json!({
+            "schema_version":1,"type":"capture","title":"Test",
+            "id":"123e4567e89b12d3a456426614174000",
+            "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"
+        });
+        assert!(validate_json_schema(&noncanonical_uuid, DOCUMENT_SCHEMA, "test").is_err());
         let invalid = json!({
             "schema_version":1,"type":"capture","title":"Test",
             "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",
