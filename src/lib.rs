@@ -304,6 +304,9 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
     let marker = load_marker(&root)?;
     let mut registry = load_registry()?;
     let path_string = root.to_string_lossy().to_string();
+    if let Some(other) = registry.instances.iter().find(|entry| entry.path == path_string && entry.instance_id != marker.instance_id) {
+        return Err(format!("{}: this path is already registered under UUID {}; verify the marker and resolve the stale registry entry before registering again", root.display(), other.instance_id));
+    }
     if let Some(entry) = registry.instances.iter_mut().find(|e| e.instance_id == marker.instance_id) {
         entry.path = path_string;
         if label.is_some() { entry.label = label; }
