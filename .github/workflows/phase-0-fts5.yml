@@ -1,21 +1,8 @@
 name: Phase 0 FTS5 feasibility
 
+# Manual-only: do not add automatic triggers without an explicit owner request.
 on:
-  push:
-    branches: [phase-0-spec]
-    paths:
-      - "fts5-spike/**"
-      - ".github/workflows/phase-0-fts5.yml"
-      - "schemas/**"
-      - "examples/**"
-      - "scripts/**"
-      - "requirements-phase0.txt"
-  pull_request:
-    branches: [main]
-    paths:
-      - "fts5-spike/**"
-      - ".github/workflows/phase-0-fts5.yml"
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 permissions:
   contents: read
