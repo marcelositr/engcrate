@@ -25,13 +25,14 @@ Qualquer comando pode receber `--instance <CAMINHO|UUID>` antes do comando. Essa
 
 As chaves abaixo são campos estáveis da saída de cada comando:
 
-- `today --json`: `captures` (lista de `{path, title, created_at}`, mais recente primeiro, máximo 10), `active_projects` (lista de `{slug, path, title, body}`, ordenada por slug) e `warnings`.
-- `project status <slug> --json`: `{project, path, title, body}`.
-- `doctor --json`: `healthy`, `registry` (`path, state, exists, valid, instance_count, active_instance_id, error, suggested_action`) e `resolution` (`resolved, instance_path, instance_id, source, error, suggested_action`).
+- `today --json`: `{captures, active_projects, warnings}`. Capturas usam `{path, title, created_at}` (mais recente primeiro, máximo 10); projetos usam `{slug, path, title, body}` (ordenados por slug). Se a instância não resolver ou a leitura falhar, os arrays continuam presentes e é adicionada a chave `error`.
+- `project status <slug> --json`: `{project, path, title, body}`. Em caso de erro, path/title/body ficam null e são acrescentadas as chaves `error` e `suggested_action`.
+- `doctor --json`: `healthy`, `registry` (`path, state, exists, valid, instance_count, active_instance_id, entries, problems, error, suggested_action`) e `resolution` (`resolved, instance_path, instance_id, source, error, suggested_action`). Cada entrada do registro informa estado, erro e correção; caminhos antigos e UUID divergente são detectados.
 - `version --json`: `{product_version, content_format_version, index_schema_version}`.
 - `validate --json`: `{checked_files, errors, warnings, valid}`. Valores de segredo nunca aparecem nos diagnósticos.
-- `instance list --json`: objeto validado do registro.
-- `instance current --json`: `{instance_id, path, source}`.
+- `instance list --json`: objeto validado do registro; em erro, `{registry, error, suggested_action}`.
+- `instance current --json`: `{instance_id, path, source}`; em erro, as três chaves ficam null e são acrescentadas `error` e `suggested_action`.
+- Se `validate --json` não resolver a instância ou não conseguir concluir a varredura, ainda emite `{checked_files, errors, warnings, valid}` com `valid: false`.
 
 A saída humana é o padrão. Erros informam caminho e linha quando disponíveis, causa e correção sugerida. Nenhum comando faz commit/push, exclui dados ou sobrescreve notas silenciosamente.
 
