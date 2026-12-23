@@ -1,0 +1,76 @@
+# Phase 3 report: professional FTS5 search
+
+Status: implementation and local Linux validation complete; awaiting independent Muçarelo audit and Marcelo's approval. Not approved or integrated into `main`. Date: 2026-12-23. Audited candidate commit: `5854672`.
+
+## Scope delivered
+
+- Disposable SQLite FTS5 index at `.engcrate/index.sqlite`; Markdown remains the sole source of truth.
+- Automatic index creation/recovery for missing, corrupt or incompatible regular index files; unsafe symlink/non-regular index paths are rejected.
+- Incremental indexing on search, including externally edited Markdown; deleted and newly invalid documents leave the index.
+- `search` with human and stable JSON output, project/type filters, documented limits, literal token handling, accent/case-insensitive matching and BM25 field weights.
+- `index rebuild` for explicit full regeneration without modifying Markdown.
+- Fictional, versioned search corpus and coverage for hostile/empty queries, index recovery, manual edits, and confinement.
+- English and Brazilian Portuguese command documentation and this phase report.
+
+## Latest recorded Linux results
+
+Only the latest Release benchmark run is recorded here. Earlier Debug and Release runs are intentionally omitted from this report.
+
+| Measurement | Latest result |
+|---|---:|
+| Fictional corpus recall@10 | 18/18 = 1.000 |
+| Synthetic corpus generation (10,000 Markdown notes) | 199.40 ms |
+| Initial index rebuild (10,000 notes) | 1.50 s |
+| Search end-to-end p50 (9 real CLI invocations) | 202.94 ms |
+| Search end-to-end p95 (9 real CLI invocations) | 218.33 ms |
+| Clean Release build | 582.784 s |
+| Release executable size | 13 MB (filesystem listing) |
+| Executable text + data + bss | 10,178,541 bytes |
+
+The benchmark uses nine real CLI processes and includes process startup, instance resolution, index compatibility checks, incremental filesystem scan and the FTS5 query. With only nine samples, p95 is a small-sample estimate, not a statistically robust service-level guarantee. The timings are specific to this Linux virtualized environment and are not cross-platform claims.
+
+## Test and build evidence
+
+On the final formatted source at `5854672`, Marcelo reported:
+
+- `cargo fmt --all -- --check`: passed.
+- `cargo build --release`: passed.
+- `cargo test --all-targets -- --nocapture`: passed:
+  - 24 library unit tests;
+  - 14 CLI E2E tests;
+  - 4 golden tests;
+  - 2 search E2E tests;
+  - 1 write-confinement test;
+  - recall evaluation: 18/18 expected matches.
+- One manual 10,000-note benchmark test remains marked ignored in the normal suite; it was run separately to obtain the latest measurements above.
+- `git diff --check`: passed.
+- Branch `phase-3-search` was pushed at `5854672`; working tree was reported clean and local/remote branch aligned.
+
+These are Marcelo's reported local results, not a CI run. GitHub Actions remains paused/manual-only by explicit decision; no workflow was triggered for this phase.
+
+## Measurement environment and dependency cost
+
+- ChromeOS Chromebook, Debian GNU/Linux 13.8 container (Chrostini/KVM), x86_64.
+- Intel Celeron N4020, 2 CPUs visible to the container.
+- Rust/Cargo 1.100.1.
+- `rusqlite 0.40.2`, resolving to `libsqlite3-sys 0.38.2`, with bundled SQLite/FTS5.
+- Clean Release build after `cargo clean`: 582.784 seconds real; 975.971 seconds CPU user; 51.006 seconds CPU system.
+- Release binary: 13 MB as shown by the filesystem listing; `size` reported text 9,807,253, data 368,584, bss 2,704 bytes (total 10,178,541).
+
+The executable size is the whole Engcrate binary; a Phase 2 baseline size was not captured in the supplied measurements, so no incremental size delta is claimed. Likewise, the clean build time is a single environment measurement, not a controlled comparative build-cost study.
+
+The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-compatible Rust crates and public-domain SQLite, bundled to guarantee FTS5 rather than relying on system SQLite compile options. The exact pin has been built on Linux. Windows/macOS proof for this exact dependency remains deferred to the pre-beta matrix by explicit project decision.
+
+## Known limitations and risks
+
+- FTS5 tokenizer `unicode61 remove_diacritics 2` handles case and common diacritics, but does not implement stemming or language-specific morphology.
+- Incremental freshness uses modification timestamp and byte length. An external edit preserving both exactly can evade the lightweight change detector; `index rebuild` forces a full scan.
+- Nine benchmark samples are insufficient for strong tail-latency conclusions.
+- The current evidence is Linux-only. The Phase 0 spike's prior cross-platform run does not prove the production `rusqlite 0.40.2` pin on Windows/macOS.
+- CI remains paused. No CI result is claimed.
+
+## Acceptance status
+
+Implementation and reported Linux tests meet the phase's functional acceptance targets, including recall@10 >= 0.90 (measured 1.000). The 10,000-note benchmark and dependency/build measurements are documented with their limitations.
+
+**Phase 3 is ready for independent audit, not yet approved.** Await Muçarelo's review and Marcelo's explicit approval before creating the PR. Do not start Phase 4, merge to `main`, or trigger CI without separate authorization.

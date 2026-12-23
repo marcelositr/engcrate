@@ -438,7 +438,7 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     let version_json: serde_json::Value = serde_json::from_slice(&version.stdout).unwrap();
     assert_eq!(version_json["product_version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(version_json["content_format_version"], 1);
-    assert!(version_json["index_schema_version"].is_null());
+    assert_eq!(version_json["index_schema_version"], 2);
 }
 
 #[test]

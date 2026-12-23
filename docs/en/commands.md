@@ -1,12 +1,14 @@
 # CLI command contract
 
-This document records the command syntax and stable read/validation output available before the Phase 3 search work. Commands not listed as implemented below remain part of the 1.0 contract but are not implemented in Phase 2.
+This document records the implemented CLI command syntax and stable human/JSON output contracts. Search and the derived index are implemented in Phase 3; MCP remains scheduled for Phase 4.
 
 ## Implemented commands
 
 - `init [PATH]`: initialize an empty instance, create `.engcrate/instance.json`, and register it. Refuses a non-empty destination. Does not silently change the active default.
 - `capture [TEXT]`: capture only the supplied Markdown body to `inbox/`. If TEXT is omitted, read the body from stdin or the configured editor (`VISUAL`, then `EDITOR`). Never prompt for classification or metadata. Generate frontmatter, title from the first non-empty body line, UUID, UTC RFC3339 timestamps and filename automatically.
-- `today [--json]`: read the active instance without an index. Show all valid captures in `inbox/`, sorted by frontmatter `created_at` descending, and active projects in `projects/`. A project is considered active for this view when it has a regular `state.md` file in its project directory. The command does not modify files.
+- `today [--json]`: read the active instance without consulting the search index. Show all valid captures in `inbox/`, sorted by frontmatter `created_at` descending, and active projects in `projects/`. A project is considered active for this view when it has a regular `state.md` file in its project directory. The command does not modify files.
+- `search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]`: search title, Markdown body, tags and project metadata using the local FTS5 index. Query terms are treated as literal tokens joined with OR; punctuation and FTS/SQL operators are not executable syntax. Matching ignores letter case and diacritics. The default result limit is 10; the maximum is 100. Results use BM25 ranking with title weight 8, body weight 1, tags weight 3 and project weight 2.
+- `index rebuild [--json]`: explicitly discard the current derived search contents and rebuild the index from valid Markdown files. This never deletes or rewrites Markdown.
 - `instance register <PATH> [--label LABEL]`: verify an existing marker and register the instance.
 - `instance list [--json]`: list registered instances and identify the configured default.
 - `instance use <UUID>`: set the default active instance.
@@ -17,7 +19,7 @@ This document records the command syntax and stable read/validation output avail
 - `note new <project> <slug>`: create a `project-note` in the project's `notes/` directory. Supply the Markdown body through stdin, or configure `VISUAL` / `EDITOR`. The first non-empty body line becomes the title; the slug becomes the filename. Creation never overwrites an existing note.
 - `validate [--strict] [--json]`: validate managed document schemas, required fields, type/location consistency, kebab-case paths, relative links, reserved paths, attachment location/names and heuristic secret patterns. Secret findings include only path, line and category, never the matched value. Missing relative targets and possible secrets are warnings; `--strict` promotes warnings to errors. Validation does not write to the instance.
 - `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction.
-- `version [--json]`: report product version, content-format version and index-schema version. Until Phase 3 introduces the product index, `index_schema_version` is JSON `null`.
+- `version [--json]`: report product version, content-format version and the independent internal `index_schema_version` (currently `2`).
 
 Any command may accept `--instance <PATH|UUID>` before the command. This overrides `ENGCRATE_INSTANCE`, current-directory ancestor discovery and the registry default. Invalid explicit/environment selections fail closed; they do not silently fall through. Registry paths are machine-local absolute paths and are never synchronized with the vault.
 
@@ -26,6 +28,8 @@ Any command may accept `--instance <PATH|UUID>` before the command. This overrid
 All keys below are stable API fields for the corresponding command. Additional fields require a documented compatibility decision.
 
 - `today --json`: `{captures, active_projects, warnings}`; captures are `{path, title, created_at}` (newest first, without a fixed cap), projects are `{slug, path, title, body}` (sorted by slug). When instance resolution or directory reading fails, the same arrays remain present and an `error` string is added.
+- `search --json`: `{query, index_schema_version, project, type, limit, indexed_documents, skipped_documents, scan_complete, updated_documents, removed_documents, index_rebuilt, results, warnings}`. Each result is `{path, title, type, project, tags, snippet}`. Search errors preserve the same envelope keys and add `error` and `suggested_action`.
+- `index rebuild --json`: `{index_path, index_schema_version, indexed_documents, skipped_documents, scan_complete, warnings}`; failures add `error` and `suggested_action`.
 - `project status <slug> --json`: `{project, path, title, body}`. On error, the same keys remain present with null path/title/body and the object includes `error` and `suggested_action`.
 - `doctor --json`:
   - `healthy`: false if registry validation or instance resolution has a problem.
@@ -47,10 +51,34 @@ Non-Markdown links must resolve under `attachments/`. Attachment file and direct
 
 Secret scanning is heuristic. It recognizes common credential assignments, selected token prefixes and private-key markers. Findings are warnings unless strict mode is enabled. The diagnostic never prints matched bytes.
 
-## Contract commands not implemented in Phase 2
+## Search-quality and performance measurements
 
-- `search <query>`: full-text search; Phase 3.
-- `index rebuild`: derived FTS5 index; Phase 3.
+Run the versioned fictitious corpus evaluation:
+
+```sh
+cargo test --lib search::tests::versioned_fictional_corpus_meets_recall_at_ten_target -- --nocapture
+```
+
+Run the ignored 10,000-note synthetic benchmark:
+
+```sh
+ENGCRATE_BENCH_BIN="$PWD/target/release/engcrate" cargo test --test search_e2e manual_benchmark_search_with_ten_thousand_notes -- --ignored --nocapture
+```
+
+The benchmark creates 10,000 fictional Markdown captures, measures corpus generation and the initial `engcrate index rebuild` command, then launches nine real release-mode `engcrate search` processes using `ENGCRATE_BENCH_BIN` and reports end-to-end p50 and p95 latency. The timing includes CLI startup, instance resolution, index compatibility checks, incremental file scan and the FTS5 query. It reports measurements only; it does not assert an invented latency threshold. The final Phase 3 report records the latest Release result and measurement environment; it intentionally omits earlier benchmark runs.
+
+## Derived index behavior and dependency decision
+
+- The only index file is `.engcrate/index.sqlite`. It is generated metadata, ignored by the instance Git template, and never contains the only copy of user content.
+- Every search walks managed Markdown paths and compares modification timestamps and byte lengths against cached metadata. Unchanged files are not reopened or reparsed; changed files receive a fresh content fingerprint and validation. An external edit that deliberately preserves both the exact modification timestamp and byte length can evade this lightweight check; use `index rebuild` to force a full content scan in that unusual case. New or changed valid documents are inserted/updated incrementally; deleted or newly invalid documents are removed from the index. Manual edits are therefore visible on the next search without a mandatory full rebuild.
+- A missing, corrupt or incompatible regular index is discarded and recreated automatically. A symlink or non-regular filesystem object at the index path is rejected rather than followed or deleted.
+- `index rebuild` forces a full regeneration. Deleting `.engcrate/index.sqlite` is safe: it removes only derived metadata, not notes, attachments or Git history. The next search recreates it.
+- The tokenizer is SQLite FTS5 `unicode61 remove_diacritics 2`. It handles case and common diacritics but does not provide stemming or language-specific morphology. Search terms are literal tokens joined with OR.
+- Ranking uses BM25 weights: title 8.0, body 1.0, tags 3.0 and project 2.0. Result limit defaults to 10 and is capped at 100.
+- Dependency decision: `rusqlite = 0.40.2` with `default-features = false` and `bundled` is selected to retain the project's Rust 1.88 MSRV while compiling a consistent SQLite build with FTS5 instead of relying on system SQLite feature flags. Rusqlite and libsqlite3-sys are MIT; bundled SQLite is public domain. The current 0.44 release requires Rust 1.89, so it is not used without a separate MSRV decision. The Linux build and binary-size measurements, plus their limitations, are recorded in the Phase 3 report. No Phase 2 binary baseline was captured, so no incremental size delta is claimed. See [ADR 0007](adr/0007-rusqlite-bundled.md) for the complete dependency and licensing review. The index schema is currently version 2; cached metadata avoids rereading unchanged note bodies on every query.
+
+## Contract commands not implemented in Phase 3
+
 - `export <DESTINATION>`, `import <SOURCE> [--dry-run]`, `upgrade [--dry-run]`: later phases.
 - `mcp`: read-only local stdio server; Phase 4.
 

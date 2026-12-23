@@ -1,12 +1,16 @@
 # Engcrate
 
-A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates and reads project knowledge; a local read-only MCP server over stdio is planned for a later phase. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, remote service, automatic commits or task manager. MIT software license; notes belong to their author.
+A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates, reads and searches project knowledge; a local read-only MCP server over stdio is planned for a later phase. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, remote service, automatic commits or task manager. MIT software license; notes belong to their author.
 
 ## Project status
 
-**Phases 0, 1 and 2 are approved.** The repository contains the specification and schemas, the instance template and Rust core, and the complete Phase 2 CLI implementation. The Phase 2 implementation was audited and locally verified on Linux: **32 tests passed**.
+**Phases 0, 1 and 2 are approved and integrated in `main`.** The specification and schemas, instance template, Rust core and complete Phase 2 CLI are approved.
 
-### Available CLI commands
+**Phase 3 implementation and reported local Linux validation are complete on `phase-3-search`, commit `5854672`. It is awaiting independent audit and Marcelo's approval; it is not integrated into `main`.** This branch adds the derived SQLite FTS5 index and the `search` / `index rebuild` commands. Markdown remains the only source of truth; the index is disposable and lives at `.engcrate/index.sqlite`.
+
+### CLI commands
+
+Phase 1 and 2 commands available in `main`:
 
 - `init`, `capture`
 - `instance register`, `instance list`, `instance use`, `instance current`
@@ -14,32 +18,37 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
 
-Read and validation commands provide human output and documented stable JSON output. `today` reads Markdown files directly; no product search index is present.
+Additional commands under Phase 3 implementation on the current branch:
+
+- `search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]`
+- `index rebuild [--json]`
 
 ### CI and platform proof
 
-GitHub Actions CI is **paused by Marcelo's explicit decision**. Workflows remain manual-only (`workflow_dispatch`); this integration does not authorize or trigger a workflow run.
+GitHub Actions CI is **paused by Marcelo's explicit decision**. Workflows remain manual-only (`workflow_dispatch`); this branch does not authorize or trigger a workflow run.
 
-Linux has local test evidence for Phase 2. Windows and macOS proof is **deferred until before the beta**, when one complete cross-platform matrix can be run by explicit authorization. Phase 2 approval does not imply Windows or macOS validation.
+Phase 2 has local Linux evidence: 32 tests passed. Phase 3 local Linux evidence is recorded in the Phase 3 reports: 45 non-ignored tests passed, recall@10 was 18/18, and the latest 10,000-note Release benchmark measured p50 202.94 ms / p95 218.33 ms across nine CLI invocations. These are local measurements, not CI results. Windows and macOS proof for the production SQLite binding is deferred until before the beta, when one complete cross-platform matrix can be run by explicit authorization. Approval of earlier phases does not imply cross-platform validation of the new SQLite binding.
 
-### Work still scheduled for later phases
+### Work scheduled for later phases
 
-- Phase 3: full-text search and rebuildable SQLite FTS5 product index.
 - Phase 4: local read-only MCP server over stdio.
 - Later phases: import/export, upgrade and other explicitly scheduled work.
 
-**Phase 3 has not started and is not authorized by this status update.**
+**Phase 4 has not started and requires Marcelo's separate explicit authorization.**
 
 ## Reports and specifications
 
 - [Phase 0 report](docs/en/phase-0-report.md)
 - [Phase 2 report — English](docs/en/phase-2-report.md)
 - [Relatório da Fase 2 — português](docs/pt-BR/fase-2.md)
+- [Phase 3 report — English](docs/en/phase-3-report.md)
+- [Relatório da Fase 3 — português](docs/pt-BR/fase-3.md)
 - [English specification](docs/en/specification.md)
 - [Portuguese overview](docs/pt-BR/README.md)
 - [CLI command contract — English](docs/en/commands.md)
 - [Comandos implementados — pt-BR](docs/pt-BR/comandos.md)
+- [ADR 0007: bundled rusqlite dependency](docs/en/adr/0007-rusqlite-bundled.md)
 
-Pre-beta name actions: reserve `engcrate` on crates.io (owner check found sparse-index HTTP 404); manually verify `engcrate.com.br` (Registro.br RDAP automated request returned 403). `engcrate.com` RDAP returned 404. These do not change the current phase status.
+Pre-beta name actions: reserve `engcrate` on crates.io (owner check found sparse-index HTTP 404); manually verify `engcrate.com.br` (Registro.br RDAP automated request returned 403). `engcrate.com` RDAP returned 404.
 
 MIT. See LICENSE.
