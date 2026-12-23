@@ -258,7 +258,7 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
         call(1, "read_note", json!({"path":"inbox/escape.md"})),
         call(2, "read_project_state", json!({"project":"escape"})),
         call(3, "list_decisions", json!({"project":"escape"})),
-        call(4, "read_decision", json!({"project":"escape","decision":"secret"})),
+        call(4, "read_decision", json!({"project":"escape","slug":"secret"})),
         call(5, "list_projects", json!({})),
         call(6, "search_notes", json!({"query":"must never be returned"})),
         call(7, "validate_instance", json!({})),
@@ -316,7 +316,7 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
         decision_root,
         &[
             call(9, "list_decisions", json!({"project":"demo"})),
-            call(10, "read_decision", json!({"project":"demo","decision":"secret"})),
+            call(10, "read_decision", json!({"project":"demo","slug":"secret"})),
         ],
     );
     assert!(tool_is_error(&decision_responses[0]));
@@ -356,6 +356,13 @@ fn enforces_per_note_and_total_read_budgets_and_result_limits() {
             &large_body,
         );
     }
+    for index in 0..60 {
+        fs::create_dir_all(root.join(format!("projects/extra-{index:02}"))).unwrap();
+        fs::write(
+            root.join(format!("projects/demo/decisions/decision-{index:02}.md")),
+            "fixture only",
+        ).unwrap();
+    }
     let responses = run_mcp(
         root,
         &[
@@ -365,6 +372,8 @@ fn enforces_per_note_and_total_read_budgets_and_result_limits() {
             call(4, "recent_captures", json!({"limit":50})),
             call(5, "search_notes", json!({"query":"budget","limit":21})),
             call(6, "list_projects", json!({})),
+            call(7, "list_decisions", json!({"project":"demo"})),
+            call(8, "recent_captures", json!({"limit":51})),
         ],
     );
     assert!(!tool_is_error(&responses[0]));
@@ -372,7 +381,9 @@ fn enforces_per_note_and_total_read_budgets_and_result_limits() {
     assert!(tool_is_error(&responses[2]), "validation total-byte budget must be enforced");
     assert!(tool_is_error(&responses[3]), "recent-capture total-byte budget must be enforced");
     assert!(tool_is_error(&responses[4]), "search result limit must be enforced");
-    assert!(tool_is_error(&responses[5]), "list result limit must be enforced");
+    assert_eq!(tool_data(&responses[5])["projects"].as_array().unwrap().len(), 50);
+    assert_eq!(tool_data(&responses[6])["decisions"].as_array().unwrap().len(), 50);
+    assert!(tool_is_error(&responses[7]), "recent-capture result limit must be enforced");
 }
 
 #[test]
