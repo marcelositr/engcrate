@@ -379,7 +379,11 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
     let link = link.split('#').next().unwrap_or(link).split('?').next().unwrap_or(link);
     if link.is_empty() { return Ok(None); }
     let relative = Path::new(link);
-    if relative.is_absolute() || relative.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir)) {
+    let bytes = link.as_bytes();
+    let has_windows_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let is_unc_path = link.starts_with("\\\\");
+    if relative.is_absolute() || has_windows_drive || is_unc_path
+        || relative.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir)) {
         return Err(format!("{}: absolute Markdown link '{}' is not portable; use a relative path inside the instance", source.display(), target));
     }
     let canonical_root = root.canonicalize()
@@ -566,6 +570,16 @@ mod tests {
             "unexpected":true
         });
         assert!(validate_json_schema(&invalid, DOCUMENT_SCHEMA, "test").is_err());
+    }
+
+    #[test]
+    fn rejects_windows_absolute_paths_on_every_platform() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("root");
+        fs::create_dir_all(root.join("inbox")).unwrap();
+        let source = root.join("inbox/note.md");
+        let error = safe_relative_target(&root, &source, r"C:\Users\someone\secret.md").unwrap_err();
+        assert!(error.contains("absolute Markdown link"));
     }
 
     #[test]
