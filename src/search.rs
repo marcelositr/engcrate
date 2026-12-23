@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use super::{
     expected_document_type, is_attachment_target, markdown_targets, parse_frontmatter,
-    safe_relative_target, scan_secret_warnings, validate_document, validate_managed_path,
-    walk_markdown, ValidationReport,
+    safe_relative_target, scan_attachments, scan_secret_warnings, validate_document,
+    validate_managed_path, walk_markdown, ValidationReport,
 };
 
 /// Internal index schema version. It is deliberately independent from both
@@ -445,6 +445,15 @@ fn collect_search_documents(
             "Markdown traversal was incomplete; search results may omit unreadable directories: {error}"
         ));
     }
+
+    let mut attachment_report = ValidationReport::default();
+    if let Err(error) = scan_attachments(root, &mut attachment_report) {
+        attachment_report.errors.push(format!(
+            "attachments scan could not complete: {error}"
+        ));
+    }
+    warnings.extend(relative_warnings(root, attachment_report.errors));
+    warnings.extend(relative_warnings(root, attachment_report.warnings));
 
     let mut documents = Vec::new();
     let mut valid_paths = HashSet::with_capacity(files.len());
