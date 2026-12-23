@@ -85,7 +85,8 @@ fn instance_commands_register_list_use_and_show_current() {
     assert!(String::from_utf8_lossy(&list.stdout).contains(id));
     let use_default = run(bin, temp.path(), &config, &["instance", "use", id]);
     assert!(use_default.status.success(), "{}", String::from_utf8_lossy(&use_default.stderr));
-    let current = run(bin, &vault, &config, &["instance", "current", "--json"]);
+    let current = run(bin, temp.path(), &config, &["instance", "current", "--json"]);
     assert!(current.status.success(), "{}", String::from_utf8_lossy(&current.stderr));
     assert!(String::from_utf8_lossy(&current.stdout).contains(id));
+    assert!(String::from_utf8_lossy(&current.stdout).contains("registry active_instance_id"));
 }
