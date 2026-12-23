@@ -52,7 +52,7 @@ The CLI integration test creates its own temporary instance and isolated machine
 - [x] Complete template files and eight official type templates are present in the branch.
 - [ ] Template generation by `init` has been executed and inspected on Linux, macOS and Windows.
 - [x] Frontmatter parser and schema-validation implementation are present.
-- [ ] Parser and validator compile and pass unit/fixture tests.
+- [ ] Parser and validator pass the complete unit/fixture suite. Run #119 compiled them; nine library unit tests passed, but the overall cargo test command failed in the CLI E2E target.
 - [x] Atomic-write implementation uses same-directory temporary files and no-clobber creation for new notes.
 - [ ] Atomic replacement/no-clobber behavior has passed on all three operating systems.
 - [x] Stable kebab-case filename generation is implemented, including common Portuguese diacritic folding.
@@ -62,10 +62,10 @@ The CLI integration test creates its own temporary instance and isolated machine
 - [x] All requested Phase 1 commands are implemented in source.
 - [ ] Central new-user workflow has passed end-to-end on Linux, macOS and Windows.
 - [x] Unit, golden, valid/invalid fixture and CLI integration tests are authored.
-- [ ] Test suite has actually run and passed.
+- [ ] Full test suite has actually run and passed; only partial success is recorded in run #119.
 - [x] English and pt-BR command documentation is present.
 - [x] CI matrix is configured for Linux, macOS and Windows.
-- [ ] CI matrix has completed successfully on all three platforms.
+- [ ] CI matrix has completed successfully on all three platforms for the current head.
 
 ## Dependency decisions
 
@@ -81,7 +81,7 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 
 ## Decisions made within the approved contract
 
-- The declared MSRV is Rust 1.88 because the resolved `time 0.3.55` release requires 1.88. Phase 0 did not set an MSRV; the manifest now states the actual dependency floor rather than claiming 1.85.
+- The declared MSRV is Rust 1.88 because the resolved `time 0.3.55` release requires 1.88. Phase 0 did not set an MSRV; the manifest states the dependency floor.
 
 - Manual argument parsing instead of a CLI framework: keeps the command surface small and avoids another runtime dependency. Global `--instance` is placed before the command so capture text is not consumed as an option.
 - The instance template is checked in and embedded at compile time; `init` copies it without relying on a source checkout at runtime.
@@ -91,7 +91,7 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 
 ## Risks and limitations
 
-- **Blocking:** no compile/test/CI evidence, and no Cargo.lock is committed. The workflow now includes Cargo.lock in its test-evidence artifact so it can be reviewed and committed after a successful dependency resolution. This is not ready for audit or merge.
+- **Blocking:** no complete test/build/CI evidence on the current head, and no Cargo.lock is committed. A CI-generated lockfile is present in the run #119 artifact, but it has not been committed to the branch. The workflow includes Cargo.lock in its test-evidence artifact. This is not ready for audit or merge.
 - The Markdown link parser covers common inline links and reference definitions, not the entire CommonMark grammar or every Obsidian extension.
 - The validator currently focuses on frontmatter schemas and relative links. Attachment allowlists and secret-pattern scanning are not implemented in this phase.
 - Cross-platform behavior of atomic persistence, registry locations and path handling remains unverified until the matrix runs.
