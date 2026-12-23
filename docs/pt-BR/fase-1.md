@@ -1,6 +1,6 @@
 # Fase 1 — template e núcleo
 
-**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. Os commits `6058c92` e `3926e49` foram adicionados depois somente para corrigir estes relatórios; não alteram o código do produto. A validação Windows/macOS permanece adiada para a matriz pré-beta. O PR #2 não foi mergeado.
+**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. Todos os commits adicionados depois do head de código auditado alteram somente a documentação; nenhum modifica o código do produto. A validação Windows/macOS permanece adiada para a matriz pré-beta. O PR #2 não foi mergeado.
 
 **Decisão sobre validação multiplataforma (decisão do responsável, 23/12/2026):** a prova de Windows e macOS foi adiada intencionalmente até o fim do ciclo de desenvolvimento, antes do beta, quando será executada uma única matriz completa Linux/macOS/Windows, somente após pedido explícito. A auditoria da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real de execução local em Linux feita pelo usuário, registrada abaixo. A ausência de uma execução de CI **não** representa aprovação em Windows, macOS ou nas três plataformas. Windows/macOS continuam sem validação; esse risco foi assumido expressamente pelo responsável, sem alegação de compatibilidade comprovada.
 
@@ -20,7 +20,7 @@ O Muçarelo revisou o head de implementação `d0aa701` junto com a prova local 
 
 Ficou uma observação não bloqueadora para a revisão pré-beta: `tempfile` é dependência de produção e tem justificativa parcial em produção porque o fluxo de captura com editor configurado a utiliza, embora seu uso mais pesado seja apoio aos testes. Revisar essa dependência e o peso de `jsonschema` antes do beta. Isso é acompanhamento futuro, não bloqueio da Fase 1.
 
-O head de código auditado foi `d0aa701`. Os commits posteriores, somente de documentação, são `6058c92` e `3926e49`; o head atual da branch é `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`. Nenhum código do produto mudou depois da auditoria.
+O head de código auditado foi `d0aa701`. Todos os commits posteriores ao head de código auditado alteram somente a documentação; o head atual da branch é `4bf9cfd3224355d0c579625b41f116edffa2ba56`. Nenhum código do produto mudou depois da auditoria.
 
 ## Entregas no branch
 
