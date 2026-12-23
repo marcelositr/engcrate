@@ -2,7 +2,7 @@
 
 **Status: NOT READY FOR AUDIT.**
 
-Implementation files and test cases are present on branch `phase-1-template-core`. No Rust test, build, or three-platform CI result has been observed for this branch head. Do not merge PR #2. The acceptance workflow remains unverified.
+Implementation files and test cases are present on branch `phase-1-template-core`. Partial Rust test evidence exists from run #119, but the E2E suite failed and the current branch head has no completed CI result. Do not merge PR #2. The acceptance workflow remains unverified.
 
 ## Scope delivered in source
 
@@ -33,10 +33,11 @@ From the repository root, with Rust 1.88 or newer:
 cargo fmt --all -- --check
 cargo test --all-targets -- --nocapture
 cargo build --release
-./target/release/engcrate --help
+cargo install --path . --root target/phase-1-install --force
+./target/phase-1-install/bin/engcrate --help
 ```
 
-On Windows, the binary path is `target/release/engcrate.exe`.
+On Windows, the installed binary path is `target/phase-1-install/bin/engcrate.exe`. Set `ENGCRATE_TEST_INSTALLED_BIN` to that path before `cargo test` to make the E2E acceptance test use the installed binary; without it, the test uses Cargo's test binary.
 
 The CLI integration test creates its own temporary instance and isolated machine-local registry. It exercises init, capture, project creation, decision creation, validate, and instance registration/selection commands without editing the user's actual configuration.
 
@@ -77,7 +78,7 @@ The CLI integration test creates its own temporary instance and isolated machine
 - `tempfile`: secure same-directory temporary files and atomic persistence; MIT OR Apache-2.0.
 - No dependency from the FTS5 spike is reused.
 
-The direct dependency licenses are MIT-compatible. The transitive license/security inventory has not yet been generated because no Cargo.lock exists.
+The direct dependency licenses are MIT-compatible. The transitive license/security inventory has not yet been generated because no Cargo.lock is versioned.
 
 ## Decisions made within the approved contract
 
