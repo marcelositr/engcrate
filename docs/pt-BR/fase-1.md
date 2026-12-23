@@ -1,6 +1,6 @@
 # Fase 1 — template e núcleo
 
-**Estado: PRONTA PARA AUDITORIA DO MUÇARELO (evidência Linux registrada).** O merge continua bloqueado até a auditoria; a validação Windows/macOS permanece adiada para a matriz pré-beta.
+**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. Os commits `6058c92` e `3926e49` foram adicionados depois somente para corrigir estes relatórios; não alteram o código do produto. A validação Windows/macOS permanece adiada para a matriz pré-beta. O PR #2 não foi mergeado.
 
 **Decisão sobre validação multiplataforma (decisão do responsável, 23/12/2026):** a prova de Windows e macOS foi adiada intencionalmente até o fim do ciclo de desenvolvimento, antes do beta, quando será executada uma única matriz completa Linux/macOS/Windows, somente após pedido explícito. A auditoria da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real de execução local em Linux feita pelo usuário, registrada abaixo. A ausência de uma execução de CI **não** representa aprovação em Windows, macOS ou nas três plataformas. Windows/macOS continuam sem validação; esse risco foi assumido expressamente pelo responsável, sem alegação de compatibilidade comprovada.
 
@@ -12,7 +12,15 @@ Requisitos de portabilidade para todo o desenvolvimento restante:
 - Não depender de parsing, expansão, aspas ou operadores de shell. Quando precisar iniciar um subprocesso, usar a API de processos com argumentos explícitos, sem presumir um shell.
 - Manter comportamentos inevitavelmente específicos de sistema operacional estreitos e explícitos, com testes próprios. Esses requisitos orientam o desenvolvimento; não provam que Windows ou macOS já funcionam.
 
-O código, o template, a documentação e os testes foram adicionados à branch `phase-1-template-core`. Há evidência parcial de testes Rust na execução #119, mas a suíte E2E falhou e o head atual não tem CI concluída. Não fazer merge do PR #2.
+A auditoria do Muçarelo foi concluída e aprovou a Fase 1 no head de implementação `d0aa701`, considerando a revisão do código e a prova real do usuário no Linux. O head atual da branch é `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`; os dois commits posteriores ao código auditado alteraram somente a documentação deste relatório. Nenhum workflow de CI foi disparado. Não fazer merge do PR #2 sem instrução explícita do responsável pelo repositório.
+
+## Parecer da auditoria do Muçarelo
+
+O Muçarelo revisou o head de implementação `d0aa701` junto com a prova local bem-sucedida do usuário no Linux e aprovou a Fase 1. O parecer confirmou que o escopo combinado foi respeitado, que a captura e as propriedades de segurança estavam no lugar, que os gatilhos automáticos da CI foram desativados e que o adiamento de Windows/macOS foi registrado corretamente. A Fase 1 está encerrada.
+
+Ficou uma observação não bloqueadora para a revisão pré-beta: `tempfile` é dependência de produção e tem justificativa parcial em produção porque o fluxo de captura com editor configurado a utiliza, embora seu uso mais pesado seja apoio aos testes. Revisar essa dependência e o peso de `jsonschema` antes do beta. Isso é acompanhamento futuro, não bloqueio da Fase 1.
+
+O head de código auditado foi `d0aa701`. Os commits posteriores, somente de documentação, são `6058c92` e `3926e49`; o head atual da branch é `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`. Nenhum código do produto mudou depois da auditoria.
 
 ## Entregas no branch
 
@@ -112,10 +120,11 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 ## Riscos e limitações
 
 1. **Nota de reprodutibilidade das dependências:** `Cargo.lock` continua sem versionamento e fora do branch. A evidência local bem-sucedida usou o lockfile gerado no Chromebook. A decisão de versionar o lockfile do aplicativo binário deve ser tratada separadamente antes do merge. Isso não invalida a execução registrada, mas um lockfile commitado tornaria a resolução de dependências reproduzível.
+2. **Revisão não bloqueadora antes do beta:** reavaliar `tempfile` (dependência de produção com justificativa parcial pelo fluxo de captura com editor) e o peso de `jsonschema`, conforme observação do Muçarelo. Não bloqueia a Fase 1.
 2. **Risco multiplataforma assumido pelo responsável:** Windows e macOS não serão validados durante esta fase. Uma única matriz completa das três plataformas ocorrerá antes do beta, mediante pedido explícito. Ausência de CI não significa aprovação nesses sistemas.
 3. Persistem sem verificação multiplataforma as diferenças de escrita atômica, diretórios do registry, caminhos, symlinks e inicialização do editor. O risco foi aceito para a fase atual, e a matriz foi adiada para a etapa pré-beta.
 4. O desenvolvimento restante deve seguir os requisitos de portabilidade definidos no início deste relatório: APIs de caminho da biblioteca padrão, nenhuma suposição de separador ou permissão Unix, nenhum comportamento de shell presumido e adaptações específicas por sistema operacional estreitas e testadas.
 
 PR #2 permanece em rascunho: https://github.com/marcelositr/engcrate/pull/2
 
-A auditoria do Muçarelo da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real do usuário no Linux. A evidência de Windows/macOS fica explicitamente adiada para uma única matriz completa antes do beta. A Fase 2 não foi iniciada.
+O Muçarelo aprovou a Fase 1 no head de implementação `d0aa701`, com base na revisão do código e na prova real do usuário no Linux. A Fase 1 está encerrada. Manter o PR #2 sem merge até que o responsável pelo repositório autorize explicitamente. A evidência de Windows/macOS fica adiada para uma única matriz completa antes do beta. A Fase 2 não foi iniciada e depende de autorização explícita do responsável.
