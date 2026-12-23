@@ -831,7 +831,11 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         }
     };
     let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
-    if file_name != "state.md" && !is_kebab_component(stem) {
+    let is_project_state = matches!(
+        components.as_slice(),
+        ["projects", _, "state.md"]
+    );
+    if !is_project_state && !is_kebab_component(stem) {
         errors.push(format!(
             "{}: filename must be lowercase ASCII kebab-case; rename it without spaces, uppercase or accents",
             path.display()
@@ -859,6 +863,17 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
             "{}: file is outside the approved content layout; use inbox/, projects/<slug>/state.md, projects/<slug>/decisions/, projects/<slug>/notes/, reference/, reference/maps/ or archive/",
             path.display()
         ));
+    }
+    if components.first().map(String::as_str) == Some("archive") {
+        for directory in components.iter().skip(1).take(components.len().saturating_sub(2)) {
+            if !is_kebab_component(directory) {
+                errors.push(format!(
+                    "{}: archive directory '{}' must be lowercase ASCII kebab-case",
+                    path.display(),
+                    directory
+                ));
+            }
+        }
     }
     errors
 }
