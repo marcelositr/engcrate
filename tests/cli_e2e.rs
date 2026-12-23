@@ -287,6 +287,15 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
 
     let capture = run(&bin, &vault, &config, &["capture", "A fictitious daily capture"]);
     assert!(capture.status.success(), "{}", String::from_utf8_lossy(&capture.stderr));
+    for index in 0..11 {
+        let title = format!("Additional fictitious capture {index}");
+        let additional = run(&bin, &vault, &config, &["capture", &title]);
+        assert!(
+            additional.status.success(),
+            "{}",
+            String::from_utf8_lossy(&additional.stderr)
+        );
+    }
 
     let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
     assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
@@ -342,8 +351,12 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     let today = run(&bin, &vault, &config, &["today", "--json"]);
     assert!(today.status.success(), "{}", String::from_utf8_lossy(&today.stderr));
     let today_json: serde_json::Value = serde_json::from_slice(&today.stdout).unwrap();
-    assert_eq!(today_json["captures"].as_array().unwrap().len(), 1);
-    assert_eq!(today_json["captures"][0]["title"], "A fictitious daily capture");
+    assert_eq!(today_json["captures"].as_array().unwrap().len(), 12);
+    assert!(today_json["captures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|capture| capture["title"] == "A fictitious daily capture"));
     assert_eq!(today_json["active_projects"].as_array().unwrap().len(), 1);
     assert_eq!(today_json["active_projects"][0]["slug"], "orbit-ledger");
 
