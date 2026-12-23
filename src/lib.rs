@@ -1,4 +1,3 @@
-use jsonschema::validator_for;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
@@ -147,11 +146,19 @@ pub fn validate_json_schema(
 ) -> Result<(), Vec<String>> {
     let schema: Value = serde_json::from_str(schema_text)
         .map_err(|e| vec![format!("{label}: embedded schema is invalid: {e}")])?;
-    let validator = validator_for(&schema)
-        .map_err(|e| vec![format!("{label}: could not compile schema: {e}")])?;
-    validator
-        .validate(instance)
-        .map_err(|errors| errors.map(|e| format!("{label}: {e}")).collect())
+    let validator = jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .build(&schema)
+        .map_err(|e| vec![format!("{label}: could not compile Draft 2020-12 schema: {e}")])?;
+    let errors: Vec<String> = validator
+        .iter_errors(instance)
+        .map(|error| format!("{label}: {error}"))
+        .collect();
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 pub fn validate_document(parsed: &ParsedDocument, path: &Path) -> Vec<String> {
