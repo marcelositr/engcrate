@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:engcrate:schema:registry:v1",
+  "title": "Engcrate local instance registry",
+  "description": "Machine-local registry stored in the OS user configuration directory, never inside a synced instance.",
+  "type": "object",
+  "required": [
+    "registry_version",
+    "instances"
+  ],
+  "properties": {
+    "registry_version": {
+      "const": 1
+    },
+    "active_instance_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "instances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "instance_id",
+          "path"
+        ],
+        "properties": {
+          "instance_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false
+}
