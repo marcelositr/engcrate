@@ -55,10 +55,24 @@ def validate_documents() -> int:
     return len(files)
 
 
-def validate_instance() -> None:
+def validate_instance_metadata() -> None:
     schema = load_schema(ROOT / "schemas" / "instance.schema.json")
     data = json.loads((FIXTURES / ".engcrate" / "instance.json").read_text(encoding="utf-8"))
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(data)
+
+
+def validate_instance_registry() -> None:
+    schema = load_schema(ROOT / "schemas" / "registry.schema.json")
+    data = json.loads((FIXTURES / "registry.json").read_text(encoding="utf-8"))
+    Draft202012Validator(schema, format_checker=FormatChecker()).validate(data)
+    ids = [item["instance_id"] for item in data["instances"]]
+    paths = [item["path"] for item in data["instances"]]
+    if len(ids) != len(set(ids)):
+        raise ValueError("examples/valid/registry.json: duplicate instance_id")
+    if len(paths) != len(set(paths)):
+        raise ValueError("examples/valid/registry.json: duplicate instance path")
+    if data.get("active_instance_id") is not None and data["active_instance_id"] not in ids:
+        raise ValueError("examples/valid/registry.json: active_instance_id is not registered")
 
 
 def validate_relative_links() -> int:
@@ -79,8 +93,10 @@ def validate_relative_links() -> int:
 
 if __name__ == "__main__":
     total = validate_documents()
-    validate_instance()
+    validate_instance_metadata()
+    validate_instance_registry()
     links = validate_relative_links()
     print(f"Validated {total} Markdown fixtures against schemas/document.schema.json")
     print("Validated instance metadata against schemas/instance.schema.json")
+    print("Validated local instance registry against schemas/registry.schema.json")
     print(f"Resolved {links} relative Markdown links inside the fixture root")
