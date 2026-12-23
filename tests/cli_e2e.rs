@@ -111,9 +111,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         .read_dir()
         .unwrap()
         .filter_map(Result::ok)
-        .filter(|entry| {
-            entry.path().extension().and_then(|ext| ext.to_str()) == Some("md")
-        })
+        .filter(|entry| entry.path().extension().and_then(|ext| ext.to_str()) == Some("md"))
         .count();
     assert_eq!(markdown_capture_count, 2);
 
