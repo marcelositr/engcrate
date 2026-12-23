@@ -1,6 +1,6 @@
 # Relatório da Fase 0
 
-Estado: especificação e spike preparados para auditoria. O schema atualizado, o exemplo de registro de instâncias, o validador e o spike FTS5 passaram na matriz completa Linux/macOS/Windows da execução #23. PR permanece sem merge. Nenhum código de produto foi implementado.
+Estado: aprovada na auditoria do Muçarelo e integrada à main. O PR #1 foi integrado por merge commit em 23/12/2026: 5eeda7e90ab9d2bdd2605f3539cccdf96ce7cbed. Os schemas atualizados, a fixture do registro, o validador e o spike FTS5 descartável passaram na matriz Linux/macOS/Windows da execução #23. O spike permanece em fts5-spike/ como evidência de viabilidade explicitamente descartável; não é código de produto e não será reutilizado pelo núcleo da Fase 1.
 
 ## Entregas
 - Especificação de produto, formato, CLI, MCP e compatibilidade.
@@ -54,4 +54,4 @@ Não declarar documentação equivalente até concluir essa lista e revisar a co
 - Concluir e revisar as traduções listadas acima.
 
 ## Fora do escopo
-Código do produto, CLI, servidor MCP, importador/exportador, IA, telemetria, tarefas, colaboração e qualquer dado pessoal/de cliente. O spike é descartável e não deve ser removido antes da aceitação da viabilidade e autorização explícita. Não fazer merge sem auditoria e autorização explícita.
+Código do produto, CLI, servidor MCP, importador/exportador, IA, telemetria, tarefas, colaboração e qualquer dado pessoal/de cliente. O spike continua identificado como descartável após a aceitação da viabilidade. Não deve ser tratado como código de produto nem incorporado ao núcleo; sua remoção pode ser feita como limpeza isolada. Não fazer merge sem auditoria e autorização explícita.
