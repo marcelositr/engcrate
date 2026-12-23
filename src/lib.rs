@@ -613,8 +613,12 @@ pub fn safe_relative_target(
             Component::Normal(part) => {
                 candidate.push(part);
                 if candidate.exists() {
-                    let resolved = candidate.canonicalize()
-                        .map_err(|e| format!("{}: cannot resolve link component: {e}", candidate.display()))?;
+                    let resolved = candidate.canonicalize().map_err(|e| {
+                        format!(
+                            "{}: cannot resolve link component: {e}",
+                            candidate.display()
+                        )
+                    })?;
                     if !resolved.starts_with(&canonical_root) {
                         return Err(format!("{}: Markdown link '{}' escapes the instance root through a symlink; keep linked files inside the instance", source.display(), target));
                     }
