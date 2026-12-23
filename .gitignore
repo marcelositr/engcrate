@@ -1,0 +1,71 @@
+# Segundo cérebro — .gitignore
+# Regra: nota nunca é ignorada. Só lixo de ferramenta, cache e segredo.
+
+# --- Segredos: nunca entram, nem por acidente ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets/
+privado/
+
+# --- Sistema operacional ---
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.Trash-*/
+
+# --- Editores e IDEs ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.bak
+*.orig
+
+# --- Obsidian: cache e estado local fora, notas e config essencial dentro ---
+.obsidian/workspace*
+.obsidian/cache
+.obsidian/plugins/*/data.json
+.trash/
+
+# --- Sincronização e conflitos ---
+*.sync-conflict-*
+.syncthing/
+.stfolder/
+*.crdownload
+*.part
+
+# --- Ferramentas de AI, CLI e MCP ---
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.tmp/
+*.log
+.mcp-cache/
+.embeddings/
+*.sqlite-wal
+*.sqlite-shm
+
+# --- Backups locais e exportações temporárias ---
+backup/
+backups/
+export/
+exports/
+*.zip
+*.tar.gz
+
+# --- Anexos pesados: descomenta se não quiseres versionar mídia grande ---
+# *.mp4
+# *.mov
+# *.iso
