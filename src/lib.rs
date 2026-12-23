@@ -639,6 +639,15 @@ pub fn safe_relative_target(
         return Ok(None);
     }
     let relative = Path::new(link);
+    if relative.components().any(|component| {
+        matches!(component, Component::Normal(part) if matches!(part.to_str(), Some(".engcrate" | ".obsidian" | ".git")))
+    }) {
+        return Err(format!(
+            "{}: Markdown link '{}' targets a reserved internal path; link to user-managed content instead",
+            source.display(),
+            target
+        ));
+    }
     let bytes = link.as_bytes();
     let has_windows_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
     let is_unc_path = link.starts_with("\\\\");
@@ -767,7 +776,136 @@ fn markdown_targets(text: &str) -> Vec<(String, usize)> {
     targets
 }
 
-fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+fn is_markdown_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| extension.eq_ignore_ascii_case("md"))
+        .unwrap_or(false)
+}
+
+fn is_kebab_component(value: &str) -> bool {
+    !value.is_empty() && value.is_ascii() && slugify(value) == value
+}
+
+fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
+    let mut errors = Vec::new();
+    let relative = match path.strip_prefix(root) {
+        Ok(relative) => relative,
+        Err(_) => return vec![format!("{}: path is outside the instance root", path.display())],
+    };
+    let components: Vec<String> = relative
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(value) => value.to_str().map(str::to_string),
+            _ => None,
+        })
+        .collect();
+
+    if components.iter().any(|part| matches!(part.as_str(), ".engcrate" | ".obsidian" | ".git")) {
+        errors.push(format!(
+            "{}: content uses a reserved internal path; move it to inbox/, projects/, reference/ or archive/",
+            path.display()
+        ));
+        return errors;
+    }
+    if !is_markdown_file(path) {
+        errors.push(format!(
+            "{}: managed document must use the lowercase .md extension",
+            path.display()
+        ));
+        return errors;
+    }
+    let file_name = match path.file_name().and_then(|name| name.to_str()) {
+        Some(name) => name,
+        None => {
+            errors.push(format!("{}: filename is not valid UTF-8; rename it to lowercase ASCII kebab-case", path.display()));
+            return errors;
+        }
+    };
+    let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
+    if file_name != "state.md" && !is_kebab_component(stem) {
+        errors.push(format!(
+            "{}: filename must be lowercase ASCII kebab-case; rename it without spaces, uppercase or accents",
+            path.display()
+        ));
+    }
+    if components.is_empty() {
+        errors.push(format!("{}: document is not inside a managed directory", path.display()));
+        return errors;
+    }
+
+    let allowed_static = ["inbox", "projects", "reference", "archive", "decisions", "notes", "maps"];
+    for (index, component) in components.iter().enumerate() {
+        let is_file = index + 1 == components.len();
+        if is_file {
+            continue;
+        }
+        if allowed_static.contains(&component.as_str()) {
+            continue;
+        }
+        if !is_kebab_component(component) {
+            errors.push(format!(
+                "{}: directory component '{}' must be lowercase ASCII kebab-case",
+                path.display(),
+                component
+            ));
+        }
+    }
+
+    if components[0] == "projects" && components.len() >= 2 && !is_kebab_component(&components[1]) {
+        errors.push(format!("{}: project directory name must be lowercase ASCII kebab-case", path.display()));
+    }
+    errors
+}
+
+fn secret_category(line: &str) -> Option<&'static str> {
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("-----begin ") && lower.contains(" private key-----") {
+        return Some("private-key material");
+    }
+    for key in ["password", "passwd", "api_key", "apikey", "client_secret", "access_token", "refresh_token", "secret_key"] {
+        let rest = match lower.find(key) {
+            Some(index) => &lower[index + key.len()..],
+            None => continue,
+        };
+        let rest = rest.trim_start();
+        if rest.starts_with('=') || rest.starts_with(':') {
+            return Some("credential assignment");
+        }
+    }
+    if ["ghp_", "github_pat_", "glpat-", "xoxb-", "xoxp-"]
+        .iter()
+        .any(|prefix| lower.contains(prefix))
+    {
+        return Some("access-token pattern");
+    }
+    if let Some(index) = lower.find("akia") {
+        if lower[index..].chars().take(20).count() >= 20 {
+            return Some("cloud access-key pattern");
+        }
+    }
+    None
+}
+
+fn scan_secret_warnings(path: &Path, text: &str, report: &mut ValidationReport) {
+    for (index, line) in text.lines().enumerate() {
+        if let Some(category) = secret_category(line) {
+            report.warnings.push(format!(
+                "{}:{}: possible {} detected; matched value suppressed, remove or rotate the credential and use a secret manager",
+                path.display(),
+                index + 1,
+                category
+            ));
+        }
+    }
+}
+
+fn walk_markdown(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<PathBuf>,
+    report: &mut ValidationReport,
+) -> Result<(), String> {
     let entries =
         fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
     for entry in entries {
@@ -778,6 +916,20 @@ fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()
             .file_type()
             .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
         if file_type.is_symlink() {
+            match path.canonicalize() {
+                Ok(target) if !target.starts_with(root) => report.errors.push(format!(
+                    "{}: symlink escapes the instance root; replace it with a regular in-instance file or link",
+                    path.display()
+                )),
+                Ok(_) => report.warnings.push(format!(
+                    "{}: symlink was not traversed; replace it with a regular file if it must be validated",
+                    path.display()
+                )),
+                Err(error) => report.errors.push(format!(
+                    "{}: symlink target cannot be resolved ({error}); repair or remove the broken link",
+                    path.display()
+                )),
+            }
             continue;
         }
         if file_type.is_dir() {
@@ -785,18 +937,99 @@ fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()
             if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") {
                 continue;
             }
-            if matches!(name, ".engcrate" | ".obsidian" | "templates") {
+            if dir != root && matches!(name, ".engcrate" | ".obsidian" | ".git") {
+                report.errors.push(format!(
+                    "{}: reserved internal directory exists inside managed content; move user files out of this path",
+                    path.display()
+                ));
                 continue;
             }
-            walk_markdown(root, &path, files)?;
-        } else if dir != root
-            && file_type.is_file()
-            && path.extension().and_then(|ext| ext.to_str()) == Some("md")
-        {
+            walk_markdown(root, &path, files, report)?;
+        } else if dir != root && file_type.is_file() && is_markdown_file(&path) {
             files.push(path);
         }
     }
     Ok(())
+}
+
+fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), String> {
+    let attachments = root.join("attachments");
+    if !attachments.exists() {
+        return Ok(());
+    }
+    let canonical_root = root.canonicalize()
+        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let metadata = fs::symlink_metadata(&attachments)
+        .map_err(|e| format!("{}: cannot inspect attachments directory: {e}", attachments.display()))?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "{}: attachments directory must be a real directory inside the instance; replace the symlink",
+            attachments.display()
+        ));
+    }
+    if !metadata.is_dir() {
+        report.errors.push(format!(
+            "{}: attachments path is reserved for a directory; move or rename this file",
+            attachments.display()
+        ));
+        return Ok(());
+    }
+    let mut pending = vec![attachments.clone()];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory)
+            .map_err(|e| format!("{}: cannot list attachments: {e}", directory.display()))?
+        {
+            let entry = entry.map_err(|e| format!("{}: cannot read attachment entry: {e}", directory.display()))?;
+            let path = entry.path();
+            let kind = entry.file_type().map_err(|e| format!("{}: cannot inspect attachment: {e}", path.display()))?;
+            if kind.is_symlink() {
+                match path.canonicalize() {
+                    Ok(target) if !target.starts_with(&canonical_root) => report.errors.push(format!(
+                        "{}: attachment symlink escapes the instance root; replace it with an in-instance file",
+                        path.display()
+                    )),
+                    Ok(_) => report.warnings.push(format!(
+                        "{}: attachment symlink was not traversed; use a regular file inside attachments/",
+                        path.display()
+                    )),
+                    Err(error) => report.errors.push(format!(
+                        "{}: attachment symlink cannot be resolved ({error}); repair or remove it",
+                        path.display()
+                    )),
+                }
+                continue;
+            }
+            if kind.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            if kind.is_file() {
+                let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
+                let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
+                let extension = path.extension().and_then(|name| name.to_str()).unwrap_or("");
+                if !is_kebab_component(stem) || extension.is_empty() || !extension.is_ascii() || extension != extension.to_ascii_lowercase() {
+                    report.errors.push(format!(
+                        "{}: attachment filename must use a lowercase ASCII kebab-case name and lowercase extension",
+                        path.display()
+                    ));
+                }
+                if name.starts_with('.') {
+                    report.errors.push(format!(
+                        "{}: hidden/reserved attachment filenames are not allowed; rename the file",
+                        path.display()
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
+    root.join("attachments")
+        .canonicalize()
+        .map(|attachments| resolved.starts_with(attachments))
+        .unwrap_or_else(|_| resolved.starts_with(root.join("attachments")))
 }
 
 pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, String> {
@@ -808,21 +1041,61 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
         report.errors.extend(errors);
     }
     let mut files = Vec::new();
-    walk_markdown(root, root, &mut files)?;
+    walk_markdown(root, root, &mut files, &mut report)?;
     for path in files {
         report.checked_files += 1;
+        for error in validate_managed_path(root, &path) {
+            report.errors.push(error);
+        }
         let text = fs::read_to_string(&path)
             .map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?;
+        scan_secret_warnings(&path, &text, &mut report);
+        for (index, line) in text.lines().enumerate() {
+            if line.contains("[[") && line.contains("]]") {
+                report.errors.push(format!(
+                    "{}:{}: Obsidian wikilink syntax is not canonical; replace it with a relative Markdown link",
+                    path.display(),
+                    index + 1
+                ));
+            }
+        }
         match parse_frontmatter(&text, &path) {
             Ok(parsed) => {
                 report.errors.extend(validate_document(&parsed, &path));
                 for (target, line_number) in markdown_targets(&text) {
                     match safe_relative_target(root, &path, &target) {
-                        Ok(Some(resolved)) if !resolved.exists() => report.warnings.push(format!(
-                            "{}:{}: Markdown link '{}' does not exist; correct the relative path or add the target",
-                            path.display(), line_number, target
-                        )),
-                        Ok(_) => {}
+                        Ok(Some(resolved)) => {
+                            let target_path = target
+                                .trim()
+                                .trim_matches('<')
+                                .trim_matches('>')
+                                .split('#')
+                                .next()
+                                .unwrap_or("")
+                                .split('?')
+                                .next()
+                                .unwrap_or("");
+                            let extension = Path::new(target_path)
+                                .extension()
+                                .and_then(|ext| ext.to_str())
+                                .unwrap_or("");
+                            if !extension.eq_ignore_ascii_case("md")
+                                && !is_attachment_target(root, &resolved)
+                            {
+                                report.errors.push(format!(
+                                    "{}:{}: non-Markdown attachment '{}' must be stored under attachments/; move it there and update the relative link",
+                                    path.display(),
+                                    line_number,
+                                    target
+                                ));
+                            } else if !resolved.exists() {
+                                report.warnings.push(format!(
+                                    "{}:{}: Markdown link '{}' does not exist; correct the relative path or add the target",
+                                    path.display(), line_number, target
+                                ));
+                            }
+                        }
+                        Ok(None) => {}
                         Err(error) => {
                             let prefix = format!("{}: ", path.display());
                             let detail = error.strip_prefix(&prefix).unwrap_or(&error);
@@ -837,6 +1110,7 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
             Err(error) => report.errors.push(error),
         }
     }
+    scan_attachments(root, &mut report)?;
     if strict && !report.warnings.is_empty() {
         report
             .errors
