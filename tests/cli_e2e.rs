@@ -116,7 +116,11 @@ fn new_user_can_init_capture_project_decision_and_validate() {
         String::from_utf8_lossy(&project.stderr)
     );
     assert!(vault.join("projects/orbit-ledger/state.md").is_file());
-    assert!(vault.join("projects/orbit-ledger/decisions/.gitkeep").is_file());
+    assert!(
+        vault
+            .join("projects/orbit-ledger/decisions/.gitkeep")
+            .is_file()
+    );
     assert!(vault.join("projects/orbit-ledger/notes/.gitkeep").is_file());
 
     let decision = run(
