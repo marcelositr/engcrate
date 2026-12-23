@@ -349,21 +349,52 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
         || trimmed.starts_with("https://") || trimmed.starts_with("mailto:") || trimmed.starts_with("data:")
     { return Ok(None); }
     let mut link = trimmed.trim_matches('<').trim_matches('>');
-    if let Some((before_title, _)) = link.split_once(" \"") { link = before_title; }
+    if let Some((before_title, _)) = link.split_once(" \\"") { link = before_title; }
     let link = link.split('#').next().unwrap_or(link).split('?').next().unwrap_or(link);
     if link.is_empty() { return Ok(None); }
     let relative = Path::new(link);
     if relative.is_absolute() || relative.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir)) {
         return Err(format!("{}: absolute Markdown link '{}' is not portable; use a relative path inside the instance", source.display(), target));
     }
-    let candidate = source.parent().unwrap_or(root).join(relative);
-    if !candidate.exists() { return Ok(Some(candidate)); }
-    let canonical_root = root.canonicalize().map_err(|e| format!("{}: cannot canonicalize instance root: {e}", root.display()))?;
-    let canonical_target = candidate.canonicalize().map_err(|e| format!("{}: cannot resolve link target: {e}", candidate.display()))?;
-    if !canonical_target.starts_with(&canonical_root) {
-        return Err(format!("{}: Markdown link '{}' escapes the instance root; keep linked files inside the instance", source.display(), target));
+    let canonical_root = root.canonicalize()
+        .map_err(|e| format!("{}: cannot canonicalize instance root: {e}", root.display()))?;
+    let source_parent = source.parent().unwrap_or(root).canonicalize()
+        .map_err(|e| format!("{}: cannot resolve source directory: {e}", source.display()))?;
+    if !source_parent.starts_with(&canonical_root) {
+        return Err(format!("{}: source file is outside the instance root", source.display()));
     }
-    Ok(Some(canonical_target))
+    let mut candidate = source_parent;
+    for component in relative.components() {
+        match component {
+            Component::Normal(part) => candidate.push(part),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if candidate == canonical_root || !candidate.pop() || !candidate.starts_with(&canonical_root) {
+                    return Err(format!("{}: Markdown link '{}' escapes the instance root; keep linked files inside the instance", source.display(), target));
+                }
+            }
+            Component::Prefix(_) | Component::RootDir => unreachable!(),
+        }
+    }
+    let mut existing = candidate.as_path();
+    while !existing.exists() {
+        existing = existing.parent().ok_or_else(|| format!("{}: cannot resolve relative link", source.display()))?;
+    }
+    let canonical_existing = existing.canonicalize()
+        .map_err(|e| format!("{}: cannot resolve link target: {e}", candidate.display()))?;
+    if !canonical_existing.starts_with(&canonical_root) {
+        return Err(format!("{}: Markdown link '{}' escapes the instance root through a symlink; keep linked files inside the instance", source.display(), target));
+    }
+    if candidate.exists() {
+        let canonical_target = candidate.canonicalize()
+            .map_err(|e| format!("{}: cannot resolve link target: {e}", candidate.display()))?;
+        if !canonical_target.starts_with(&canonical_root) {
+            return Err(format!("{}: Markdown link '{}' escapes the instance root through a symlink; keep linked files inside the instance", source.display(), target));
+        }
+        Ok(Some(canonical_target))
+    } else {
+        Ok(Some(candidate))
+    }
 }
 
 fn markdown_targets(text: &str) -> Vec<String> {
@@ -381,7 +412,7 @@ fn markdown_targets(text: &str) -> Vec<String> {
     targets
 }
 
-fn walk_markdown(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+fn walk_markdown(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("{}: cannot read directory entry: {e}", dir.display()))?;
@@ -390,8 +421,9 @@ fn walk_markdown(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
         if file_type.is_symlink() { continue; }
         if file_type.is_dir() {
             let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if name == ".engcrate" || name == ".obsidian" || name == "templates" { continue; }
-            walk_markdown(&path, files)?;
+            if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") { continue; }
+            if matches!(name, ".engcrate" | ".obsidian" | "templates") { continue; }
+            walk_markdown(root, &path, files)?;
         } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "md") {
             files.push(path);
         }
@@ -407,7 +439,7 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
         report.errors.extend(errors);
     }
     let mut files = Vec::new();
-    walk_markdown(root, &mut files)?;
+    walk_markdown(root, root, &mut files)?;
     for path in files {
         report.checked_files += 1;
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?;
