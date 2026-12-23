@@ -27,10 +27,7 @@ fn exercise_fts5() -> Result<(i64, i64)> {
 
 fn main() -> Result<()> {
     let (pt, en) = exercise_fts5()?;
-    assert_eq!(
-        pt, 1,
-        "Portuguese diacritics should be ignored"
-    );
+    assert_eq!(pt, 1, "Portuguese diacritics should be ignored");
     assert_eq!(en, 1, "English terms should be indexed");
     println!("SQLite FTS5 available: yes");
     println!("Accent-insensitive Portuguese query: PASS");
