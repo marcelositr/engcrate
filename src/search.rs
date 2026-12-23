@@ -18,6 +18,16 @@ pub const INDEX_SCHEMA_VERSION: i64 = 2;
 const INDEX_RELATIVE_PATH: &str = ".engcrate/index.sqlite";
 pub const DEFAULT_SEARCH_LIMIT: usize = 10;
 pub const MAX_SEARCH_LIMIT: usize = 100;
+const SUPPORTED_DOCUMENT_TYPES: [&str; 8] = [
+    "capture",
+    "project-state",
+    "decision",
+    "project-note",
+    "reference",
+    "map",
+    "runbook",
+    "postmortem",
+];
 
 #[derive(Debug, Clone)]
 struct SearchDocument {
@@ -1028,18 +1038,7 @@ fn validate_filters(
         }
     }
     if let Some(doc_type) = doc_type {
-        if ![
-            "capture",
-            "project-state",
-            "decision",
-            "project-note",
-            "reference",
-            "map",
-            "runbook",
-            "postmortem",
-        ]
-        .contains(&doc_type)
-        {
+        if !SUPPORTED_DOCUMENT_TYPES.contains(&doc_type) {
             return Err(format!(
                 "unsupported document type filter '{}'; use one of the eight official types",
                 doc_type
@@ -1054,11 +1053,29 @@ fn validate_filters(
     Ok(())
 }
 
+fn validate_type_filters(types: Option<&[String]>) -> Result<(), String> {
+    if let Some(types) = types {
+        if types.is_empty() || types.len() > SUPPORTED_DOCUMENT_TYPES.len() {
+            return Err("types must contain between 1 and 8 supported document types".to_string());
+        }
+        let mut seen = HashSet::new();
+        for doc_type in types {
+            if !SUPPORTED_DOCUMENT_TYPES.contains(&doc_type.as_str()) {
+                return Err(format!("unsupported document type '{doc_type}'"));
+            }
+            if !seen.insert(doc_type) {
+                return Err(format!("duplicate document type '{doc_type}'"));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn query_search_results(
     connection: &Connection,
     expression: &str,
     project: Option<&str>,
-    doc_type: Option<&str>,
+    types_filter: Option<&str>,
     limit: usize,
 ) -> Result<Vec<SearchResult>, String> {
     let mut statement = connection
@@ -1069,14 +1086,14 @@ fn query_search_results(
              JOIN documents AS d ON d.id = documents_fts.rowid
              WHERE documents_fts MATCH ?1
                AND (?2 IS NULL OR d.project = ?2)
-               AND (?3 IS NULL OR d.doc_type = ?3)
+               AND (?3 IS NULL OR instr(?3, '|' || d.doc_type || '|') > 0)
              ORDER BY bm25(documents_fts, 8.0, 1.0, 3.0, 2.0), d.path
              LIMIT ?4",
         )
         .map_err(|error| format!("cannot prepare FTS5 search: {error}"))?;
 
     let rows = statement
-        .query_map(params![expression, project, doc_type, limit as i64], |row| {
+        .query_map(params![expression, project, types_filter, limit as i64], |row| {
             let tags_text: String = row.get(4)?;
             Ok(SearchResult {
                 path: row.get(0)?,
@@ -1121,7 +1138,8 @@ pub fn run_search(
         false,
         scan_complete,
     )?;
-    let results = query_search_results(&connection, &expression, project, doc_type, limit)?;
+    let types_filter = doc_type.map(|value| format!("|{value}|"));
+    let results = query_search_results(&connection, &expression, project, types_filter.as_deref(), limit)?;
     warnings.sort();
     warnings.dedup();
 
@@ -1148,7 +1166,7 @@ pub fn run_search_readonly(
     root: &Path,
     query: &str,
     project: Option<&str>,
-    doc_type: Option<&str>,
+    types: Option<&[String]>,
     limit: usize,
 ) -> Result<SearchReport, String> {
     const MCP_MAX_FILES: usize = 500;
@@ -1156,7 +1174,9 @@ pub fn run_search_readonly(
     const MCP_MAX_FILE_BYTES: u64 = 64 * 1024;
 
     let expression = match_expression(query)?;
-    validate_filters(project, doc_type, limit)?;
+    validate_filters(project, None, limit)?;
+    validate_type_filters(types)?;
+    let types_filter = types.map(|values| format!("|{}|", values.join("|")));
     let mut connection = Connection::open_in_memory()
         .map_err(|error| format!("cannot create in-memory MCP search index: {error}"))?;
     connection
@@ -1178,7 +1198,7 @@ pub fn run_search_readonly(
         true,
         scan_complete,
     )?;
-    let results = query_search_results(&connection, &expression, project, doc_type, limit)?;
+    let results = query_search_results(&connection, &expression, project, types_filter.as_deref(), limit)?;
     warnings.sort();
     warnings.dedup();
 
@@ -1186,7 +1206,7 @@ pub fn run_search_readonly(
         query: query.to_string(),
         index_schema_version: INDEX_SCHEMA_VERSION,
         project: project.map(str::to_string),
-        doc_type: doc_type.map(str::to_string),
+        doc_type: None,
         limit,
         indexed_documents: stats.indexed_documents,
         skipped_documents,
