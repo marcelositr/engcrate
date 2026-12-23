@@ -1,71 +1,18 @@
-# Segundo cérebro — .gitignore
-# Regra: nota nunca é ignorada. Só lixo de ferramenta, cache e segredo.
+# Build output
+/target/
+/fts5-spike/target/
+*.log
 
-# --- Segredos: nunca entram, nem por acidente ---
-.env
-.env.*
-!.env.example
-*.key
-*.pem
-*.p12
-*.pfx
-id_rsa*
-id_ed25519*
-secrets/
-privado/
-
-# --- Sistema operacional ---
-.DS_Store
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE.BIN/
-.Trash-*/
-
-# --- Editores e IDEs ---
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-*.bak
-*.orig
-
-# --- Obsidian: cache e estado local fora, notas e config essencial dentro ---
-.obsidian/workspace*
-.obsidian/cache
-.obsidian/plugins/*/data.json
-.trash/
-
-# --- Sincronização e conflitos ---
-*.sync-conflict-*
-.syncthing/
-.stfolder/
-*.crdownload
-*.part
-
-# --- Ferramentas de AI, CLI e MCP ---
-node_modules/
+# Local Python validation tooling
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
-.tmp/
-*.log
-.mcp-cache/
-.embeddings/
-*.sqlite-wal
-*.sqlite-shm
 
-# --- Backups locais e exportações temporárias ---
-backup/
-backups/
-export/
-exports/
-*.zip
-*.tar.gz
+# Obsidian is an optional local viewer; its settings are not canonical data
+.obsidian/
 
-# --- Anexos pesados: descomenta se não quiseres versionar mídia grande ---
-# *.mp4
-# *.mov
-# *.iso
+# Engcrate's generated, rebuildable local state
+.engcrate/index.sqlite
+.engcrate/index.sqlite-*
+.engcrate/cache/
