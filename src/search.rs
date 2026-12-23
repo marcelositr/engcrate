@@ -506,7 +506,7 @@ fn collect_search_documents(
 
     let mut warnings = validation.errors;
     warnings.extend(validation.warnings);
-    let scan_complete = walk_error.is_none();
+    let mut scan_complete = walk_error.is_none();
     if let Some(error) = walk_error {
         warnings.push(format!(
             "Markdown traversal was incomplete; search results may omit unreadable directories: {error}"
@@ -571,8 +571,9 @@ fn collect_search_documents(
             }
             Err(error) => {
                 skipped_documents += 1;
+                scan_complete = false;
                 warnings.push(format!(
-                    "{}: cannot inspect Markdown metadata ({error}); file was skipped",
+                    "{}: cannot inspect Markdown metadata ({error}); file was skipped and prior indexed content was retained",
                     path.display()
                 ));
                 continue;
@@ -602,8 +603,9 @@ fn collect_search_documents(
             Ok(text) => text,
             Err(error) => {
                 skipped_documents += 1;
+                scan_complete = false;
                 warnings.push(format!(
-                    "{}: cannot read Markdown for search ({error}); file was skipped",
+                    "{}: cannot read Markdown for search ({error}); file was skipped and prior indexed content was retained",
                     path.display()
                 ));
                 continue;
