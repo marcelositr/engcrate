@@ -1093,6 +1093,21 @@ fn walk_markdown(
             if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") {
                 continue;
             }
+            if dir == root {
+                let canonical_root = root.canonicalize().map_err(|e| {
+                    format!("{}: cannot resolve instance root: {e}", root.display())
+                })?;
+                let canonical_entry = path.canonicalize().map_err(|e| {
+                    format!("{}: cannot resolve managed root directory: {e}", path.display())
+                })?;
+                if canonical_entry.parent() != Some(canonical_root.as_path()) {
+                    report.errors.push(format!(
+                        "{}: managed root directory does not resolve to a direct child of the instance; restore a regular directory",
+                        path.display()
+                    ));
+                    continue;
+                }
+            }
             validate_managed_directory(root, &path, report);
             if matches!(name, ".engcrate" | ".obsidian" | ".git" | "templates") {
                 continue;
@@ -1149,6 +1164,23 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
     if !metadata.is_dir() {
         report.errors.push(format!(
             "{}: attachments path is reserved for a directory; move or rename this file",
+            attachments.display()
+        ));
+        return Ok(());
+    }
+    let canonical_attachments = match attachments.canonicalize() {
+        Ok(path) => path,
+        Err(error) => {
+            report.errors.push(format!(
+                "{}: cannot resolve attachments directory ({error}); repair the directory",
+                attachments.display()
+            ));
+            return Ok(());
+        }
+    };
+    if canonical_attachments.parent() != Some(canonical_root.as_path()) {
+        report.errors.push(format!(
+            "{}: attachments directory does not resolve to a direct child of the instance; restore a regular attachments/ directory",
             attachments.display()
         ));
         return Ok(());
