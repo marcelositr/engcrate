@@ -48,6 +48,22 @@ Links que não sejam Markdown precisam apontar para dentro de `attachments/`. No
 
 A detecção de segredo é heurística. Identifica atribuições comuns de credenciais, alguns prefixos de tokens e marcadores de chave privada. Os achados são avisos, salvo em modo estrito. O diagnóstico nunca imprime os bytes encontrados.
 
+## Medições de qualidade e desempenho da busca
+
+Execute a avaliação do corpus fictício versionado:
+
+```sh
+cargo test --lib search::tests::versioned_fictional_corpus_meets_recall_at_ten_target -- --nocapture
+```
+
+Execute o benchmark ignorado com 10 mil notas sintéticas:
+
+```sh
+cargo test --test search_e2e manual_benchmark_search_with_ten_thousand_notes -- --ignored --nocapture
+```
+
+O benchmark cria 10 mil capturas Markdown fictícias, mede a geração do corpus e a construção inicial do índice, depois executa nove buscas idênticas e informa latência p50 e p95. Ele registra as medições, sem inventar um limite de latência não aprovado. O relatório final da Fase 3 registra a saída real do Linux e o ambiente de medição.
+
 ## Comportamento do índice derivado e decisão de dependência
 
 - O único arquivo de índice é `.engcrate/index.sqlite`. É metadado gerado, ignorado pelo Git do template da instância e nunca contém a única cópia do conteúdo do usuário.
