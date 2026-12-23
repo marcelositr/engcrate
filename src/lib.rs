@@ -98,9 +98,15 @@ pub fn parse_frontmatter(input: &str, path: &Path) -> Result<ParsedDocument, Str
     if !metadata.is_object() {
         return Err(format!("{}: frontmatter must be a YAML mapping; use key: value fields", path.display()));
     }
+    let mut body_start = body_start.unwrap_or(input.len());
+    if input[body_start..].starts_with("\r\n") {
+        body_start += 2;
+    } else if input[body_start..].starts_with('\n') {
+        body_start += 1;
+    }
     Ok(ParsedDocument {
         metadata,
-        body: input[body_start.unwrap_or(input.len())..].to_string(),
+        body: input[body_start..].to_string(),
     })
 }
 
