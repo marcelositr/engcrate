@@ -825,3 +825,29 @@ fn doctor_reports_missing_registry_even_when_ancestor_marker_resolves() {
         .unwrap()
         .contains("instance register"));
 }
+
+
+#[test]
+fn doctor_reports_missing_required_instance_directory_with_correction() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    std::fs::remove_dir_all(vault.join("templates")).unwrap();
+
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+    assert_eq!(report["healthy"], false);
+    assert_eq!(report["resolution"]["resolved"], true);
+    assert_eq!(report["resolution"]["layout_valid"], false);
+    assert!(report["resolution"]["layout_problems"][0]
+        .as_str()
+        .unwrap()
+        .contains("templates"));
+}
