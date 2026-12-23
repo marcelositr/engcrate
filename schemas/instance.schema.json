@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:engcrate:schema:instance:v1",
+  "title": "Engcrate instance metadata",
+  "description": "Stored at <instance-root>/.engcrate/instance.json. The file's location identifies the instance root; it deliberately contains no machine-specific absolute path so the instance remains portable.",
+  "type": "object",
+  "required": ["format_version", "instance_id", "created_at"],
+  "properties": {
+    "format_version": { "const": 1 },
+    "instance_id": { "type": "string", "format": "uuid" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "preferred_language": { "type": "string", "minLength": 2 }
+  },
+  "additionalProperties": false
+}
