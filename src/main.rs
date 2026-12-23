@@ -314,9 +314,12 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
                 ));
                 continue;
             }
-            if !kind.is_file()
-                || path.extension().and_then(|ext| ext.to_str()) != Some("md")
-            {
+            let is_markdown = path
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .map(|extension| extension.eq_ignore_ascii_case("md"))
+                .unwrap_or(false);
+            if !kind.is_file() || !is_markdown {
                 continue;
             }
             let content = fs::read_to_string(&path)
@@ -533,7 +536,8 @@ fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Resul
         fs::create_dir_all(&notes_dir)
             .map_err(|e| format!("{}: cannot create notes directory: {e}", notes_dir.display()))?;
     }
-    let title = title_from_slug(&slug);
+    let title = first_nonempty_line(&body)
+        .ok_or_else(|| "project note body is empty; provide at least one non-empty line".to_string())?;
     let content = new_document("project-note", &title, Some(&project), None, &body)?;
     let path = notes_dir.join(format!("{slug}.md"));
     atomic_write(&path, content.as_bytes(), false)?;
@@ -963,7 +967,25 @@ fn main_result() -> Result<(), String> {
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
-            let report = validate_instance(&instance.root, strict)?;
+            let report = match validate_instance(&instance.root, strict) {
+                Ok(report) => report,
+                Err(error) => {
+                    if json_output {
+                        println!(
+                            "{}",
+                            json!({
+                                "checked_files": 0,
+                                "errors": [error],
+                                "warnings": [],
+                                "valid": false
+                            })
+                        );
+                    } else {
+                        println!("error: {error}");
+                    }
+                    return Err("validation could not complete; correct the reported filesystem or instance problem and run validate again".to_string());
+                }
+            };
             let failed = !report.errors.is_empty();
             print_validation(&report, json_output);
             if failed {
