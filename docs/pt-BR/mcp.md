@@ -58,7 +58,7 @@ Não há ferramentas de recursos, prompts, shell, rede, leitura arbitrária, esc
 
 Todo arquivo solicitado é resolvido relativamente à única instância ativa. O servidor canonicaliza a raiz ativa e o destino, resolve symlinks e então confere se o destino permanece dentro da raiz. O destino resolvido também precisa continuar em um diretório Markdown gerenciado permitido.
 
-`read_note.path` aceita somente Markdown em `inbox/`, `projects/<slug>/state.md`, `projects/<slug>/decisions/`, `projects/<slug>/notes/`, `reference/maps/` ou `archive/`. Rejeita:
+`read_note.path` aceita somente Markdown em `inbox/`, `projects/<slug>/state.md`, `projects/<slug>/decisions/`, `projects/<slug>/notes/`, `reference/` (incluindo `reference/maps/`) ou `archive/`. Rejeita:
 - caminhos absolutos, prefixos de raiz, componentes `.` e `..`;
 - caminhos com unidade Windows, UNC, separadores invertidos e dois-pontos de alternate data stream;
 - formas de caminho codificadas em percent-encoding (qualquer sinal `%` é rejeitado, sem decodificação);
@@ -73,6 +73,7 @@ Os limites são aplicados pelo código, não são apenas valores documentados.
 | Operação | Limite rígido |
 |---|---:|
 | Linha JSON-RPC recebida por stdio | 1 MiB |
+| Marcador da instância (`.engcrate/instance.json`) | 64 KiB |
 | Leitura de uma nota | 64 KiB |
 | Varredura da busca | 500 arquivos Markdown, 64 KiB por arquivo, 8 MiB no total |
 | Resultados da busca | 20 |
