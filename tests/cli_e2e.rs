@@ -323,7 +323,10 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     let parsed_note = engcrate::parse_frontmatter(&note_text, &note_path).unwrap();
     assert_eq!(parsed_note.metadata["type"], "project-note");
     assert_eq!(parsed_note.metadata["project"], "orbit-ledger");
-    assert_eq!(parsed_note.metadata["title"], "Fictitious Meeting");
+    assert_eq!(
+        parsed_note.metadata["title"],
+        "Context recorded for a fictional project."
+    );
     assert_eq!(parsed_note.body, "Context recorded for a fictional project.\nA second line.\n");
 
     let duplicate = run_with_stdin(
