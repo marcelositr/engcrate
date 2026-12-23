@@ -214,7 +214,7 @@ fn main_result() -> Result<(), String> {
                 let cwd = env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
                 let resolved = resolve_instance(explicit_instance.as_deref(), &cwd)?;
                 if json_output {
-                    println!("{}", json!({"instance_id":resolved.marker.instance_id,"path":resolved.root,"source":resolved.source}));
+                    println!("{}", json!({"instance_id":resolved.marker.instance_id,"path":resolved.root.to_string_lossy().to_string(),"source":resolved.source}));
                 } else {
                     println!("{} ({})", resolved.root.display(), resolved.marker.instance_id);
                     println!("Selected by: {}", resolved.source);
@@ -228,7 +228,7 @@ fn main_result() -> Result<(), String> {
             match resolve_instance(explicit_instance.as_deref(), &cwd) {
                 Ok(instance) => {
                     if json_output {
-                        println!("{}", json!({"registry_path":config,"instance_id":instance.marker.instance_id,"instance_path":instance.root,"selected_by":instance.source,"healthy":true}));
+                        println!("{}", json!({"registry_path":config.to_string_lossy().to_string(),"instance_id":instance.marker.instance_id,"instance_path":instance.root.to_string_lossy().to_string(),"selected_by":instance.source,"healthy":true}));
                     } else {
                         println!("Registry: {}", config.display());
                         println!("Instance: {}", instance.root.display());
@@ -239,7 +239,7 @@ fn main_result() -> Result<(), String> {
                 }
                 Err(error) => {
                     if json_output {
-                        println!("{}", json!({"registry_path":config,"instance":null,"healthy":false,"error":error}));
+                        println!("{}", json!({"registry_path":config.to_string_lossy().to_string(),"instance":null,"healthy":false,"error":error}));
                     } else {
                         println!("Registry: {}", config.display());
                         println!("Instance: not resolved");
