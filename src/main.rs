@@ -1390,6 +1390,7 @@ fn main_result() -> Result<(), String> {
                             "{}",
                             json!({
                                 "query": query,
+                                "index_schema_version": search::INDEX_SCHEMA_VERSION,
                                 "project": project_filter,
                                 "type": type_filter,
                                 "limit": limit,
@@ -1517,6 +1518,24 @@ fn main_result() -> Result<(), String> {
                     println!("warning: {warning}");
                 }
             }
+        }
+        "index" => {
+            let error = "usage: engcrate index rebuild [--json]".to_string();
+            if json_output {
+                println!(
+                    "{}",
+                    json!({
+                        "index_path": ".engcrate/index.sqlite",
+                        "index_schema_version": search::INDEX_SCHEMA_VERSION,
+                        "indexed_documents": 0,
+                        "skipped_documents": 0,
+                        "warnings": [],
+                        "error": error,
+                        "suggested_action": "Use the supported subcommand: engcrate index rebuild [--json]."
+                    })
+                );
+            }
+            return Err(error);
         }
         "doctor" => {
             let cwd =
