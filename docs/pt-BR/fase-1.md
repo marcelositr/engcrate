@@ -34,7 +34,7 @@ O teste E2E cria uma instância e configuração temporárias isoladas. Ele perc
 
 - Testes locais: não executados. O ambiente de execução usado aqui não possui `rustc` nem `cargo`.
 - Run #119 (Ubuntu/Windows): rustfmt passou e os alvos Rust compilaram. Nove testes unitários passaram no Ubuntu e oito no Windows (o teste específico de symlink roda somente em Unix). No E2E, dois testes passaram e um falhou porque o teste escolheu o `.gitkeep` da inbox em vez de uma captura Markdown. O teste foi corrigido para filtrar arquivos `.md`.
-- Run #119 não chegou ao build release, cargo install, aceitação do binário instalado nem à validação Python da Fase 0. macOS ainda estava na fila.
+- Run #119 não chegou ao build release, cargo install, aceitação do binário instalado nem à validação Python da Fase 0. o job macOS falhou sem logs.
 - Run #148, já com suporte a editor, terminou como falha sem logs ou saída de etapas. O head atual não tem CI concluída.
 - Portanto, não há suíte completa aprovada, resultado de instalação ou matriz verde nas três plataformas. A CI #23 da Fase 0 não comprova a Fase 1.
 
