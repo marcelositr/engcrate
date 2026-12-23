@@ -326,6 +326,11 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
                 .map_err(|e| format!("{}: cannot read capture: {e}", path.display()))?;
             match parse_frontmatter(&content, &path) {
                 Ok(document) => {
+                    let schema_errors = validate_document(&document, &path);
+                    if !schema_errors.is_empty() {
+                        warnings.extend(schema_errors);
+                        continue;
+                    }
                     if document.metadata["type"] != "capture" {
                         warnings.push(format!(
                             "{}: inbox Markdown is not type capture; move it to its correct content directory",
