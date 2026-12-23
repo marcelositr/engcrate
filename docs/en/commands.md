@@ -51,6 +51,22 @@ Non-Markdown links must resolve under `attachments/`. Attachment file and direct
 
 Secret scanning is heuristic. It recognizes common credential assignments, selected token prefixes and private-key markers. Findings are warnings unless strict mode is enabled. The diagnostic never prints matched bytes.
 
+## Search-quality and performance measurements
+
+Run the versioned fictitious corpus evaluation:
+
+```sh
+cargo test --lib search::tests::versioned_fictional_corpus_meets_recall_at_ten_target -- --nocapture
+```
+
+Run the ignored 10,000-note synthetic benchmark:
+
+```sh
+cargo test --test search_e2e manual_benchmark_search_with_ten_thousand_notes -- --ignored --nocapture
+```
+
+The benchmark creates 10,000 fictional Markdown captures, measures corpus generation and initial index construction, then executes nine identical searches and reports p50 and p95 latency. It reports measurements only; it does not assert an invented latency threshold. The final Phase 3 report records the actual Linux output and the measurement environment.
+
 ## Derived index behavior and dependency decision
 
 - The only index file is `.engcrate/index.sqlite`. It is generated metadata, ignored by the instance Git template, and never contains the only copy of user content.
