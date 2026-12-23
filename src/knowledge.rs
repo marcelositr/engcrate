@@ -312,8 +312,17 @@ pub fn ensure_validation_budget(root: &Path) -> Result<(), String> {
     let mut files = Vec::new();
     for directory in ["inbox", "projects", "reference", "archive"] {
         let path = canonical_root.join(directory);
-        if path.is_dir() {
-            collect_managed_markdown(&canonical_root, &path, &mut files)?;
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {
+                let canonical = path.canonicalize().map_err(|error| format!("cannot resolve managed directory: {error}"))?;
+                if !canonical.starts_with(&canonical_root) {
+                    return Err(format!("managed directory '{directory}' resolves outside the active instance"));
+                }
+                collect_managed_markdown(&canonical_root, &canonical, &mut files)?;
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("cannot inspect managed directory '{directory}': {error}")),
         }
     }
     let mut total = 0u64;
