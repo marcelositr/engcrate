@@ -429,6 +429,12 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
             .as_str()
             .unwrap_or("")
             .cmp(left["created_at"].as_str().unwrap_or(""))
+            .then_with(|| {
+                left["path"]
+                    .as_str()
+                    .unwrap_or("")
+                    .cmp(right["path"].as_str().unwrap_or(""))
+            })
     });
     captures.truncate(10);
 
@@ -522,6 +528,8 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
             .unwrap_or("")
             .cmp(right["slug"].as_str().unwrap_or(""))
     });
+    warnings.sort();
+    warnings.dedup();
     Ok(json!({
         "captures": captures,
         "active_projects": projects,
@@ -885,8 +893,14 @@ fn main_result() -> Result<(), String> {
     }
     let accepts_json = matches!(
         command_name.as_str(),
-        "today" | "project" | "validate" | "doctor" | "instance" | "version"
-    );
+        "today" | "validate" | "doctor" | "version"
+    ) || (command_name == "project"
+        && args.get(1).map(String::as_str) == Some("status"))
+        || (command_name == "instance"
+            && matches!(
+                args.get(1).map(String::as_str),
+                Some("list") | Some("current")
+            ));
     let json_output = accepts_json && args.iter().any(|a| a == "--json");
     let strict = command_name == "validate" && args.iter().any(|a| a == "--strict");
     if accepts_json {
