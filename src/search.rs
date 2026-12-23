@@ -635,13 +635,15 @@ fn collect_search_documents(
 
         let text = match read_budget {
             Some((_, maximum_total, maximum_file)) => {
-                let text = read_bounded_text(&path, maximum_file)?;
-                total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
-                if total_bytes_read > maximum_total {
+                let remaining = maximum_total.saturating_sub(total_bytes_read);
+                let read_limit = maximum_file.min(remaining);
+                if metadata.len() > read_limit {
                     return Err(format!(
                         "instance exceeds the MCP search read budget of {maximum_total} bytes"
                     ));
                 }
+                let text = read_bounded_text(&path, read_limit)?;
+                total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
                 text
             }
             None => match fs::read_to_string(&path) {
