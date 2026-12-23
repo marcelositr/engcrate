@@ -59,10 +59,10 @@ cargo test --lib search::tests::versioned_fictional_corpus_meets_recall_at_ten_t
 Execute o benchmark ignorado com 10 mil notas sintéticas:
 
 ```sh
-cargo test --test search_e2e manual_benchmark_search_with_ten_thousand_notes -- --ignored --nocapture
+ENGCRATE_BENCH_BIN="$PWD/target/release/engcrate" cargo test --test search_e2e manual_benchmark_search_with_ten_thousand_notes -- --ignored --nocapture
 ```
 
-O benchmark cria 10 mil capturas Markdown fictícias, mede a geração do corpus e o comando inicial `engcrate index rebuild`, depois inicia nove processos reais de `engcrate search` e informa latência p50 e p95 de ponta a ponta. A medição inclui inicialização da CLI, resolução da instância, checagem do índice, varredura incremental dos arquivos e consulta FTS5. Ele registra as medições, sem inventar um limite de latência não aprovado. O relatório final da Fase 3 registra a saída real do Linux e o ambiente de medição.
+O benchmark cria 10 mil capturas Markdown fictícias, mede a geração do corpus e o comando inicial `engcrate index rebuild`, depois inicia nove processos reais do `engcrate search` em modo release usando `ENGCRATE_BENCH_BIN` e informa latência p50 e p95 de ponta a ponta. A medição inclui inicialização da CLI, resolução da instância, checagem do índice, varredura incremental dos arquivos e consulta FTS5. Ele registra as medições, sem inventar um limite de latência não aprovado. O relatório final da Fase 3 registra a saída real do Linux e o ambiente de medição.
 
 ## Comportamento do índice derivado e decisão de dependência
 
