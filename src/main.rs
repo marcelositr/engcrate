@@ -179,7 +179,7 @@ fn main_result() -> Result<(), String> {
 
     match args[0].as_str() {
         "init" => {
-            let path = args.get(1).map(PathBuf::from).unwrap_or(env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?);
+            let path = args.get(1).map(|value| PathBuf::from(value.as_str())).unwrap_or(env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?);
             let marker = init_instance(&path)?;
             println!("Initialized Engcrate instance at {}", path.canonicalize().unwrap_or(path).display());
             println!("Instance UUID: {}", marker.instance_id);
@@ -199,14 +199,14 @@ fn main_result() -> Result<(), String> {
                     println!("No registered instances");
                 } else {
                     for entry in &registry.instances {
-                        let active = if registry.active_instance_id.as_deref() == Some(&entry.instance_id) { " [default]" } else { "" };
+                        let active = if registry.active_instance_id.as_deref() == Some(entry.instance_id.as_str()) { " [default]" } else { "" };
                         println!("{}  {}  {}{}", entry.instance_id, entry.path, entry.label.as_deref().unwrap_or(""), active);
                     }
                 }
             }
             Some("use") => {
                 let id = args.get(2).ok_or_else(|| "usage: engcrate instance use <UUID>".to_string())?;
-                let resolved = resolve_instance(Some(id), &env::current_dir().map_err(|e| e.to_string())?)?;
+                let resolved = resolve_instance(Some(id.as_str()), &env::current_dir().map_err(|e| e.to_string())?)?;
                 let mut registry = load_registry()?;
                 registry.active_instance_id = Some(resolved.marker.instance_id.clone());
                 save_registry(&registry)?;
