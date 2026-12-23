@@ -709,6 +709,7 @@ fn collect_search_documents(
         });
     }
 
+    let mut warnings = relative_warnings(root, warnings);
     warnings.sort();
     warnings.dedup();
     documents.sort_by(|left, right| left.path.cmp(&right.path));
