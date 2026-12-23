@@ -356,7 +356,7 @@ fn relative_warnings(root: &Path, warnings: Vec<String>) -> Vec<String> {
     let root_prefix = format!("{}{}", root.display(), std::path::MAIN_SEPARATOR);
     warnings
         .into_iter()
-        .map(|warning| warning.replace(&root_prefix, ""))
+        .map(|warning| warning.replace(root_prefix.as_str(), ""))
         .collect()
 }
 
