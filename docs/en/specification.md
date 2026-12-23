@@ -22,17 +22,41 @@ No task manager, auto-classification, automatic Git commit/push, multi-user coll
 ## Platforms and distribution
 Linux, macOS and Windows from beta. Single Rust executable, no runtime installation. GitHub Releases with SHA-256 checksums and `cargo install`; Homebrew and winget after beta. MIT software license; content belongs to its author.
 
-## Instance layout
+## Instance layout and metadata
+An instance is the directory tree rooted at the user's chosen vault directory. Its generated, rebuildable metadata marker is `<instance-root>/.engcrate/instance.json`; the marker's location identifies the root. It contains a UUID `instance_id`, `format_version: 1`, `created_at` and optional `preferred_language`. It must not store an absolute root path, so moving or cloning an instance does not invalidate its identity. The authoritative schema is `schemas/instance.schema.json`.
+
+The machine-local registry is stored outside every instance and outside Git:
+- Linux: `$XDG_CONFIG_HOME/engcrate/instances.json`, falling back to `~/.config/engcrate/instances.json`.
+- macOS: `~/Library/Application Support/Engcrate/instances.json`.
+- Windows: `%APPDATA%\\Engcrate\\instances.json`.
+
+The registry maps each `instance_id` to its current absolute root path and optional human label; it may identify one default `active_instance_id`. Its schema is `schemas/registry.schema.json`. Paths are local machine data and are never synchronized with the vault. A moved instance must be re-registered or have its registry path updated after its marker UUID is verified.
+
+### Active-instance resolution
+Resolve exactly one root using this precedence, stopping at the first valid match:
+1. Explicit `--instance <path-or-uuid>` on the command line. A UUID resolves through the registry; a path must contain a valid marker.
+2. `ENGCRATE_INSTANCE` environment variable, interpreted as a path or registered UUID.
+3. Walk upward from the current working directory and use the nearest ancestor containing `.engcrate/instance.json`.
+4. Use the registry's `active_instance_id`, if it points to a registered path whose marker UUID matches.
+
+If a selected path is missing, invalid, ambiguous or has a UUID mismatch, fail with an actionable error; do not silently fall through to another instance. If no source selects an instance, fail and explain how to register/select one. Never merge, search or query multiple roots in one invocation.
+
+The CLI exposes `instance register <path> [--label <label>]`, `instance list`, `instance use <uuid>` and `instance current`. `init` creates the marker and registers the new instance; it does not silently replace an existing active selection. Registering an existing root verifies its marker before writing the registry. Registry writes are atomic. The user explicitly chooses the default with `instance use`; `--instance` and the environment variable are per-invocation overrides.
+
+## Instance content layout
 `inbox/`, `projects/<slug>/state.md`, `projects/<slug>/decisions/`, `projects/<slug>/notes/`, `reference/maps/`, `archive/`, `attachments/`, `templates/`, `AGENTS.md`, `README.md`. Generated metadata/index lives under reserved `.engcrate/` and is safe to rebuild. `.obsidian/` is ignored by Git and not required.
 
 ## Types and names
 Official types: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`. Stable lowercase ASCII kebab-case filenames; title uses user's language. Relative Markdown links only. Import converts resolvable Obsidian wikilinks and reports unresolved links rather than guessing.
 
+## Capture contract
+Capture is the zero-classification path and is a closed product decision: a new user types only the note text, with no type, project, collection, tags, title or date questions. The CLI generates the YAML frontmatter and destination automatically. It sets `schema_version: 1`, `type: capture`, a generated UUID `id`, UTC RFC3339 `created_at` and `updated_at`, and derives `title` from the first non-empty text line after trimming surrounding whitespace. The body is preserved as typed. The CLI creates a stable kebab-case filename and saves the document under `inbox/`. No classification or metadata prompt may be added to this flow. The complete interaction, from invoking capture to saving the note, must take under one minute for a first-time user. See `docs/en/format.md` and `docs/en/commands.md`.
+
 ## Workflow
 Capture writes to `inbox/` without requiring type/project/collection. Projects are knowledge containers, not task boards. `state.md` is the authoritative current status and next step. Decisions are immutable records; superseding creates a new decision linked to the old one. Notes hold supporting context. No task manager.
 
 ## CLI 1.0 contract
-`init`, `capture`, `today`, `project new`, `project status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `export`, `import`, `upgrade`, `mcp`, `version`. Read/validation commands provide human output and stable `--json`. Errors identify file, line where relevant, cause and correction. Semantics changes require ADR/spec update.
+`init`, `capture`, `today`, `instance register/list/use/current`, `project new`, `project status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `export`, `import`, `upgrade`, `mcp`, `version`. Read/validation commands provide human output and stable `--json`. Errors identify file, line where relevant, cause and correction. Semantics changes require ADR/spec update.
 
 ## Search
 Full-text Portuguese/English, accent-insensitive, SQLite FTS5. Search note text and tags/collections. No embeddings. Index is derived and regenerable. Versioned corpus target recall@10 >= 0.90; document latency on 10,000 notes. Product search implementation is out of Phase 0.
