@@ -731,22 +731,23 @@ pub fn safe_relative_target(
     }
 }
 
-fn markdown_targets(text: &str) -> Vec<String> {
+fn markdown_targets(text: &str) -> Vec<(String, usize)> {
     let mut targets = Vec::new();
-    for line in text.lines() {
+    for (line_index, line) in text.lines().enumerate() {
+        let line_number = line_index + 1;
         let mut rest = line;
         while let Some(start) = rest.find("](") {
             rest = &rest[start + 2..];
             if let Some(after_open) = rest.strip_prefix('<') {
                 if let Some(end) = after_open.find('>') {
-                    targets.push(after_open[..end].to_string());
+                    targets.push((after_open[..end].to_string(), line_number));
                     rest = &after_open[end + 1..];
                     continue;
                 }
             }
             if let Some(end) = rest.find(')') {
                 let raw = rest[..end].trim();
-                targets.push(raw.split_whitespace().next().unwrap_or("").to_string());
+                targets.push((raw.split_whitespace().next().unwrap_or("").to_string(), line_number));
                 rest = &rest[end + 1..];
             } else {
                 break;
@@ -756,16 +757,17 @@ fn markdown_targets(text: &str) -> Vec<String> {
             let destination = destination.trim();
             if destination.starts_with('<') {
                 if let Some(end) = destination[1..].find('>') {
-                    targets.push(destination[1..end + 1].to_string());
+                    targets.push((destination[1..end + 1].to_string(), line_number));
                 }
             } else {
-                targets.push(
+                targets.push((
                     destination
                         .split_whitespace()
                         .next()
                         .unwrap_or("")
                         .to_string(),
-                );
+                    line_number,
+                ));
             }
         }
     }
@@ -867,7 +869,11 @@ mod tests {
         );
         assert_eq!(
             targets,
-            vec!["docs/one.md", "docs/two file.md", "docs/three.md"]
+            vec![
+                ("docs/one.md".to_string(), 1),
+                ("docs/two file.md".to_string(), 2),
+                ("docs/three.md".to_string(), 3),
+            ]
         );
     }
 
