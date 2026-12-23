@@ -809,7 +809,7 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
 
     if components
         .iter()
-        .any(|part| matches!(**part, ".engcrate" | ".obsidian" | ".git"))
+        .any(|part| matches!(*part, ".engcrate" | ".obsidian" | ".git"))
     {
         errors.push(format!(
             "{}: content uses a reserved internal path; move it to inbox/, projects/, reference/ or archive/",
@@ -978,7 +978,7 @@ fn validate_managed_directory(root: &Path, directory: &Path, report: &mut Valida
 
     if components
         .iter()
-        .any(|part| matches!(**part, ".engcrate" | ".obsidian" | ".git" | "templates"))
+        .any(|part| matches!(*part, ".engcrate" | ".obsidian" | ".git" | "templates"))
     {
         report.errors.push(format!(
             "{}: reserved internal directory exists inside managed content; move user files to an approved content directory",
