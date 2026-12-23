@@ -42,6 +42,7 @@ pub struct SearchResult {
 #[derive(Debug, Clone, Serialize)]
 pub struct SearchReport {
     pub query: String,
+    pub index_schema_version: i64,
     pub project: Option<String>,
     #[serde(rename = "type")]
     pub doc_type: Option<String>,
@@ -658,6 +659,7 @@ pub fn run_search(
 
     Ok(SearchReport {
         query: query.to_string(),
+        index_schema_version: INDEX_SCHEMA_VERSION,
         project: project.map(str::to_string),
         doc_type: doc_type.map(str::to_string),
         limit,
