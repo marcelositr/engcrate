@@ -778,12 +778,17 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                     "suggested_action": suggested_action
                 }));
             }
+            let registry_action = if registry_exists {
+                serde_json::Value::Null
+            } else {
+                json!("Run engcrate instance register <PATH> to register the resolved instance in the machine-local registry.")
+            };
             (
                 true,
                 registry.instances.len(),
                 registry.active_instance_id,
                 serde_json::Value::Null,
-                serde_json::Value::Null,
+                registry_action,
                 if registry_exists { "valid" } else { "missing" },
                 entries,
                 problems,
@@ -821,7 +826,7 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                 json!("Run engcrate init <PATH>, or register an existing instance and select it with engcrate instance use <UUID>."),
             ),
         };
-    let healthy = registry_valid && registry_problems.is_empty() && resolved;
+    let healthy = registry_valid && registry_exists && registry_problems.is_empty() && resolved;
     json!({
         "healthy": healthy,
         "registry": {
