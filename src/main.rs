@@ -521,7 +521,9 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
                         "created_at": created_at
                     }));
                 }
-                Err(error) => warnings.push(error),
+                Err(error) => warnings.push(format!(
+                    "{error}; restore valid frontmatter and run engcrate validate"
+                )),
             }
         }
     }
@@ -618,7 +620,9 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
                         "body": document.body
                     }));
                 }
-                Err(error) => warnings.push(error),
+                Err(error) => warnings.push(format!(
+                    "{error}; restore a valid project-state document and run engcrate validate"
+                )),
             }
         }
     }
@@ -1232,7 +1236,8 @@ fn main_result() -> Result<(), String> {
                                 "captures": [],
                                 "active_projects": [],
                                 "warnings": [],
-                                "error": error
+                                "error": error,
+                                "suggested_action": "Run engcrate instance current to inspect resolution, then select a valid instance with --instance or repair the instance registry."
                             })
                         );
                     }
@@ -1249,7 +1254,8 @@ fn main_result() -> Result<(), String> {
                                 "captures": [],
                                 "active_projects": [],
                                 "warnings": [],
-                                "error": error
+                                "error": error,
+                                "suggested_action": "Run engcrate instance current to inspect resolution, then select a valid instance with --instance or repair the instance registry."
                             })
                         );
                     }
