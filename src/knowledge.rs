@@ -116,6 +116,29 @@ pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
     if !errors.is_empty() {
         return Err(format!("managed note frontmatter is invalid: {}", errors.join("; ")));
     }
+    let relative_path = Path::new(&relative);
+    let parts: Vec<&str> = relative_path.components().filter_map(|component| match component {
+        Component::Normal(value) => value.to_str(),
+        _ => None,
+    }).collect();
+    let expected = match parts.as_slice() {
+        ["inbox", _] => Some("capture"),
+        ["projects", _, "state.md"] => Some("project-state"),
+        ["projects", _, "decisions", _] => Some("decision"),
+        ["projects", _, "notes", _] => Some("project-note"),
+        ["reference", "maps", _] => Some("map"),
+        _ => None,
+    };
+    if let Some(expected_type) = expected {
+        if parsed.metadata["type"].as_str() != Some(expected_type) {
+            return Err(format!("note type does not match its managed location; expected {expected_type}"));
+        }
+    }
+    if parts.first() == Some(&"projects") && parts.len() >= 2
+        && parsed.metadata["project"].as_str() != Some(parts[1])
+    {
+        return Err("note frontmatter project does not match its managed project directory".to_string());
+    }
     Ok(json!({
         "path": relative,
         "title": parsed.metadata["title"],
@@ -130,7 +153,16 @@ pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
 
 pub fn read_project_state(root: &Path, project: &str) -> Result<Value, String> {
     valid_slug(project, "project")?;
-    read_note(root, &format!("projects/{project}/state.md"))
+    let note = read_note(root, &format!("projects/{project}/state.md"))?;
+    if note["type"] != "project-state" || note["project"].as_str() != Some(project) {
+        return Err("project state frontmatter does not match the requested project".to_string());
+    }
+    Ok(json!({
+        "project":project,
+        "path":note["path"],
+        "title":note["title"],
+        "body":note["body"]
+    }))
 }
 
 fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, String> {
@@ -245,7 +277,11 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
 pub fn read_decision(root: &Path, project: &str, decision: &str) -> Result<Value, String> {
     valid_slug(project, "project")?;
     valid_slug(decision, "decision")?;
-    read_note(root, &format!("projects/{project}/decisions/{decision}.md"))
+    let note = read_note(root, &format!("projects/{project}/decisions/{decision}.md"))?;
+    if note["type"] != "decision" || note["project"].as_str() != Some(project) {
+        return Err("decision frontmatter does not match the requested project and decision location".to_string());
+    }
+    Ok(note)
 }
 
 fn collect_managed_markdown(root: &Path, directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
