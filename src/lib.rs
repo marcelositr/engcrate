@@ -372,6 +372,9 @@ pub fn safe_relative_target(root: &Path, source: &Path, target: &str) -> Result<
     if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("http://")
         || trimmed.starts_with("https://") || trimmed.starts_with("mailto:") || trimmed.starts_with("data:")
     { return Ok(None); }
+    if trimmed.starts_with("file:") {
+        return Err(format!("{}: file URI '{}' is machine-specific; replace it with a relative link inside the instance", source.display(), target));
+    }
     let link = trimmed.trim_matches('<').trim_matches('>');
     let link = link.split('#').next().unwrap_or(link).split('?').next().unwrap_or(link);
     if link.is_empty() { return Ok(None); }
