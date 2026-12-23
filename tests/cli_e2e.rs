@@ -200,7 +200,7 @@ fn instance_commands_register_list_use_and_show_current() {
     let id = marker["instance_id"].as_str().unwrap();
 
     let register = run(
-        bin,
+        &bin,
         temp.path(),
         &config,
         &[
