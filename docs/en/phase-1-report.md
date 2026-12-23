@@ -44,9 +44,13 @@ The CLI integration test creates its own temporary instance and isolated machine
 ## Actual test and CI results
 
 - Local Rust execution: **not run**. The execution environment used for this work has no `rustc` or `cargo`.
-- GitHub Actions run #66: Ubuntu and Windows failed at the strict rustfmt check; macOS remained queued when last inspected. The test, build, binary smoke and Phase 0 revalidation steps were skipped on the failed jobs. I applied the exact rustfmt diff from that run to src/lib.rs, src/main.rs and tests/cli_e2e.rs, then restored the strict formatting-only check. No follow-up run is attached to the updated branch head. Therefore no test/build result is available for any platform. The workflow supports manual dispatch from the Actions page on branch phase-1-template-core.
-- No passing test count, build result, binary smoke output, or platform artifact is claimed.
-- Phase 0 validation evidence remains valid only for Phase 0: [run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021). It is not evidence that the Phase 1 Rust code compiles.
+- [Run #66](https://github.com/marcelositr/engcrate/actions/runs/51399451978) was an earlier rustfmt-only failure. Its formatting differences were applied and the strict check subsequently passed in run #119.
+- [Run #119](https://github.com/marcelositr/engcrate/actions/runs/51401856373): Ubuntu and Windows passed rustfmt and compiled the Rust test targets. Nine library unit tests passed on Ubuntu and eight on Windows (the symlink-specific test is Unix-only). The CLI E2E target ran three tests on each platform: two passed and one failed because the test selected `inbox/.gitkeep` instead of a Markdown capture. The test was corrected to select only `.md` files.
+- Run #119 did not reach release build, `cargo install`, installed-binary acceptance or Phase 0 Python revalidation. The macOS job failed without logs.
+- [Run #148](https://github.com/marcelositr/engcrate/actions/runs/51403160445), which included the editor implementation, failed without job logs or step output. The current branch head has no completed CI run.
+- The [Ubuntu evidence artifact](https://github.com/marcelositr/engcrate/actions/runs/51401856373/artifacts/17690409616) contains the generated `Cargo.lock` and test output. The lockfile has not been committed to the branch.
+- No complete test suite, release build, install smoke or three-platform pass is claimed. The workflow supports manual dispatch from the Actions page on branch `phase-1-template-core`.
+- Phase 0 validation evidence remains valid only for Phase 0: [run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021). It is not evidence that the Phase 1 Rust code passes.
 
 ## Acceptance checklist
 
