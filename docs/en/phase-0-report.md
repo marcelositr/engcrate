@@ -27,11 +27,11 @@ The repository has not yet had schema/fixture validation or platform spike execu
 - [x] Fictitious examples cover all eight content types.
 - [x] Pre-beta name actions documented: crates.io reservation and manual .com.br check.
 - [x] Spike and 3-OS CI workflow authored.
-- [ ] Validate schemas and fixtures with a real validator.
-- [ ] Linux FTS5 run passes.
-- [ ] macOS FTS5 run passes.
-- [ ] Windows FTS5 run passes.
-- [ ] CI artifacts linked as evidence.
+- [x] Validate schemas and fixtures with jsonschema + PyYAML in CI.
+- [x] Linux FTS5 run passes.
+- [x] macOS FTS5 run passes.
+- [x] Windows FTS5 run passes.
+- [x] CI artifacts linked as evidence.
 
 ## Decisions and rationale
 - `rusqlite` + bundled SQLite selected only for the spike to avoid depending on host SQLite compile flags; production dependency remains unapproved.
@@ -53,3 +53,32 @@ This report must be updated with actual CI run IDs, conclusions and artifact URL
 - Runs 1 and 2 on the initial spike source failed at the formatting gate on all three operating systems. The captured logs showed rustfmt-only diffs; the FTS5 compile/runtime step was skipped, so these runs provide no evidence about FTS5 availability.
 - The spike source was reformatted and the assertion retained in commit `4bbda68`. A fresh push-triggered matrix run is required before claiming platform support.
 - Do not treat failed runs as product failures or hide them; the failure and corrective commit are retained in history.
+
+
+## Final validation evidence
+
+Successful full matrix: [GitHub Actions run #13](https://github.com/marcelositr/engcrate/actions/runs/51393045771), head `12a03ab30ad5a0fe26910b4b2ea916d37f53734c`. All three jobs completed successfully. The run validates the final schema/fixture/link set and executes the same FTS5 smoke and unit test on each OS. The only subsequent source change before the report was the repository .gitignore cleanup; it does not touch the spike, schemas, fixtures or validator.
+
+Validator output on each platform:
+```text
+Validated 8 Markdown fixtures against schemas/document.schema.json
+Validated instance metadata against schemas/instance.schema.json
+Resolved 2 relative Markdown links inside the fixture root
+```
+
+FTS5 smoke output on Linux, macOS and Windows:
+```text
+SQLite FTS5 available: yes
+Accent-insensitive Portuguese query: PASS
+English full-text query: PASS
+SQLite version: 3.46.0
+```
+
+The Rust test result on each platform was `1 passed; 0 failed`. Formatting check passed on all three platforms. The matrix used Rust stable and rusqlite 0.32.1 with bundled SQLite.
+
+Artifacts (run #13):
+- Linux: [fts5-evidence-ubuntu-latest](https://github.com/marcelositr/engcrate/actions/runs/51393045771/artifacts/17687472530)
+- macOS: [fts5-evidence-macos-latest](https://github.com/marcelositr/engcrate/actions/runs/51393045771/artifacts/17686749214)
+- Windows: [fts5-evidence-windows-latest](https://github.com/marcelositr/engcrate/actions/runs/51393045771/artifacts/17687988563)
+
+Earlier failures remain in workflow history: initial runs exposed rustfmt differences, then fixture validation caught an incorrect relative link. Both were corrected and the full matrix subsequently passed. The successful run is not inferred from workflow configuration; the job conclusions and captured logs were inspected.
