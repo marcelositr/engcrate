@@ -636,6 +636,7 @@ fn collect_search_documents(
 fn sync_index(
     connection: &mut Connection,
     documents: &[SearchDocument],
+    valid_paths: &HashSet<String>,
     force_rebuild: bool,
 ) -> Result<SyncStats, String> {
     let transaction = connection
@@ -652,25 +653,52 @@ fn sync_index(
             .map_err(|error| format!("cannot clear search document metadata: {error}"))?;
     }
 
-    let mut current_paths = HashSet::with_capacity(documents.len());
     for document in documents {
-        current_paths.insert(document.path.as_str());
-        let existing: Option<(i64, String)> = transaction
+        let existing: Option<(i64, String, i64, i64, String)> = transaction
             .query_row(
-                "SELECT id, fingerprint FROM documents WHERE path = ?1",
+                "SELECT id, fingerprint, modified_ns, byte_len, warnings
+                 FROM documents WHERE path = ?1",
                 [&document.path],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
             )
             .optional()
             .map_err(|error| format!("cannot inspect indexed document: {error}"))?;
 
         let row_id = match existing {
-            Some((_row_id, old_fingerprint))
-                if old_fingerprint == document.fingerprint && !force_rebuild =>
+            Some((row_id, old_fingerprint, old_modified, old_length, old_warnings))
+                if old_fingerprint == document.fingerprint =>
             {
+                if old_modified != document.modified_ns
+                    || old_length != document.byte_len
+                    || old_warnings != document.warnings_json
+                {
+                    transaction
+                        .execute(
+                            "UPDATE documents
+                             SET modified_ns = ?1, byte_len = ?2, warnings = ?3
+                             WHERE id = ?4",
+                            params![
+                                document.modified_ns,
+                                document.byte_len,
+                                document.warnings_json,
+                                row_id
+                            ],
+                        )
+                        .map_err(|error| {
+                            format!("cannot update indexed document metadata: {error}")
+                        })?;
+                }
                 continue;
             }
-            Some((row_id, _)) => {
+            Some((row_id, _, _, _, _)) => {
                 transaction
                     .execute("DELETE FROM documents_fts WHERE rowid = ?1", [row_id])
                     .map_err(|error| format!("cannot remove stale FTS row: {error}"))?;
@@ -678,8 +706,9 @@ fn sync_index(
                     .execute(
                         "UPDATE documents
                          SET title = ?1, body = ?2, tags = ?3, project = ?4,
-                             doc_type = ?5, fingerprint = ?6
-                         WHERE id = ?7",
+                             doc_type = ?5, fingerprint = ?6, modified_ns = ?7,
+                             byte_len = ?8, warnings = ?9
+                         WHERE id = ?10",
                         params![
                             document.title,
                             document.body,
@@ -687,6 +716,9 @@ fn sync_index(
                             document.project,
                             document.doc_type,
                             document.fingerprint,
+                            document.modified_ns,
+                            document.byte_len,
+                            document.warnings_json,
                             row_id
                         ],
                     )
@@ -698,8 +730,9 @@ fn sync_index(
                 transaction
                     .execute(
                         "INSERT INTO documents
-                         (path, title, body, tags, project, doc_type, fingerprint)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                         (path, title, body, tags, project, doc_type, fingerprint,
+                          modified_ns, byte_len, warnings)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                         params![
                             document.path,
                             document.title,
@@ -707,7 +740,10 @@ fn sync_index(
                             document.tags,
                             document.project,
                             document.doc_type,
-                            document.fingerprint
+                            document.fingerprint,
+                            document.modified_ns,
+                            document.byte_len,
+                            document.warnings_json
                         ],
                     )
                     .map_err(|error| format!("cannot add indexed document: {error}"))?;
@@ -743,7 +779,7 @@ fn sync_index(
     };
 
     for (row_id, path) in indexed_rows {
-        if !current_paths.contains(path.as_str()) {
+        if !valid_paths.contains(&path) {
             transaction
                 .execute("DELETE FROM documents_fts WHERE rowid = ?1", [row_id])
                 .map_err(|error| format!("cannot remove deleted document from FTS5: {error}"))?;
