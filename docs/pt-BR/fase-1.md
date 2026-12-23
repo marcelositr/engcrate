@@ -1,28 +1,88 @@
 # Fase 1 — template e núcleo
 
-Escopo desta entrega: template completo de instância, núcleo Rust para frontmatter/schemas/escrita atômica/slugs/links confinados, comandos de captura/projeto/decisão/validação/diagnóstico/instâncias, testes e CI multiplataforma.
+**Estado: NÃO PRONTA PARA AUDITORIA.**
 
-## Comandos entregues
+O código, o template, a documentação e os testes foram adicionados à branch `phase-1-template-core`. Ainda não há execução observada de build, testes Rust ou CI Linux/macOS/Windows para essa branch. Não fazer merge do PR #2.
 
-A sintaxe e o comportamento estão em comandos.md. A especificação normativa completa da Fase 0 continua em docs/en/ e sua lista de traduções pré-beta não é substituída por este resumo.
+## Entregas no branch
 
-## Estrutura do template
+- Template completo em `instance-template/`: README, AGENTS.md, .gitignore, estrutura de diretórios e oito modelos oficiais.
+- Núcleo Rust: parser de frontmatter YAML, validação pelos schemas da Fase 0, UUID, datas UTC RFC3339, slug kebab-case, escrita com arquivo temporário no mesmo diretório, registry local e resolução de instâncias.
+- Resolução de links Markdown relativos com verificação de traversal, canonicalização e bloqueio de symlink para fora da raiz.
+- Comandos: `init`, `capture`, `project new`, `decision new`, `validate`, `doctor` básico e `instance register/list/use/current`.
+- Testes unitários, golden, fixture válida/inválida e integração da CLI em diretório temporário.
+- Documentação dos comandos em inglês e equivalente em português.
+- Workflow CI para Linux, macOS e Windows.
 
-O diretório instance-template/ é a fonte dos arquivos copiados por init:
-- README.md e AGENTS.md.
-- .gitignore ignora .obsidian/ e estado gerado em .engcrate/.
-- inbox/, projects/, reference/maps/, archive/ e attachments/.
-- Oito modelos Markdown em templates/, um para cada tipo oficial.
+## Como testar
 
-## Núcleo
+Com Rust 1.85 ou superior, na raiz do repositório:
 
-- Parser YAML frontmatter com preservação do corpo Markdown.
-- Validação JSON Schema Draft 2020-12 usando os três schemas aprovados na Fase 0.
-- Escrita por arquivo temporário no mesmo diretório e persistência atômica.
-- Slug kebab-case ASCII com dobra dos acentos portugueses mais comuns.
-- Resolução de links relativos com normalização, canonicalização e bloqueio de saída da raiz, inclusive por symlink.
-- Registry local conforme os caminhos por sistema operacional da Fase 0.
+```sh
+cargo fmt --all -- --check
+cargo test --all-targets -- --nocapture
+cargo build --release
+./target/release/engcrate --help
+```
 
-## Fora do escopo mantido
+No Windows, o binário fica em `target/release/engcrate.exe`.
 
-Busca/FTS5 de produto, MCP, importação, exportação, upgrade, embeddings, escrita por agente, sincronização própria, tarefas e telemetria.
+O teste E2E cria uma instância e configuração temporárias isoladas. Ele percorre init, captura, criação de projeto, decisão, validação e comandos de registro/seleção sem tocar na configuração real do usuário.
+
+## Resultados reais disponíveis
+
+- Testes locais: não executados. O ambiente de execução usado aqui não possui `rustc` nem `cargo`.
+- CI: o workflow foi criado, mas não há run associado ao head atual da branch.
+- Portanto, não há contagem de testes aprovados, resultado de build, smoke do binário nem artefatos das três plataformas.
+- A CI #23 da Fase 0 não comprova que o código Rust da Fase 1 compila.
+
+## Critérios de aceite
+
+- [x] Arquivos do template e oito modelos presentes no branch.
+- [ ] Execução de init conferida nas três plataformas.
+- [x] Implementação do parser e validação contra schemas presente.
+- [ ] Parser e schemas compilados e aprovados nos testes.
+- [x] Implementação de escrita temporária e persistência atômica presente.
+- [ ] Comportamento de escrita conferido nas três plataformas.
+- [x] Geração de nomes kebab-case implementada.
+- [ ] Colisões e nomes conferidos por testes executados.
+- [x] Resolução de links confinada à raiz implementada.
+- [ ] Testes de links executados nas três plataformas.
+- [x] Todos os comandos solicitados estão no código.
+- [ ] Fluxo central de usuário novo passou em Linux, macOS e Windows.
+- [x] Testes unitários, golden, fixtures e E2E escritos.
+- [ ] Suíte de testes executada com sucesso.
+- [x] Documentação em inglês e pt-BR presente.
+- [x] Workflow CI multiplataforma configurado.
+- [ ] CI verde nos três sistemas.
+
+## Dependências e justificativas
+
+- `serde` e `serde_json`: estruturas tipadas e JSON, MIT OR Apache-2.0.
+- `serde_yaml_ng 0.10.0`: parser YAML via Serde, MIT.
+- `jsonschema 0.63.1`: validação Draft 2020-12, MIT; recursos padrão desativados para não incluir resolução remota HTTP/arquivo.
+- `uuid`: geração de UUID, MIT OR Apache-2.0.
+- `time`: datas UTC RFC3339, MIT OR Apache-2.0.
+- `tempfile`: temporários seguros e persistência atômica, MIT OR Apache-2.0.
+
+Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são compatíveis com MIT. A auditoria das dependências transitivas ainda não foi gerada porque não há `Cargo.lock`.
+
+## Decisões e limitações
+
+- Parser manual dos argumentos para evitar framework adicional; `--instance` deve vir antes do comando para não consumir texto da captura.
+- Template é versionado no repositório e embutido no binário; init não depende de checkout no runtime.
+- Validação cobre frontmatter e links relativos em inbox/, projects/, reference/ e archive/. README, AGENTS.md e modelos editáveis não exigem frontmatter.
+- Destinos ausentes geram avisos; `--strict` promove avisos a erros.
+- Captura sem TEXTO lê stdin redirecionado. Integração com editor não foi incluída.
+- Parser de links cobre links inline e definições de referência comuns, não toda a gramática CommonMark nem extensões Obsidian.
+- Lista de anexos permitidos e detecção de padrões de segredo não foram implementadas nesta fase.
+
+## Riscos bloqueadores
+
+1. Sem build, testes ou CI executados. Não é possível afirmar que o código compila.
+2. Falta gerar e versionar `Cargo.lock`.
+3. Comportamento multiplataforma de escrita atômica, registry e caminhos ainda não foi verificado.
+
+PR #2 permanece em rascunho: https://github.com/marcelositr/engcrate/pull/2
+
+A auditoria do Muçarelo deve ocorrer somente depois de obter evidência real das três plataformas. A Fase 2 não foi iniciada.
