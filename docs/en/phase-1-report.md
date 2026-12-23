@@ -1,6 +1,6 @@
 # Phase 1 report
 
-<badge>NOT READY FOR AUDIT</badge>
+**Status: NOT READY FOR AUDIT.**
 
 Implementation files and test cases are present on branch `phase-1-template-core`. No Rust test, build, or three-platform CI result has been observed for this branch head. Do not merge PR #2. The acceptance workflow remains unverified.
 
