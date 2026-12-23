@@ -61,9 +61,9 @@ A especificação da Fase 0 exige ADR antes de escolher allowlist de tipos e tam
 A branch contém os seguintes testes escritos para execução no Linux:
 
 - 13 testes unitários em `src/lib.rs`;
-- 17 testes E2E da CLI em `tests/cli_e2e.rs`;
+- 18 testes E2E da CLI em `tests/cli_e2e.rs`;
 - 4 testes golden/fixtures em `tests/golden.rs`;
-- total esperado no Linux: **34 testes**.
+- total esperado no Linux: **35 testes**.
 
 **Saída real dos testes da Fase 2: ainda não disponível.** O ambiente usado para editar a branch pelo GitHub não possui `rustc`, `cargo` nem `rustfmt`. A contagem acima é inventário dos testes escritos, não afirmação de que passaram. Nenhuma CI foi disparada. Windows/macOS continuam adiados até uma única matriz completa antes do beta, mediante pedido explícito.
 
