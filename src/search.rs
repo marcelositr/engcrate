@@ -876,6 +876,123 @@ mod tests {
     }
 
     #[test]
+    fn deleted_and_newly_invalid_documents_are_removed_incrementally() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        let relative = "inbox/remove-me.md";
+        write_document(
+            temp.path(),
+            relative,
+            "capture",
+            "Temporary fictional record",
+            "uniqueghostterm exists only here.",
+            None,
+            &[],
+        );
+
+        let indexed = run_search(temp.path(), "uniqueghostterm", None, None, 10).unwrap();
+        assert_eq!(indexed.results.len(), 1);
+
+        fs::remove_file(temp.path().join(relative)).unwrap();
+        let deleted = run_search(temp.path(), "uniqueghostterm", None, None, 10).unwrap();
+        assert!(deleted.results.is_empty());
+        assert_eq!(deleted.removed_documents, 1);
+
+        write_document(
+            temp.path(),
+            relative,
+            "capture",
+            "Another fictional record",
+            "uniqueinvalidterm exists only here.",
+            None,
+            &[],
+        );
+        let valid = run_search(temp.path(), "uniqueinvalidterm", None, None, 10).unwrap();
+        assert_eq!(valid.results.len(), 1);
+
+        fs::write(
+            temp.path().join(relative),
+            "---\ntype: capture\ntitle: Broken\n---\nmalformed fixture\n",
+        )
+        .unwrap();
+        let invalid = run_search(temp.path(), "uniqueinvalidterm", None, None, 10).unwrap();
+        assert!(invalid.results.is_empty());
+        assert_eq!(invalid.removed_documents, 1);
+        assert!(invalid
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("invalid document skipped")));
+    }
+
+    #[test]
+    fn searches_tags_and_project_metadata() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "projects/orbit-ledger/notes/metadata-only.md",
+            "project-note",
+            "Neutral fictional title",
+            "Body text contains no matching search tokens.",
+            Some("orbit-ledger"),
+            &["tagneedle"],
+        );
+
+        let tag_match = run_search(temp.path(), "tagneedle", None, None, 10).unwrap();
+        assert_eq!(tag_match.results.len(), 1);
+
+        let project_match = run_search(temp.path(), "orbit ledger", None, None, 10).unwrap();
+        assert!(project_match
+            .results
+            .iter()
+            .any(|result| result.path == "projects/orbit-ledger/notes/metadata-only.md"));
+    }
+
+    #[test]
+    fn incompatible_index_schema_is_rebuilt() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        write_document(
+            temp.path(),
+            "inbox/schema-version.md",
+            "capture",
+            "Schema version fixture",
+            "uniqueversionedterm appears here.",
+            None,
+            &[],
+        );
+
+        let first = run_search(temp.path(), "uniqueversionedterm", None, None, 10).unwrap();
+        assert_eq!(first.results.len(), 1);
+        let database = temp.path().join(INDEX_RELATIVE_PATH);
+        let connection = Connection::open(&database).unwrap();
+        connection.execute_batch("PRAGMA user_version = 99;").unwrap();
+        drop(connection);
+
+        let rebuilt = run_search(temp.path(), "uniqueversionedterm", None, None, 10).unwrap();
+        assert!(rebuilt.index_rebuilt);
+        assert_eq!(rebuilt.results.len(), 1);
+        assert_eq!(rebuilt.index_schema_version, INDEX_SCHEMA_VERSION);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_index_symlink_without_touching_external_file() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        let external = temp.path().join("outside-index.sqlite");
+        fs::write(&external, b"external sentinel").unwrap();
+        let link = temp.path().join(INDEX_RELATIVE_PATH);
+        symlink(&external, &link).unwrap();
+
+        let error = run_search(temp.path(), "anything", None, None, 10).unwrap_err();
+        assert!(error.contains("is a symlink"));
+        assert_eq!(fs::read(&external).unwrap(), b"external sentinel");
+    }
+
+    #[test]
     fn versioned_fictional_corpus_meets_recall_at_ten_target() {
         let temp = tempdir().unwrap();
         test_root(temp.path());
