@@ -1,0 +1,266 @@
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use tempfile::tempdir;
+
+fn binary() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_engcrate"))
+}
+
+fn run(bin: &Path, cwd: &Path, config: &Path, args: &[&str]) -> Output {
+    Command::new(bin)
+        .current_dir(cwd)
+        .env("XDG_CONFIG_HOME", config)
+        .env("HOME", config)
+        .env("APPDATA", config)
+        .env_remove("ENGCRATE_INSTANCE")
+        .args(args)
+        .output()
+        .expect("engcrate process should start")
+}
+
+fn run_with_stdin(
+    bin: &Path,
+    cwd: &Path,
+    config: &Path,
+    args: &[&str],
+    input: &str,
+) -> Output {
+    use std::io::Write;
+
+    let mut command = Command::new(bin);
+    command
+        .current_dir(cwd)
+        .env("XDG_CONFIG_HOME", config)
+        .env("HOME", config)
+        .env("APPDATA", config)
+        .env_remove("ENGCRATE_INSTANCE")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().expect("engcrate process should start");
+    child
+        .stdin
+        .take()
+        .expect("stdin is piped")
+        .write_all(input.as_bytes())
+        .expect("write fictional test note");
+    child.wait_with_output().expect("wait for engcrate process")
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn search_updates_incrementally_and_recovers_deleted_or_corrupt_index() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = binary();
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", stdout(&init));
+
+    let capture = run(
+        &bin,
+        &vault,
+        &config,
+        &["capture", "Café de integração com banco fictício"],
+    );
+    assert!(capture.status.success(), "{}", stdout(&capture));
+
+    let first = run(&bin, &vault, &config, &["search", "cafe", "--json"]);
+    assert!(first.status.success(), "{}", stdout(&first));
+    let first_json: Value = serde_json::from_slice(&first.stdout).unwrap();
+    assert_eq!(first_json["results"].as_array().unwrap().len(), 1);
+    assert_eq!(first_json["index_rebuilt"], true);
+    assert_eq!(first_json["index_schema_version"], Value::Null);
+    assert!(vault.join(".engcrate/index.sqlite").is_file());
+
+    let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
+    assert!(project.status.success(), "{}", stdout(&project));
+
+    let note = run_with_stdin(
+        &bin,
+        &vault,
+        &config,
+        &["note", "new", "orbit-ledger", "search-context"],
+        "Fictional manualeditold project note\nSearchable content about index freshness.\n",
+    );
+    assert!(note.status.success(), "{}", stdout(&note));
+
+    let filtered = run(
+        &bin,
+        &vault,
+        &config,
+        &[
+            "search",
+            "manualeditold",
+            "--project",
+            "orbit-ledger",
+            "--type",
+            "project-note",
+            "--limit",
+            "5",
+            "--json",
+        ],
+    );
+    assert!(filtered.status.success(), "{}", stdout(&filtered));
+    let filtered_json: Value = serde_json::from_slice(&filtered.stdout).unwrap();
+    assert_eq!(filtered_json["results"].as_array().unwrap().len(), 1);
+    assert_eq!(filtered_json["results"][0]["type"], "project-note");
+    assert_eq!(filtered_json["results"][0]["project"], "orbit-ledger");
+
+    let decision = run(
+        &bin,
+        &vault,
+        &config,
+        &["decision", "new", "orbit-ledger", "security-search-decision"],
+    );
+    assert!(decision.status.success(), "{}", stdout(&decision));
+    let decision_search = run(
+        &bin,
+        &vault,
+        &config,
+        &[
+            "search",
+            "security decision",
+            "--project",
+            "orbit-ledger",
+            "--type",
+            "decision",
+            "--json",
+        ],
+    );
+    assert!(decision_search.status.success(), "{}", stdout(&decision_search));
+    let decision_json: Value = serde_json::from_slice(&decision_search.stdout).unwrap();
+    assert_eq!(decision_json["results"].as_array().unwrap().len(), 1);
+
+    let note_path = vault.join("projects/orbit-ledger/notes/search-context.md");
+    let old_content = fs::read_to_string(&note_path).unwrap();
+    fs::write(
+        &note_path,
+        old_content.replace("manualeditold", "manualeditnew"),
+    )
+    .unwrap();
+
+    let edited = run(&bin, &vault, &config, &["search", "manualeditnew", "--json"]);
+    assert!(edited.status.success(), "{}", stdout(&edited));
+    let edited_json: Value = serde_json::from_slice(&edited.stdout).unwrap();
+    assert!(edited_json["results"].as_array().unwrap().iter().any(|item| {
+        item["path"] == "projects/orbit-ledger/notes/search-context.md"
+    }));
+
+    let index = vault.join(".engcrate/index.sqlite");
+    fs::remove_file(&index).unwrap();
+    let after_delete = run(&bin, &vault, &config, &["search", "manualeditnew", "--json"]);
+    assert!(after_delete.status.success(), "{}", stdout(&after_delete));
+    let deleted_json: Value = serde_json::from_slice(&after_delete.stdout).unwrap();
+    assert_eq!(deleted_json["index_rebuilt"], true);
+    assert_eq!(deleted_json["results"].as_array().unwrap().len(), 1);
+
+    fs::write(&index, b"corrupt fictional index bytes").unwrap();
+    let after_corruption = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", "manualeditnew", "--json"],
+    );
+    assert!(after_corruption.status.success(), "{}", stdout(&after_corruption));
+    let corrupt_json: Value = serde_json::from_slice(&after_corruption.stdout).unwrap();
+    assert_eq!(corrupt_json["index_rebuilt"], true);
+    assert_eq!(corrupt_json["results"].as_array().unwrap().len(), 1);
+
+    let rebuilt = run(&bin, &vault, &config, &["index", "rebuild", "--json"]);
+    assert!(rebuilt.status.success(), "{}", stdout(&rebuilt));
+    let rebuild_json: Value = serde_json::from_slice(&rebuilt.stdout).unwrap();
+    assert_eq!(rebuild_json["index_schema_version"], 1);
+    assert!(rebuild_json["indexed_documents"].as_u64().unwrap() >= 3);
+}
+
+#[test]
+fn search_handles_empty_and_hostile_queries_and_enforces_limit() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = binary();
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", stdout(&init));
+
+    let empty = run(&bin, &vault, &config, &["search", "--json"]);
+    assert!(!empty.status.success());
+    let empty_json: Value = serde_json::from_slice(&empty.stdout).unwrap();
+    assert!(empty_json["error"]
+        .as_str()
+        .unwrap()
+        .contains("no searchable terms"));
+
+    let hostile = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", r#"alpha") OR 1=1; DROP TABLE documents_fts --"#, "--json"],
+    );
+    assert!(hostile.status.success(), "{}", stdout(&hostile));
+    let hostile_json: Value = serde_json::from_slice(&hostile.stdout).unwrap();
+    assert!(hostile_json["results"].as_array().unwrap().is_empty());
+
+    let invalid_limit = run(
+        &bin,
+        &vault,
+        &config,
+        &["search", "anything", "--limit", "1000"],
+    );
+    assert!(!invalid_limit.status.success());
+    assert!(stdout(&invalid_limit).contains("between 1 and 100"));
+}
+
+#[test]
+#[ignore = "manual performance measurement; generates 10,000 fictional Markdown notes"]
+fn manual_benchmark_search_with_ten_thousand_notes() {
+    use std::time::Instant;
+
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let inbox = root.join("inbox");
+    fs::create_dir_all(&inbox).unwrap();
+    fs::create_dir_all(root.join(".engcrate")).unwrap();
+
+    let started = Instant::now();
+    for number in 0..10_000 {
+        let title = format!("Synthetic engineering note {number:05}");
+        let content = format!(
+            "---\nschema_version: 1\ntype: capture\ntitle: \"{title}\"\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\ntags:\n  - benchmark\n  - corpus\n---\n\nFictional benchmark corpus record {number:05}. Search measures incremental scan and query latency for a ten thousand note instance.\n"
+        );
+        fs::write(inbox.join(format!("synthetic-{number:05}.md")), content).unwrap();
+    }
+    let generation_time = started.elapsed();
+
+    let build_started = Instant::now();
+    let build = engcrate::search::rebuild_index(root).unwrap();
+    let build_time = build_started.elapsed();
+    assert_eq!(build.indexed_documents, 10_000);
+
+    let mut samples = Vec::new();
+    for _ in 0..9 {
+        let query_started = Instant::now();
+        let report =
+            engcrate::search::run_search(root, "benchmark corpus", None, None, 10).unwrap();
+        samples.push(query_started.elapsed());
+        assert_eq!(report.results.len(), 10);
+    }
+    samples.sort();
+    let p50 = samples[samples.len() / 2];
+    let p95 = samples[((samples.len() as f64 * 0.95).ceil() as usize - 1).min(samples.len() - 1)];
+
+    println!("Generated notes: 10,000");
+    println!("Corpus generation: {:.2?}", generation_time);
+    println!("Initial index build: {:.2?}", build_time);
+    println!("Search latency p50 (9 runs): {:.2?}", p50);
+    println!("Search latency p95 (9 runs): {:.2?}", p95);
+    println!("Query: benchmark corpus; result limit: 10");
+}
