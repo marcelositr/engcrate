@@ -1,6 +1,6 @@
 # Relatório da Fase 0
 
-Estado: especificação e spike preparados para auditoria. As alterações recentes no contrato de captura, registro de instâncias, schema e validador ainda precisam de uma nova execução completa do CI. PR permanece sem merge. Nenhum código de produto foi implementado.
+Estado: especificação e spike preparados para auditoria. O schema atualizado, o exemplo de registro de instâncias, o validador e o spike FTS5 passaram na matriz completa Linux/macOS/Windows da execução #23. PR permanece sem merge. Nenhum código de produto foi implementado.
 
 ## Entregas
 - Especificação de produto, formato, CLI, MCP e compatibilidade.
@@ -17,9 +17,22 @@ Estado: especificação e spike preparados para auditoria. As alterações recen
 **Instâncias:** cada raiz contém `.engcrate/instance.json`, cujo local identifica a raiz. O registro local, fora do vault e do Git, associa UUID a caminho absoluto e rótulo opcional. Caminhos por sistema, schema, comandos de registro/seleção e precedência de descoberta estão detalhados em `docs/pt-BR/especificacao.md`.
 
 ## Evidências de CI
-A matriz anterior passou em Linux, macOS e Windows na [execução #13](https://github.com/marcelositr/engcrate/actions/runs/51393045771). Essa execução antecede a inclusão do schema de registro e dos novos testes do validador. Portanto, ela não valida esta revisão. A nova matriz precisa passar nos três sistemas antes de declarar a revisão aprovada.
+A matriz atualizada passou nos três sistemas na [execução #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021), commit `e1254b2e166333c4f82a8f12470cdadbc4a86b0c`.
 
-O spike anterior confirmou FTS5, busca sem acento em português e busca em inglês; teste Rust: `1 passed; 0 failed`. Artefatos e logs da execução anterior estão no relatório em inglês `docs/en/phase-0-report.md`.
+Saída do validador em Linux, macOS e Windows:
+```text
+Validated 8 Markdown fixtures against schemas/document.schema.json
+Validated instance metadata against schemas/instance.schema.json
+Validated local instance registry against schemas/registry.schema.json
+Resolved 2 relative Markdown links inside the fixture root
+```
+
+O smoke confirmou FTS5, busca sem acento em português e busca em inglês. Teste Rust em cada plataforma: `1 passed; 0 failed`. Formatação Rust também passou. A execução #23 valida especificamente o novo schema do registro, a fixture de múltiplas instâncias e as verificações do validador.
+
+Artefatos:
+- [Linux](https://github.com/marcelositr/engcrate/actions/runs/51395675021/artifacts/17687904464)
+- [macOS](https://github.com/marcelositr/engcrate/actions/runs/51395675021/artifacts/17688602318)
+- [Windows](https://github.com/marcelositr/engcrate/actions/runs/51395675021/artifacts/17688453406)
 
 ## Documentação em português: cobertura real
 Os documentos `README.md`, `especificacao.md`, `decisoes.md` e `fase-0.md` em `docs/pt-BR/` são visão geral e resumo, não equivalentes integrais da documentação normativa em inglês.
