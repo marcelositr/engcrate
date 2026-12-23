@@ -10,6 +10,8 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 pub mod search;
+pub mod knowledge;
+pub mod mcp;
 
 pub const DOCUMENT_SCHEMA: &str = include_str!("../schemas/document.schema.json");
 pub const INSTANCE_SCHEMA: &str = include_str!("../schemas/instance.schema.json");
