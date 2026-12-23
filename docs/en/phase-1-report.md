@@ -71,7 +71,7 @@ The CLI integration test creates its own temporary instance and isolated machine
 
 - `serde` and `serde_json`: typed registry metadata and JSON values; MIT OR Apache-2.0.
 - `serde_yaml_ng 0.10.0`: YAML frontmatter parsing through Serde; MIT.
-- `jsonschema 0.63.1`: validation against the exact Phase 0 Draft 2020-12 schemas; MIT. Default features are disabled because the product does not need remote HTTP or filesystem reference resolution.
+- `jsonschema` (Cargo constraint `0.63.1`, resolved `0.63.2` in the CI-generated lock): validation against the exact Phase 0 Draft 2020-12 schemas; MIT. Format assertions are enabled and UUID is checked with the existing `uuid` crate. Default features are disabled because the product does not need remote HTTP or filesystem reference resolution.
 - `uuid`: UUID generation; MIT OR Apache-2.0.
 - `time`: UTC RFC3339 timestamp formatting; MIT OR Apache-2.0.
 - `tempfile`: secure same-directory temporary files and atomic persistence; MIT OR Apache-2.0.
