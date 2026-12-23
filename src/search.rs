@@ -285,7 +285,9 @@ fn fingerprint(text: &str) -> String {
     format!("{hash:016x}")
 }
 
-fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<String>), String> {
+fn collect_search_documents(
+    root: &Path,
+) -> Result<(Vec<SearchDocument>, Vec<String>, usize), String> {
     let mut files = Vec::new();
     let mut validation = ValidationReport::default();
     walk_markdown(root, root, &mut files, &mut validation)?;
@@ -293,10 +295,12 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
     let mut warnings = validation.errors;
     warnings.extend(validation.warnings);
     let mut documents = Vec::new();
+    let mut skipped_documents = 0usize;
 
     for path in files {
         let path_errors = validate_managed_path(root, &path);
         if !path_errors.is_empty() {
+            skipped_documents += 1;
             warnings.extend(
                 path_errors
                     .into_iter()
@@ -308,6 +312,7 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) => {
+                skipped_documents += 1;
                 warnings.push(format!(
                     "{}: cannot read Markdown for search ({error}); file was skipped",
                     path.display()
@@ -319,6 +324,7 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
         let parsed = match parse_frontmatter(&text, &path) {
             Ok(parsed) => parsed,
             Err(error) => {
+                skipped_documents += 1;
                 warnings.push(format!("invalid document skipped: {error}"));
                 continue;
             }
@@ -376,7 +382,9 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    errors.push(format!("{}:{}: {}", path.display(), line_number, error));
+                    let prefix = format!("{}: ", path.display());
+                    let detail = error.strip_prefix(&prefix).unwrap_or(&error);
+                    errors.push(format!("{}:{}: {}", path.display(), line_number, detail));
                 }
             }
         }
@@ -396,6 +404,7 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
         let relative = match path.strip_prefix(root) {
             Ok(relative) => relative,
             Err(_) => {
+                skipped_documents += 1;
                 warnings.push(format!(
                     "{}: document path is outside the instance; file was skipped",
                     path.display()
@@ -420,6 +429,7 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
         }
 
         if !errors.is_empty() {
+            skipped_documents += 1;
             warnings.extend(
                 errors
                     .into_iter()
@@ -431,6 +441,7 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
         let title = match parsed.metadata["title"].as_str() {
             Some(title) if !title.trim().is_empty() => title.to_string(),
             _ => {
+                skipped_documents += 1;
                 warnings.push(format!(
                     "{}: document has no usable title; file was skipped",
                     path.display()
@@ -468,7 +479,7 @@ fn collect_search_documents(root: &Path) -> Result<(Vec<SearchDocument>, Vec<Str
     warnings.sort();
     warnings.dedup();
     documents.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok((documents, warnings))
+    Ok((documents, warnings, skipped_documents))
 }
 
 fn sync_index(
@@ -668,7 +679,7 @@ pub fn run_search(
     let expression = match_expression(query)?;
     validate_filters(project, doc_type, limit)?;
 
-    let (documents, mut warnings) = collect_search_documents(root)?;
+    let (documents, mut warnings, _skipped_documents) = collect_search_documents(root)?;
     let (mut connection, index_rebuilt, index_warnings) = open_index(root)?;
     warnings.extend(index_warnings);
     let stats = sync_index(&mut connection, &documents, false)?;
@@ -730,7 +741,7 @@ pub fn run_search(
 }
 
 pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
-    let (documents, mut warnings) = collect_search_documents(root)?;
+    let (documents, mut warnings, skipped_documents) = collect_search_documents(root)?;
     let (mut connection, _was_created_or_repaired, index_warnings) = open_index(root)?;
     warnings.extend(index_warnings);
     let stats = sync_index(&mut connection, &documents, true)?;
@@ -741,7 +752,7 @@ pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
         index_path: INDEX_RELATIVE_PATH.to_string(),
         index_schema_version: INDEX_SCHEMA_VERSION,
         indexed_documents: stats.indexed_documents,
-        skipped_documents: warnings.len(),
+        skipped_documents,
         warnings,
     })
 }
