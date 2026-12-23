@@ -1,6 +1,6 @@
 # Phase 1 report
 
-**Status: READY FOR MUÇARELO AUDIT (Linux evidence recorded).** Merge remains blocked pending the audit; Windows/macOS validation remains deferred to the pre-beta matrix.
+**Status: APPROVED BY MUÇARELO; PHASE 1 CLOSED.** The audit approved the implementation at code head `d0aa701` together with the user's real Linux proof. Commits `6058c92` and `3926e49` were added afterward solely to correct these reports; they do not change product code. Windows/macOS validation remains deferred to the pre-beta matrix. PR #2 has not been merged.
 
 **Platform-validation decision (owner-directed, 2026-12-23):** Windows and macOS proof is intentionally deferred until the end of the development cycle, before beta, when one complete Linux/macOS/Windows matrix will be run after an explicit request. The Phase 1 audit evidence now includes source review, the authored tests, and the user's real local Linux proof recorded below. The absence of a current CI run is **not** approval on Windows, macOS, or all three platforms. Windows/macOS remain unverified; this is a risk explicitly accepted by the repository owner, not a portability claim.
 
@@ -12,7 +12,15 @@ Portability requirements for all remaining implementation work:
 - Do not rely on shell parsing, expansion, quoting, or command operators. When a subprocess is needed, invoke it through the process API with explicit arguments, not through an assumed shell.
 - Keep unavoidable OS-specific behavior narrow and explicit, with platform-specific tests. These are development constraints, not evidence that Windows or macOS already work.
 
-Implementation files and test cases are present on branch `phase-1-template-core`. Partial Rust test evidence exists from run #119, but the E2E suite failed and the current branch head has no completed CI result. Do not merge PR #2. The acceptance workflow remains unverified.
+Muçarelo's Phase 1 audit is complete and approved against implementation head `d0aa701`, considering source review and the user's local Linux proof. The current branch head is `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`; the two commits after the audited code head changed only this report documentation. No CI workflow was dispatched. Do not merge PR #2 without the repository owner's explicit instruction.
+
+## Muçarelo audit verdict
+
+Muçarelo reviewed implementation head `d0aa701` together with the user's successful local Linux proof and approved Phase 1. The verdict was that the agreed scope was respected, capture behavior and safety properties were in place, automatic CI triggers were disabled, and the Windows/macOS deferral was correctly recorded. Phase 1 is closed.
+
+One non-blocking dependency observation remains for the pre-beta review: `tempfile` is a production dependency and has a partial production justification because the configured-editor capture flow uses it, although its heavier use is test support. Revisit that dependency and the footprint of `jsonschema` before beta. This is follow-up work, not a Phase 1 blocker.
+
+The audited product-code head was `d0aa701`. The subsequent documentation-only commits are `6058c92` and `3926e49`; current branch head is `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`. No product source changed after the audit.
 
 ## Scope delivered in source
 
@@ -124,6 +132,7 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 ## Risks and limitations
 
 - **Dependency reproducibility note:** `Cargo.lock` remains untracked and is not part of the branch. The successful local evidence used the Chromebook's generated lockfile; decide separately whether the binary application should version its lockfile before merge. This does not invalidate the recorded test run, but a committed lockfile would make dependency resolution reproducible.
+- **Non-blocking pre-beta dependency review:** revisit `tempfile` (production dependency with partial justification through the editor capture flow) and the footprint of `jsonschema`, as noted by Muçarelo. This is not a Phase 1 blocker.
 - **Owner-accepted platform risk:** Windows and macOS are intentionally unverified during Phase 1. One complete three-platform matrix run is deferred until immediately before beta and requires an explicit request. The absence of CI is not approval on those platforms.
 - The current development baseline must follow the portability requirements above: standard-library path APIs, no assumed Unix separator or permission model, no assumed shell behavior, and narrow platform-specific adaptations.
 - The Markdown link parser covers common inline links and reference definitions, not the entire CommonMark grammar or every Obsidian extension.
@@ -136,4 +145,4 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 
 Draft PR #2: https://github.com/marcelositr/engcrate/pull/2
 
-Keep it unmerged. The Muçarelo audit for Phase 1 is based on source review, authored tests, and the user's real Linux proof. Windows/macOS evidence is explicitly deferred to one complete matrix run before beta. Phase 2 has not started.
+Muçarelo approved Phase 1 against implementation head `d0aa701` using source review and the user's real Linux proof. Phase 1 is closed. Keep PR #2 unmerged unless the repository owner explicitly authorizes the merge. Windows/macOS evidence is explicitly deferred to one complete matrix run before beta. Phase 2 has not started and requires the owner's explicit authorization.
