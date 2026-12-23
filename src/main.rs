@@ -1265,37 +1265,56 @@ fn main_result() -> Result<(), String> {
             let mut type_filter: Option<String> = None;
             let mut limit = search::DEFAULT_SEARCH_LIMIT;
             let mut position = 1;
+            let mut parse_error: Option<String> = None;
 
             while position < args.len() {
                 match args[position].as_str() {
-                    "--project" => {
-                        let value = args.get(position + 1).ok_or_else(|| {
-                            "--project requires a project slug".to_string()
-                        })?;
-                        project_filter = Some(value.clone());
-                        position += 2;
-                    }
-                    "--type" => {
-                        let value = args.get(position + 1).ok_or_else(|| {
-                            "--type requires a document type".to_string()
-                        })?;
-                        type_filter = Some(value.clone());
-                        position += 2;
-                    }
-                    "--limit" => {
-                        let value = args.get(position + 1).ok_or_else(|| {
-                            "--limit requires a number between 1 and 100".to_string()
-                        })?;
-                        limit = value.parse::<usize>().map_err(|_| {
-                            "--limit requires a positive integer between 1 and 100".to_string()
-                        })?;
-                        position += 2;
-                    }
+                    "--project" => match args.get(position + 1) {
+                        Some(value) => {
+                            project_filter = Some(value.clone());
+                            position += 2;
+                        }
+                        None => {
+                            parse_error = Some("--project requires a project slug".to_string());
+                            break;
+                        }
+                    },
+                    "--type" => match args.get(position + 1) {
+                        Some(value) => {
+                            type_filter = Some(value.clone());
+                            position += 2;
+                        }
+                        None => {
+                            parse_error = Some("--type requires a document type".to_string());
+                            break;
+                        }
+                    },
+                    "--limit" => match args.get(position + 1) {
+                        Some(value) => match value.parse::<usize>() {
+                            Ok(parsed) => {
+                                limit = parsed;
+                                position += 2;
+                            }
+                            Err(_) => {
+                                parse_error = Some(
+                                    "--limit requires a positive integer between 1 and 100"
+                                        .to_string(),
+                                );
+                                break;
+                            }
+                        },
+                        None => {
+                            parse_error =
+                                Some("--limit requires a number between 1 and 100".to_string());
+                            break;
+                        }
+                    },
                     option if option.starts_with("--") => {
-                        return Err(format!(
-                            "unknown search option '{}'; run engcrate search --help or engcrate --help",
+                        parse_error = Some(format!(
+                            "unknown search option '{}'; run engcrate --help",
                             option
                         ));
+                        break;
                     }
                     value => {
                         query_parts.push(value.to_string());
@@ -1305,6 +1324,29 @@ fn main_result() -> Result<(), String> {
             }
 
             let query = query_parts.join(" ");
+            if let Some(error) = parse_error {
+                if json_output {
+                    println!(
+                        "{}",
+                        json!({
+                            "query": query,
+                            "index_schema_version": search::INDEX_SCHEMA_VERSION,
+                            "project": project_filter,
+                            "type": type_filter,
+                            "limit": limit,
+                            "indexed_documents": 0,
+                            "updated_documents": 0,
+                            "removed_documents": 0,
+                            "index_rebuilt": false,
+                            "results": [],
+                            "warnings": [],
+                            "error": error,
+                            "suggested_action": "Correct the search options and use a result limit between 1 and 100."
+                        })
+                    );
+                }
+                return Err(error);
+            }
             let cwd = env::current_dir()
                 .map_err(|error| format!("cannot read current directory: {error}"))?;
             let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
@@ -1315,6 +1357,7 @@ fn main_result() -> Result<(), String> {
                             "{}",
                             json!({
                                 "query": query,
+                                "index_schema_version": search::INDEX_SCHEMA_VERSION,
                                 "project": project_filter,
                                 "type": type_filter,
                                 "limit": limit,
@@ -1398,7 +1441,22 @@ fn main_result() -> Result<(), String> {
         }
         "index" if args.get(1).map(String::as_str) == Some("rebuild") => {
             if args.len() > 2 {
-                return Err("usage: engcrate index rebuild [--json]".to_string());
+                let error = "usage: engcrate index rebuild [--json]".to_string();
+                if json_output {
+                    println!(
+                        "{}",
+                        json!({
+                            "index_path": ".engcrate/index.sqlite",
+                            "index_schema_version": search::INDEX_SCHEMA_VERSION,
+                            "indexed_documents": 0,
+                            "skipped_documents": 0,
+                            "warnings": [],
+                            "error": error,
+                            "suggested_action": "Run exactly engcrate index rebuild [--json]."
+                        })
+                    );
+                }
+                return Err(error);
             }
             let cwd = env::current_dir()
                 .map_err(|error| format!("cannot read current directory: {error}"))?;
