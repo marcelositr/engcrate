@@ -799,15 +799,18 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         Ok(relative) => relative,
         Err(_) => return vec![format!("{}: path is outside the instance root", path.display())],
     };
-    let components: Vec<String> = relative
+    let components: Vec<&str> = relative
         .components()
         .filter_map(|component| match component {
-            Component::Normal(value) => value.to_str().map(str::to_string),
+            Component::Normal(value) => value.to_str(),
             _ => None,
         })
         .collect();
 
-    if components.iter().any(|part| matches!(part.as_str(), ".engcrate" | ".obsidian" | ".git")) {
+    if components
+        .iter()
+        .any(|part| matches!(**part, ".engcrate" | ".obsidian" | ".git"))
+    {
         errors.push(format!(
             "{}: content uses a reserved internal path; move it to inbox/, projects/, reference/ or archive/",
             path.display()
@@ -831,10 +834,7 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         }
     };
     let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
-    let is_project_state = matches!(
-        components.as_slice(),
-        ["projects", _, "state.md"]
-    );
+    let is_project_state = matches!(components.as_slice(), ["projects", _, "state.md"]);
     if !is_project_state && !is_kebab_component(stem) {
         errors.push(format!(
             "{}: filename must be lowercase ASCII kebab-case; rename it without spaces, uppercase or accents",
@@ -847,12 +847,10 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
     }
 
     let valid_location = match components.as_slice() {
-        [area, _] if area == "inbox" || area == "reference" || area == "archive" => true,
+        ["inbox", _] | ["reference", _] | ["archive", _] => true,
         ["reference", "maps", _] => true,
         ["projects", project, "state.md"] => is_kebab_component(project),
-        ["projects", project, kind, _]
-            if kind == "decisions" || kind == "notes" =>
-        {
+        ["projects", project, "decisions", _] | ["projects", project, "notes", _] => {
             is_kebab_component(project)
         }
         ["archive", ..] => components.len() >= 2,
@@ -864,7 +862,7 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
             path.display()
         ));
     }
-    if components.first().map(String::as_str) == Some("archive") {
+    if components.first().copied() == Some("archive") {
         for directory in components.iter().skip(1).take(components.len().saturating_sub(2)) {
             if !is_kebab_component(directory) {
                 errors.push(format!(
@@ -990,7 +988,7 @@ fn validate_managed_directory(root: &Path, directory: &Path, report: &mut Valida
     }
 
     match components.as_slice() {
-        [area] if matches!(area.as_str(), "inbox" | "projects" | "reference" | "archive") => {}
+        ["inbox"] | ["projects"] | ["reference"] | ["archive"] => {}
         ["projects", project] => {
             if !is_kebab_component(project) {
                 report.errors.push(format!(
@@ -1013,9 +1011,7 @@ fn validate_managed_directory(root: &Path, directory: &Path, report: &mut Valida
                 )),
             }
         }
-        ["projects", project, kind]
-            if kind == "decisions" || kind == "notes" =>
-        {
+        ["projects", project, "decisions"] | ["projects", project, "notes"] => {
             if !is_kebab_component(project) {
                 report.errors.push(format!(
                     "{}: project directory name must be lowercase ASCII kebab-case",
