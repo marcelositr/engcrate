@@ -805,6 +805,16 @@ mod tests {
             "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"
         });
         assert!(validate_json_schema(&valid, DOCUMENT_SCHEMA, "test").is_ok());
+        let invalid_timestamp = json!({
+            "schema_version":1,"type":"capture","title":"Test",
+            "created_at":"yesterday","updated_at":"2026-01-01T00:00:00Z"
+        });
+        assert!(validate_json_schema(&invalid_timestamp, DOCUMENT_SCHEMA, "test").is_err());
+        let invalid_uuid = json!({
+            "schema_version":1,"type":"capture","title":"Test","id":"not-a-uuid",
+            "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"
+        });
+        assert!(validate_json_schema(&invalid_uuid, DOCUMENT_SCHEMA, "test").is_err());
         let invalid = json!({
             "schema_version":1,"type":"capture","title":"Test",
             "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",
