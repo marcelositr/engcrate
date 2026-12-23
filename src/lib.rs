@@ -1203,6 +1203,9 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
             }
             if kind.is_file() {
                 let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
+                if name == ".gitkeep" {
+                    continue;
+                }
                 let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or("");
                 let extension = path.extension().and_then(|name| name.to_str()).unwrap_or("");
                 if !is_kebab_component(stem)
