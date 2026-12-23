@@ -43,7 +43,7 @@ The CLI integration test creates its own temporary instance and isolated machine
 ## Actual test and CI results
 
 - Local Rust execution: **not run**. The execution environment used for this work has no `rustc` or `cargo`.
-- GitHub Actions: workflow file is present, but no run is attached to the current Phase 1 branch head. Therefore Linux, macOS and Windows results are **not available**.
+- GitHub Actions run #66 stopped at rustfmt before compilation. The workflow now formats a temporary working copy and uploads the formatted Rust sources for review; a follow-up run is still required. Therefore Linux, macOS and Windows test/build results are **not available**.
 - No passing test count, build result, binary smoke output, or platform artifact is claimed.
 - Phase 0 validation evidence remains valid only for Phase 0: [run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021). It is not evidence that the Phase 1 Rust code compiles.
 
