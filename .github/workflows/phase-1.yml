@@ -32,13 +32,15 @@ jobs:
           cargo test --all-targets -- --nocapture 2>&1 | tee phase-1-test-output.txt
       - name: Build release binary
         run: cargo build --release
-      - name: Binary smoke
+      - name: Install CLI into isolated prefix
+        run: cargo install --path . --root target/phase-1-install --force
+      - name: Installed binary smoke
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            ./target/release/engcrate.exe --help
+            ./target/phase-1-install/bin/engcrate.exe --help
           else
-            ./target/release/engcrate --help
+            ./target/phase-1-install/bin/engcrate --help
           fi
       - uses: actions/setup-python@v6
         with:
