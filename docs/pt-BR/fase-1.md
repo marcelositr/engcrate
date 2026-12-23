@@ -8,9 +8,9 @@ O código, o template, a documentação e os testes foram adicionados à branch 
 
 - Template completo em `instance-template/`: README, AGENTS.md, .gitignore, estrutura de diretórios e oito modelos oficiais.
 - Núcleo Rust: parser de frontmatter YAML, validação pelos schemas da Fase 0, UUID, datas UTC RFC3339, slug kebab-case, escrita com arquivo temporário no mesmo diretório, registry local e resolução de instâncias.
-- Resolução de links Markdown relativos com verificação de traversal, canonicalização e bloqueio de symlink para fora da raiz.
+- Resolução de links Markdown relativos com número da linha de origem, verificação de traversal, canonicalização e bloqueio de symlink para fora da raiz.
 - Comandos: `init`, `capture`, `project new`, `decision new`, `validate`, `doctor` básico e `instance register/list/use/current`.
-- Testes unitários, golden, fixture válida/inválida e integração da CLI em diretório temporário.
+- Testes unitários, golden, fixture válida/inválida e integração da CLI em diretório temporário. O E2E usa o binário instalado quando `ENGCRATE_TEST_INSTALLED_BIN` está definido.
 - Documentação dos comandos em inglês e equivalente em português.
 - Workflow CI para Linux, macOS e Windows.
 
