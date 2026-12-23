@@ -355,6 +355,23 @@ fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     assert_eq!(doctor_json["resolution"]["resolved"], true);
     assert_eq!(doctor_json["resolution"]["source"], "nearest ancestor marker");
 
+    let today_human = run(&bin, &vault, &config, &["today"]);
+    assert!(today_human.status.success());
+    assert!(String::from_utf8_lossy(&today_human.stdout).contains("Recent captures"));
+    assert!(String::from_utf8_lossy(&today_human.stdout).contains("Active projects"));
+
+    let status_human = run(&bin, &vault, &config, &["project", "status", "orbit-ledger"]);
+    assert!(status_human.status.success());
+    assert!(String::from_utf8_lossy(&status_human.stdout).contains("Orbit Ledger"));
+
+    let doctor_human = run(&bin, &vault, &config, &["doctor"]);
+    assert!(doctor_human.status.success());
+    assert!(String::from_utf8_lossy(&doctor_human.stdout).contains("Selected by: nearest ancestor marker"));
+
+    let version_human = run(&bin, &vault, &config, &["version"]);
+    assert!(version_human.status.success());
+    assert!(String::from_utf8_lossy(&version_human.stdout).contains("Content format: 1"));
+
     let version = run(&bin, &vault, &config, &["version", "--json"]);
     assert!(version.status.success());
     let version_json: serde_json::Value = serde_json::from_slice(&version.stdout).unwrap();
@@ -423,6 +440,45 @@ fn validate_rejects_bad_names_attachments_and_reserved_paths_and_hides_secret_va
     assert!(stdout.contains("credential assignment"));
     assert!(!stdout.contains("fake-value-DO-NOT-PRINT-123"));
     assert!(!String::from_utf8_lossy(&output.stderr).contains("fake-value-DO-NOT-PRINT-123"));
+}
+
+#[test]
+fn secret_scan_warns_without_disclosing_value_and_strict_promotes_warning() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    let capture = run(
+        &bin,
+        &vault,
+        &config,
+        &["capture", "Fictitious secret scan note\napi_key = FAKE-SECRET-NEVER-PRINT-987654"],
+    );
+    assert!(capture.status.success(), "{}", String::from_utf8_lossy(&capture.stderr));
+
+    let warning = run(&bin, &vault, &config, &["validate", "--json"]);
+    assert!(warning.status.success(), "{}", String::from_utf8_lossy(&warning.stderr));
+    let warning_text = String::from_utf8_lossy(&warning.stdout);
+    let warning_report: serde_json::Value = serde_json::from_str(&warning_text).unwrap();
+    assert_eq!(warning_report["valid"], true);
+    assert!(warning_text.contains("credential assignment"));
+    assert!(warning_text.contains("matched value suppressed"));
+    assert!(!warning_text.contains("FAKE-SECRET-NEVER-PRINT-987654"));
+
+    let strict = run(&bin, &vault, &config, &["validate", "--strict", "--json"]);
+    assert!(!strict.status.success());
+    let strict_text = String::from_utf8_lossy(&strict.stdout);
+    let strict_report: serde_json::Value = serde_json::from_str(&strict_text).unwrap();
+    assert_eq!(strict_report["valid"], false);
+    assert!(strict_text.contains("strict:"));
+    assert!(!strict_text.contains("FAKE-SECRET-NEVER-PRINT-987654"));
+    assert!(!String::from_utf8_lossy(&strict.stderr).contains("FAKE-SECRET-NEVER-PRINT-987654"));
 }
 
 #[cfg(unix)]
