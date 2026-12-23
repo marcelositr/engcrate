@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Local-first Markdown knowledge base for engineering work"
 license = "MIT"
-rust-version = "1.85"
+rust-version = "1.88"
 
 [[bin]]
 name = "engcrate"
