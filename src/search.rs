@@ -179,7 +179,29 @@ fn database_is_compatible(connection: &Connection) -> bool {
         [],
         |row| row.get(0),
     );
-    matches!(has_documents, Ok(1)) && matches!(has_fts, Ok(1))
+    if !matches!(has_documents, Ok(1)) || !matches!(has_fts, Ok(1)) {
+        return false;
+    }
+
+    let document_columns = connection
+        .prepare(
+            "SELECT id, path, title, body, tags, project, doc_type, fingerprint
+             FROM documents LIMIT 0",
+        )
+        .is_ok();
+    let fts_columns = connection
+        .prepare(
+            "SELECT rowid, title, body, tags, project
+             FROM documents_fts LIMIT 0",
+        )
+        .is_ok();
+    let fts_readable: Result<i64, _> = connection.query_row(
+        "SELECT count(*) FROM documents_fts",
+        [],
+        |row| row.get(0),
+    );
+
+    document_columns && fts_columns && fts_readable.is_ok()
 }
 
 fn create_database(database: &Path) -> Result<Connection, String> {
@@ -196,7 +218,7 @@ fn create_database(database: &Path) -> Result<Connection, String> {
         .execute_batch(
             "PRAGMA journal_mode = DELETE;
              PRAGMA synchronous = FULL;
-             CREATE TABLE documents (
+             CREATE TABLE IF NOT EXISTS documents (
                  id INTEGER PRIMARY KEY,
                  path TEXT NOT NULL UNIQUE,
                  title TEXT NOT NULL,
@@ -206,7 +228,7 @@ fn create_database(database: &Path) -> Result<Connection, String> {
                  doc_type TEXT NOT NULL,
                  fingerprint TEXT NOT NULL
              );
-             CREATE VIRTUAL TABLE documents_fts USING fts5(
+             CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
                  title,
                  body,
                  tags,
