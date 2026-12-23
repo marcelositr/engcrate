@@ -851,3 +851,31 @@ fn doctor_reports_missing_required_instance_directory_with_correction() {
         .unwrap()
         .contains("templates"));
 }
+
+
+#[cfg(unix)]
+#[test]
+fn project_new_rejects_symlinked_projects_root_without_creating_outside_content() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(&bin, temp.path(), &config, &["init", vault.to_str().unwrap()]);
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+
+    std::fs::remove_file(vault.join("projects").join(".gitkeep")).unwrap();
+    std::fs::remove_dir(vault.join("projects")).unwrap();
+    let outside_projects = temp.path().join("outside-projects");
+    std::fs::create_dir_all(&outside_projects).unwrap();
+    symlink(&outside_projects, vault.join("projects")).unwrap();
+
+    let project = run(&bin, &vault, &config, &["project", "new", "must-not-escape"]);
+    assert!(!project.status.success());
+    assert!(String::from_utf8_lossy(&project.stderr).contains("projects path must be a real directory"));
+    assert!(!outside_projects.join("must-not-escape").exists());
+}
