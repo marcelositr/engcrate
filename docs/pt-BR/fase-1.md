@@ -32,9 +32,10 @@ O teste E2E cria uma instância e configuração temporárias isoladas. Ele perc
 ## Resultados reais disponíveis
 
 - Testes locais: não executados. O ambiente de execução usado aqui não possui `rustc` nem `cargo`.
-- CI: o workflow foi criado, mas não há run associado ao head atual da branch.
-- Portanto, não há contagem de testes aprovados, resultado de build, smoke do binário nem artefatos das três plataformas.
-- A CI #23 da Fase 0 não comprova que o código Rust da Fase 1 compila.
+- Run #119 (Ubuntu/Windows): rustfmt passou e os alvos Rust compilaram. Nove testes unitários da biblioteca passaram. No E2E, dois testes passaram e um falhou porque o teste escolheu o `.gitkeep` da inbox em vez de uma captura Markdown. O teste foi corrigido para filtrar arquivos `.md`.
+- Run #119 não chegou ao build release, cargo install, aceitação do binário instalado nem à validação Python da Fase 0. macOS ainda estava na fila.
+- Run #148, já com suporte a editor, terminou como falha sem logs ou saída de etapas. O head atual não tem CI concluída.
+- Portanto, não há suíte completa aprovada, resultado de instalação ou matriz verde nas três plataformas. A CI #23 da Fase 0 não comprova a Fase 1.
 
 ## Critérios de aceite
 
@@ -83,7 +84,8 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 
 1. Sem build, testes ou CI executados. Não é possível afirmar que o código compila.
 2. Falta gerar e versionar `Cargo.lock`.
-3. Comportamento multiplataforma de escrita atômica, registry e caminhos ainda não foi verificado.
+3. Comportamento multiplataforma de escrita atômica, registry, caminhos e editor ainda não foi verificado.
+4. `Cargo.lock` foi gerado em artefato da CI #119, mas ainda não está versionado no branch.
 
 PR #2 permanece em rascunho: https://github.com/marcelositr/engcrate/pull/2
 
