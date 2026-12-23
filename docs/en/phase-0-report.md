@@ -47,3 +47,9 @@ The repository has not yet had schema/fixture validation or platform spike execu
 
 ## Audit note
 This report must be updated with actual CI run IDs, conclusions and artifact URLs before Phase 0 is marked accepted. PR must remain unmerged until explicit owner approval.
+
+## CI execution log
+
+- Runs 1 and 2 on the initial spike source failed at the formatting gate on all three operating systems. The captured logs showed rustfmt-only diffs; the FTS5 compile/runtime step was skipped, so these runs provide no evidence about FTS5 availability.
+- The spike source was reformatted and the assertion retained in commit `4bbda68`. A fresh push-triggered matrix run is required before claiming platform support.
+- Do not treat failed runs as product failures or hide them; the failure and corrective commit are retained in history.
