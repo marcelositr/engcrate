@@ -22,6 +22,7 @@ fn run(
 
 #[test]
 fn new_user_can_init_capture_project_decision_and_validate() {
+    let started = std::time::Instant::now();
     let temp = tempdir().unwrap();
     let vault = temp.path().join("knowledge");
     let config = temp.path().join("config");
@@ -91,6 +92,8 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     let parsed = engcrate::parse_frontmatter(&capture_text, &capture_path).unwrap();
     assert_eq!(parsed.metadata["type"], "capture");
     assert_eq!(parsed.metadata["title"], "First note from a new user");
+    assert!(parsed.metadata.get("project").is_none());
+    assert!(parsed.metadata.get("tags").is_none());
     assert_eq!(parsed.body, "First note from a new user");
     assert!(engcrate::validate_document(&parsed, &capture_path).is_empty());
     let second_capture = run(
@@ -137,6 +140,7 @@ fn new_user_can_init_capture_project_decision_and_validate() {
     let doctor = run(bin, &vault, &config, &["doctor", "--json"]);
     assert!(doctor.status.success());
     assert!(String::from_utf8_lossy(&doctor.stdout).contains("nearest ancestor marker"));
+    assert!(started.elapsed() < std::time::Duration::from_secs(60), "new-user CLI flow exceeded one minute");
 }
 
 #[test]
