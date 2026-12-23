@@ -78,5 +78,5 @@ O benchmark cria 10 mil capturas Markdown fictícias, mede a geração do corpus
 
 ## Comandos previstos para fases posteriores
 
-- `mcp`: Fase 4.
-- `import`, `export` e `upgrade`: fases posteriores, fora da Fase 3.
+- `mcp`: servidor local stdio somente leitura, implementado na branch da Fase 4. Veja o [contrato MCP](mcp.md).
+- `import`, `export` e `upgrade`: fases posteriores, ainda não implementadas.
