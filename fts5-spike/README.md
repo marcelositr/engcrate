@@ -18,4 +18,4 @@ Expected output includes:
 
 CI runs the smoke on ubuntu-latest, macos-latest and windows-latest and uploads the captured output for each OS. A green run proves only this spike's build/runtime behavior, not production search quality or final dependency selection.
 
-Delete this directory after the feasibility result has been accepted; do not move its source into the product.
+The feasibility result was accepted in the Phase 0 audit. This directory is intentionally retained only as historical, disposable evidence for now; it may be deleted as isolated cleanup. Never move its source or rusqlite dependency into the product core without a separate approved decision.
