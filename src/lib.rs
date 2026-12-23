@@ -183,6 +183,72 @@ pub fn validate_document(parsed: &ParsedDocument, path: &Path) -> Vec<String> {
     .collect()
 }
 
+pub fn split_editor_command(input: &str) -> Result<Vec<String>, String> {
+    let mut arguments = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut token_started = false;
+
+    for character in input.chars() {
+        if escaped {
+            if quote == Some('"') && character != '"' && character != '\\' {
+                current.push('\\');
+            }
+            current.push(character);
+            escaped = false;
+            token_started = true;
+            continue;
+        }
+
+        match quote {
+            Some('"') => match character {
+                '"' => quote = None,
+                '\\' => escaped = true,
+                _ => current.push(character),
+            },
+            Some('\'') => {
+                if character == '\'' {
+                    quote = None;
+                } else {
+                    current.push(character);
+                }
+            }
+            None => match character {
+                '\\' => escaped = true,
+                '"' | '\'' => {
+                    quote = Some(character);
+                    token_started = true;
+                }
+                c if c.is_whitespace() => {
+                    if token_started {
+                        arguments.push(std::mem::take(&mut current));
+                        token_started = false;
+                    }
+                }
+                _ => {
+                    current.push(character);
+                    token_started = true;
+                }
+            },
+        }
+    }
+
+    if escaped {
+        return Err("editor command ends with an incomplete escape".to_string());
+    }
+    if quote.is_some() {
+        return Err("editor command contains an unmatched quote".to_string());
+    }
+    if token_started {
+        arguments.push(current);
+    }
+    if arguments.is_empty() {
+        return Err("editor command is empty; set VISUAL or EDITOR".to_string());
+    }
+    Ok(arguments)
+}
+
 pub fn slugify(input: &str) -> String {
     let mut output = String::new();
     let mut separator = false;
@@ -902,4 +968,17 @@ mod tests {
             safe_relative_target(&root, &root.join("notes/source.md"), "escape.md").unwrap_err();
         assert!(error.contains("escapes the instance root"));
     }
-}
+}    #[test]
+    fn parses_configured_editor_arguments_without_a_shell() {
+        assert_eq!(
+            split_editor_command("code --wait 'file with spaces'").unwrap(),
+            vec!["code", "--wait", "file with spaces"]
+        );
+        assert_eq!(
+            split_editor_command(r#""C:\Program Files\Editor\editor.exe" --wait"#).unwrap(),
+            vec![r"C:\Program Files\Editor\editor.exe", "--wait"]
+        );
+        assert!(split_editor_command("editor 'unfinished").is_err());
+    }
+
+
