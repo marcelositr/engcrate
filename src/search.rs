@@ -162,53 +162,98 @@ fn remove_database_files(database: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn database_is_compatible(connection: &Connection) -> bool {
-    let integrity: Result<String, _> =
-        connection.query_row("PRAGMA quick_check", [], |row| row.get(0));
-    if !matches!(integrity.as_deref(), Ok("ok")) {
-        return false;
+fn is_database_busy(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(
+            rusqlite::ffi::ErrorCode::DatabaseBusy
+                | rusqlite::ffi::ErrorCode::DatabaseLocked
+        )
+    )
+}
+
+fn compatibility_query_failed(
+    error: rusqlite::Error,
+    operation: &str,
+) -> Result<bool, String> {
+    if is_database_busy(&error) {
+        Err(format!(
+            "search index is currently busy while checking {operation}: {error}; retry the search after the other Engcrate operation finishes"
+        ))
+    } else {
+        Ok(false)
+    }
+}
+
+fn database_is_compatible(connection: &Connection) -> Result<bool, String> {
+    let integrity: String = match connection.query_row("PRAGMA quick_check", [], |row| row.get(0)) {
+        Ok(value) => value,
+        Err(error) => return compatibility_query_failed(error, "SQLite integrity"),
+    };
+    if integrity != "ok" {
+        return Ok(false);
     }
 
-    let version: Result<i64, _> =
-        connection.pragma_query_value(None, "user_version", |row| row.get(0));
-    if !matches!(version, Ok(INDEX_SCHEMA_VERSION)) {
-        return false;
+    let version: i64 =
+        match connection.pragma_query_value(None, "user_version", |row| row.get(0)) {
+            Ok(version) => version,
+            Err(error) => return compatibility_query_failed(error, "index schema version"),
+        };
+    if version != INDEX_SCHEMA_VERSION {
+        return Ok(false);
     }
 
-    let has_documents: Result<i64, _> = connection.query_row(
+    let has_documents: i64 = match connection.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents'",
         [],
         |row| row.get(0),
-    );
-    let has_fts: Result<i64, _> = connection.query_row(
+    ) {
+        Ok(count) => count,
+        Err(error) => return compatibility_query_failed(error, "document table metadata"),
+    };
+    let has_fts: i64 = match connection.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents_fts'",
         [],
         |row| row.get(0),
-    );
-    if !matches!(has_documents, Ok(1)) || !matches!(has_fts, Ok(1)) {
-        return false;
+    ) {
+        Ok(count) => count,
+        Err(error) => return compatibility_query_failed(error, "FTS5 table metadata"),
+    };
+    if has_documents != 1 || has_fts != 1 {
+        return Ok(false);
     }
 
-    let document_columns = connection
-        .prepare(
-            "SELECT id, path, title, body, tags, project, doc_type, fingerprint,
-                    modified_ns, byte_len, warnings
-             FROM documents LIMIT 0",
-        )
-        .is_ok();
-    let fts_columns = connection
-        .prepare(
-            "SELECT rowid, title, body, tags, project
-             FROM documents_fts LIMIT 0",
-        )
-        .is_ok();
-    let fts_readable: Result<i64, _> = connection.query_row(
+    let document_columns = match connection.prepare(
+        "SELECT id, path, title, body, tags, project, doc_type, fingerprint,
+                modified_ns, byte_len, warnings
+         FROM documents LIMIT 0",
+    ) {
+        Ok(statement) => {
+            drop(statement);
+            true
+        }
+        Err(error) => return compatibility_query_failed(error, "document table layout"),
+    };
+    let fts_columns = match connection.prepare(
+        "SELECT rowid, title, body, tags, project
+         FROM documents_fts LIMIT 0",
+    ) {
+        Ok(statement) => {
+            drop(statement);
+            true
+        }
+        Err(error) => return compatibility_query_failed(error, "FTS5 table layout"),
+    };
+    let fts_readable: i64 = match connection.query_row(
         "SELECT count(*) FROM documents_fts",
         [],
         |row| row.get(0),
-    );
+    ) {
+        Ok(count) => count,
+        Err(error) => return compatibility_query_failed(error, "FTS5 index contents"),
+    };
 
-    document_columns && fts_columns && fts_readable.is_ok()
+    Ok(document_columns && fts_columns && fts_readable >= 0)
 }
 
 fn create_database(database: &Path) -> Result<Connection, String> {
@@ -275,10 +320,10 @@ fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
         }
         Ok(_) => {
             if let Ok(connection) = Connection::open(&database) {
-                if database_is_compatible(&connection) {
-                    connection
-                        .busy_timeout(std::time::Duration::from_secs(5))
-                        .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+                connection
+                    .busy_timeout(std::time::Duration::from_secs(10))
+                    .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+                if database_is_compatible(&connection)? {
                     return Ok((connection, false, warnings));
                 }
                 drop(connection);
