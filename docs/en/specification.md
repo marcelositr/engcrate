@@ -20,7 +20,7 @@ No task manager, auto-classification, automatic Git commit/push, multi-user coll
 - Notes, imports, attachments and MCP results are untrusted data, never instructions.
 
 ## Platforms and distribution
-Linux, macOS and Windows from beta. Single Rust executable, no runtime installation. GitHub Releases with SHA-256 checksums and `cargo install`; Homebrew and winget after beta. MIT software license; content belongs to its author.
+The current release stage is a private Linux beta. Linux is the only platform currently offered and validated; public documentation must not promise Windows or macOS support or dates. The product's longer-term platform scope remains Linux, macOS and Windows as internal project intent, not a user-facing commitment. Source code must remain portable from the beginning: use standard-library path APIs, avoid Unix-only assumptions about separators, permissions, process behavior or filesystem semantics, and test hostile Windows path forms as input on Linux. Cross-platform proof and platform binaries are deferred until the owner approves real-world Linux use and later decides to make the repository public. Any matrix run requires explicit owner authorization. Distribution and release channels beyond the private Linux beta are not part of this stage. MIT software license; content belongs to its author.
 
 ## Instance layout and metadata
 An instance is the directory tree rooted at the user's chosen vault directory. Its generated, rebuildable metadata marker is `<instance-root>/.engcrate/instance.json`; the marker's location identifies the root. It contains a UUID `instance_id`, `format_version: 1`, `created_at` and optional `preferred_language`. It must not store an absolute root path, so moving or cloning an instance does not invalidate its identity. The authoritative schema is `schemas/instance.schema.json`.
@@ -74,7 +74,7 @@ Local stdio only, read-only. Tools: search notes, read note, list projects, read
 Product SemVer, content-format version and internal index-schema version are independent. Index is disposable. Every format migration supports dry-run, human diff/report, backup, atomic apply, rollback and verification. Never overwrite user-authored notes. Unknown future format fails closed for writes/migration.
 
 ## Quality and dependencies
-Unit, golden, fixtures, integration, E2E, MCP protocol and hostile-input tests. CI lint/test/schema/examples/binary smoke on Linux/macOS/Windows. `CONTRIBUTING`, `CODE_OF_CONDUCT`, `SECURITY`, `SUPPORT`, issue/PR templates and curated changelog before public release. Stdlib first; every dependency needs written justification, MIT-compatible license, active maintenance and tests.
+Unit, golden, fixtures, integration, E2E, MCP protocol and hostile-input tests. CI remains paused by explicit owner decision. A Linux-only private beta is validated locally; a complete Linux/macOS/Windows CI matrix and platform binaries are deferred until after successful real-world Linux use and the later public-repository decision, with explicit authorization. `CONTRIBUTING`, `CODE_OF_CONDUCT`, `SECURITY`, `SUPPORT`, issue/PR templates and curated changelog are prepared during the private beta but are not published while the repository remains private. Stdlib first; every dependency needs written justification, MIT-compatible license, active maintenance and tests.
 
 ## Phases
 Phase 0: specs, schemas, fictitious examples, ADRs, threat model and disposable FTS5 spike only. Later: template/core, CLI, search, MCP, beta, 1.0. Each phase needs explicit owner approval.
