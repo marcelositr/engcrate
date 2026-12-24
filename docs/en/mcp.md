@@ -75,14 +75,14 @@ All limits are enforced in code, not merely documented defaults.
 | Incoming stdio JSON-RPC line | 1 MiB |
 | Instance marker (`.engcrate/instance.json`) | 64 KiB |
 | One note read | 64 KiB |
-| Search scan | 500 Markdown files, 64 KiB per file, 8 MiB total read |
+| Search scan | 500 Markdown files, 4,096 filesystem entries across managed Markdown and attachments, maximum depth 32 directories, 64 KiB per file, 8 MiB total read |
 | Search results | 20 |
-| Validation scan | 500 Markdown files, 64 KiB per file, 8 MiB total read |
+| Validation scan | 500 Markdown files, 4,096 filesystem entries across managed Markdown and attachments, maximum depth 32 directories, 64 KiB per file, 8 MiB total read |
 | Project / decision listing | 500 directory entries scanned, 50 results |
 | Recent captures | 1,000 inbox entries scanned, 64 KiB per file, 2 MiB total read, 50 results |
-| Serialized tool payload | 128 KiB before structured/text duplication (approximately 256 KiB combined) |
+| Tool text content | 128 KiB; `structuredContent` repeats the data, so the combined response is approximately 256 KiB |
 
-Search builds a temporary FTS5 index in SQLite memory for each call. It does not create, update, repair, or delete `.engcrate/index.sqlite`. The server does not write to the instance.
+Search and validation stop with an explicit error if the 4,096-entry or 32-directory-depth traversal budget is exceeded; they never return a partial success as if the scan were complete. Search builds a temporary FTS5 index in SQLite memory for each call. It does not create, update, repair, or delete `.engcrate/index.sqlite`. The server does not write to the instance.
 
 ## Untrusted content boundary
 
