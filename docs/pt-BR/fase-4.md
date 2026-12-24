@@ -1,6 +1,6 @@
 # Relatório da Fase 4: servidor MCP somente leitura
 
-Estado: implementação e revisão técnica concluídas; aprovação do dono e integração continuam pendentes.
+Estado: APROVADA PELO MUÇARELO E PELO DONO; integrada à `main` pelo PR #6, merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`.
 
 - Branch: `phase-4-mcp-readonly`
 - HEAD da implementação revisada: `b1c595aa0a8311f7f8166328dca1ed90740d5411`
@@ -85,4 +85,8 @@ São medições locais de build release em Linux. Não foi executado benchmark e
 
 ## Estado de aceite
 
-Implementação, testes Linux, build release e documentação estão concluídos para a branch revisada. A fase **ainda não foi formalmente aprovada nem integrada à `main`**. Este relatório não autoriza PR, merge, execução de CI ou trabalho na Fase 5.
+Implementação, testes Linux, build release e documentação estão concluídos para a branch revisada. A fase foi posteriormente aprovada pelo Muçarelo e pelo Marcelo e integrada à `main` pelo PR #6. Nenhum workflow de CI foi executado. A Fase 5 foi autorizada separadamente sob o brief de beta privado somente Linux.
+
+## Decisão de plataformas vigente (2026-12-24)
+
+Este relatório histórico registra o cronograma de plataformas válido quando a fase foi concluída. A ADR 0008 substitui aquele cronograma: o beta privado atual é somente Linux. Windows e macOS continuam como alvos internos de longo prazo, e os requisitos de portabilidade permanecem obrigatórios, mas não existe promessa de suporte atual ou iminente aos usuários. A prova multiplataforma e os binários ficam adiados até o Marcelo aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. A matriz completa exige autorização explícita do dono.
