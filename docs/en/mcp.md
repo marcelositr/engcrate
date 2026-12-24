@@ -1,6 +1,6 @@
 # Engcrate MCP server
 
-Status: Phase 4 implementation and technical review complete; owner approval and integration pending. The server is local, stdio-only, and read-only.
+Status: Phase 4 approved and integrated into `main` by PR #6. The server is local, stdio-only, and read-only.
 
 ## Protocol and process model
 
