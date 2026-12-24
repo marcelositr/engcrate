@@ -3,7 +3,7 @@
 Status: implementation and technical review complete; owner approval and integration remain pending.
 
 - Branch: `phase-4-mcp-readonly`
-- Reviewed head: `b1c595aa0a8311f7f8166328dca1ed90740d5411`
+- Reviewed implementation head: `b1c595aa0a8311f7f8166328dca1ed90740d5411`
 - Base: Phase 3 merge `3d15fb310316a5c80653df12830c8ea4879e98cc`
 - Scope: one active instance, local stdio transport, exactly eight read-only tools.
 
