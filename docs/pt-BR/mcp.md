@@ -75,14 +75,14 @@ Os limites são aplicados pelo código, não são apenas valores documentados.
 | Linha JSON-RPC recebida por stdio | 1 MiB |
 | Marcador da instância (`.engcrate/instance.json`) | 64 KiB |
 | Leitura de uma nota | 64 KiB |
-| Varredura da busca | 500 arquivos Markdown, 64 KiB por arquivo, 8 MiB no total |
+| Varredura da busca | 500 arquivos Markdown, 4.096 entradas de sistema de arquivos entre Markdown gerenciado e anexos, profundidade máxima de 32 diretórios, 64 KiB por arquivo, 8 MiB no total |
 | Resultados da busca | 20 |
-| Varredura da validação | 500 arquivos Markdown, 64 KiB por arquivo, 8 MiB no total |
+| Varredura da validação | 500 arquivos Markdown, 4.096 entradas de sistema de arquivos entre Markdown gerenciado e anexos, profundidade máxima de 32 diretórios, 64 KiB por arquivo, 8 MiB no total |
 | Listagem de projetos / decisões | 500 entradas examinadas, 50 resultados |
 | Capturas recentes | 1.000 entradas examinadas, 64 KiB por arquivo, 2 MiB no total, 50 resultados |
-| Payload serializado da ferramenta | 128 KiB antes da duplicação em texto/estrutura (aprox. 256 KiB combinados) |
+| Conteúdo textual da ferramenta | 128 KiB; `structuredContent` repete os dados, então a resposta combinada fica em aproximadamente 256 KiB |
 
-A busca constrói um índice FTS5 temporário em SQLite na memória a cada chamada. Não cria, atualiza, repara nem exclui `.engcrate/index.sqlite`. O servidor não grava na instância.
+Busca e validação retornam erro explícito se o orçamento de 4.096 entradas ou a profundidade de 32 diretórios for excedido; nunca apresentam uma varredura parcial como se estivesse completa. A busca constrói um índice FTS5 temporário em SQLite na memória a cada chamada. Não cria, atualiza, repara nem exclui `.engcrate/index.sqlite`. O servidor não grava na instância.
 
 ## Fronteira de conteúdo não confiável
 
