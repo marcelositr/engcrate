@@ -400,6 +400,72 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
     assert!(tool_is_error(&decision_responses[1]));
 }
 
+#[cfg(unix)]
+#[test]
+fn rejects_in_instance_symlinks_for_structural_directories() {
+    use std::os::unix::fs::symlink;
+
+    let projects = fixture();
+    let projects_root = projects.path();
+    let internal_projects = projects_root.join("archive/projects");
+    write_note(
+        &internal_projects.join("demo/state.md"),
+        "project-state",
+        "Internal alias state",
+        Some("demo"),
+        None,
+        "This state is under an internal symlink target.",
+    );
+    write_note(
+        &internal_projects.join("demo/decisions/hidden.md"),
+        "decision",
+        "Internal alias decision",
+        Some("demo"),
+        Some("accepted"),
+        "This decision must not be exposed through a structural symlink.",
+    );
+    fs::remove_dir_all(projects_root.join("projects")).unwrap();
+    symlink(&internal_projects, projects_root.join("projects")).unwrap();
+
+    let responses = run_mcp(
+        projects_root,
+        &[
+            call(1, "read_note", json!({"path":"projects/demo/state.md"})),
+            call(2, "read_project_state", json!({"project":"demo"})),
+            call(3, "list_decisions", json!({"project":"demo"})),
+            call(4, "read_decision", json!({"project":"demo","slug":"hidden"})),
+            call(5, "list_projects", json!({})),
+        ],
+    );
+    assert!(
+        responses.iter().all(tool_is_error),
+        "internal projects symlink must be rejected by every project reader"
+    );
+
+    let inbox = fixture();
+    let inbox_root = inbox.path();
+    let internal_inbox = inbox_root.join("archive/inbox");
+    write_note(
+        &internal_inbox.join("hidden.md"),
+        "capture",
+        "Internal alias capture",
+        None,
+        None,
+        "This capture must not be exposed through an internal inbox symlink.",
+    );
+    fs::remove_dir_all(inbox_root.join("inbox")).unwrap();
+    symlink(&internal_inbox, inbox_root.join("inbox")).unwrap();
+
+    let responses = run_mcp(
+        inbox_root,
+        &[
+            call(6, "read_note", json!({"path":"inbox/hidden.md"})),
+            call(7, "recent_captures", json!({"limit":10})),
+        ],
+    );
+    assert!(responses.iter().all(tool_is_error));
+}
+
 #[test]
 fn rejects_unsupported_methods_and_write_tool_names() {
     let temp = fixture();
