@@ -128,3 +128,7 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 PR #2 permanece em rascunho: https://github.com/marcelositr/engcrate/pull/2
 
 O Muçarelo aprovou a Fase 1 no head de implementação `d0aa701`, com base na revisão do código e na prova real do usuário no Linux. A Fase 1 está encerrada. Manter o PR #2 sem merge até que o responsável pelo repositório autorize explicitamente. A evidência de Windows/macOS fica adiada para uma única matriz completa antes do beta. A Fase 2 não foi iniciada e depende de autorização explícita do responsável.
+
+## Decisão de plataformas vigente (2026-12-24)
+
+Este relatório histórico registra o cronograma de plataformas válido quando a fase foi concluída. A ADR 0008 substitui aquele cronograma: o beta privado atual é somente Linux. Windows e macOS continuam como alvos internos de longo prazo, e os requisitos de portabilidade permanecem obrigatórios, mas não existe promessa de suporte atual ou iminente aos usuários. A prova multiplataforma e os binários ficam adiados até o Marcelo aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. A matriz completa exige autorização explícita do dono.
