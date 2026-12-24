@@ -12,7 +12,7 @@ Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `referen
 
 CLI disponível: `init`, `capture`, `today`, `instance register/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `mcp` e `version`. `import`, `export` e `upgrade` ainda não estão implementados. O MCP é local, stdio, somente leitura e limitado à raiz da instância.
 
-Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, serviço próprio de sincronização remota/hospedada, HTTP público, embeddings, telemetria, criptografia, classificação automática e escrita por agentes. A sincronização manual por Git continua sendo o mecanismo previsto. Linux, macOS e Windows desde beta. Software MIT; notas pertencem ao autor.
+Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, serviço próprio de sincronização remota/hospedada, HTTP público, embeddings, telemetria, criptografia, classificação automática e escrita por agentes. A sincronização manual por Git continua sendo o mecanismo previsto. O beta privado atual é somente Linux. Não há promessa pública de suporte a Windows ou macOS. Software MIT; notas pertencem ao autor.
 
 Pendências pré-beta: reservar `engcrate` no crates.io; verificar manualmente `engcrate.com.br` (RDAP do Registro.br bloqueou consulta automatizada com HTTP 403). A verificação fornecida pelo proprietário encontrou HTTP 404 no índice crates.io e no RDAP Verisign para `engcrate.com`.
 
@@ -20,7 +20,9 @@ Pendências pré-beta: reservar `engcrate` no crates.io; verificar manualmente `
 
 As Fases 0, 1, 2 e 3 estão aprovadas e integradas à `main`. A Fase 3 entrou pelo PR #5, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Resultados e limitações estão no [relatório da Fase 3](fase-3.md).
 
-A implementação e a revisão técnica da Fase 4 foram concluídas na branch `phase-4-mcp-readonly`; aprovação do dono e integração à `main` continuam pendentes. O servidor MCP é local via stdio e expõe exatamente oito ferramentas somente leitura. Consulte o [contrato MCP em português](mcp.md), a [versão em inglês](../en/mcp.md) e o [relatório da Fase 4](fase-4.md). A CI continua pausada.
+As Fases 0 a 4 estão aprovadas e integradas à `main`. A Fase 4 entrou pelo PR #6, merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. O servidor MCP local via stdio expõe exatamente oito ferramentas somente leitura. Consulte o [contrato MCP em português](mcp.md), a [versão em inglês](../en/mcp.md) e o [relatório da Fase 4](fase-4.md). A CI continua pausada por decisão do Marcelo.
+
+**Estado atual: preparação do beta privado Linux (Fase 5).** O repositório permanece privado. Linux é a única plataforma oferecida e validada nesta etapa. Windows e macOS continuam como intenção interna de portabilidade, não como promessa de suporte. A prova multiplataforma e os binários dessas plataformas ficam para depois do uso real aprovado pelo dono e da futura decisão de tornar o repositório público. O código deve permanecer portável desde já, sem pressupostos Unix-only. Consulte a [ADR 0008](../en/adr/0008-linux-first-private-beta.md).
 
 ## Cobertura da documentação em português
 
