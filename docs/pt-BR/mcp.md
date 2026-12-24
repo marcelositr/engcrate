@@ -62,7 +62,7 @@ Todo arquivo solicitado é resolvido relativamente à única instância ativa. O
 - caminhos absolutos, prefixos de raiz, componentes `.` e `..`;
 - caminhos com unidade Windows, UNC, separadores invertidos e dois-pontos de alternate data stream;
 - formas de caminho codificadas em percent-encoding (qualquer sinal `%` é rejeitado, sem decodificação);
-- symlinks que escapam da instância e symlinks em diretórios gerenciados.
+- symlinks que escapam da raiz ativa; diretórios estruturais simbólicos (`projects/`, diretórios de projeto, `decisions/` e `inbox/`) são rejeitados.
 
 Identificadores de projeto e decisão precisam estar em kebab-case ASCII minúsculo. Os diretórios `projects/`, projetos, decisões e `inbox/` precisam ser diretórios reais. Symlinks de arquivos são resolvidos e aceitos somente quando o destino canônico continua sendo uma nota Markdown gerenciada dentro da instância ativa.
 
