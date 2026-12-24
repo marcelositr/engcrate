@@ -64,7 +64,7 @@ Every requested file is resolved relative to the one active instance. The server
 - percent-encoded path forms (percent signs are rejected rather than decoded);
 - symlinks escaping the active root; structural symlink directories (`projects/`, project directories, `decisions/`, and `inbox/`) are rejected.
 
-Project and decision identifiers must be lowercase ASCII kebab-case. Project directories, decisions directories, `projects/`, and `inbox/` must be real directories. File symlinks are resolved and accepted only if their canonical target is still an approved managed Markdown note inside the active instance. This protects against static traversal and symlink escapes. Residual risk: canonicalization and file opening are separate portable filesystem operations; a malicious local process concurrently replacing entries may exploit that TOCTOU window. The server is not a sandbox against another process running as the same OS user.
+Project and decision identifiers must be lowercase ASCII kebab-case. Every directory component in a requested managed-note path must be a real directory, not a symlink; this includes `projects/`, project directories, `decisions/`, `notes/`, `inbox/`, `reference/`, `reference/maps/` and archive subdirectories. File symlinks are resolved and accepted only if their canonical target is still an approved managed Markdown note inside the active instance. This protects against static traversal and symlink escapes. Residual risk: canonicalization and file opening are separate portable filesystem operations; a malicious local process concurrently replacing entries may exploit that TOCTOU window. The server is not a sandbox against another process running as the same OS user.
 
 ## Hard limits
 
