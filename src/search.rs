@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use super::{
     expected_document_type, is_attachment_target, markdown_targets, parse_frontmatter,
     safe_relative_target, scan_attachments, scan_secret_warnings, validate_document,
-    validate_managed_path, walk_markdown, ValidationReport,
+    validate_managed_path, walk_markdown, walk_markdown_bounded, scan_attachments_bounded,
+    ScanBudget, ValidationReport,
 };
 
 /// Internal index schema version. It is deliberately independent from both
@@ -379,13 +380,13 @@ fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
     }
     let mut bytes = Vec::new();
     file.by_ref()
-        .take(maximum)
+        .take(maximum.saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(|error| format!("{}: cannot read Markdown: {error}", path.display()))?;
     let after = file
         .metadata()
         .map_err(|error| format!("{}: cannot recheck Markdown: {error}", path.display()))?;
-    if after.len() > maximum {
+    if bytes.len() as u64 > maximum || after.len() > maximum {
         return Err(format!(
             "{}: Markdown changed beyond the {maximum}-byte MCP per-file read limit",
             path.display()
@@ -538,9 +539,17 @@ fn collect_search_documents(
 
     let mut files = Vec::new();
     let mut validation = ValidationReport::default();
-    let walk_error = walk_markdown(root, root, &mut files, &mut validation).err();
+    let mut scan_budget = read_budget.map(|_| ScanBudget::mcp());
+    let walk_error = if let Some(budget) = scan_budget.as_mut() {
+        walk_markdown_bounded(root, root, &mut files, &mut validation, budget).err()
+    } else {
+        walk_markdown(root, root, &mut files, &mut validation).err()
+    };
 
     if let Some((maximum_files, _, _)) = read_budget {
+        if let Some(error) = walk_error.as_ref() {
+            return Err(format!("MCP search scan could not complete: {error}"));
+        }
         if files.len() > maximum_files {
             return Err(format!(
                 "instance exceeds the MCP search scan limit of {maximum_files} Markdown files"
@@ -559,7 +568,15 @@ fn collect_search_documents(
     }
 
     let mut attachment_report = ValidationReport::default();
-    if let Err(error) = scan_attachments(root, &mut attachment_report) {
+    let attachment_error = if let Some(budget) = scan_budget.as_mut() {
+        scan_attachments_bounded(root, &mut attachment_report, budget).err()
+    } else {
+        scan_attachments(root, &mut attachment_report).err()
+    };
+    if let Some(error) = attachment_error {
+        if read_budget.is_some() {
+            return Err(format!("MCP attachment scan could not complete: {error}"));
+        }
         attachment_report
             .errors
             .push(format!("attachments scan could not complete: {error}"));
