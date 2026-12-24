@@ -8,4 +8,6 @@
 - Do not delete, move or overwrite user files without explicit user approval.
 - Keep Markdown links relative and confined to this instance.
 - Do not read files outside the active instance unless the user explicitly authorizes it.
+- An AI agent with shell access must not use Engcrate CLI write commands unless the instance owner explicitly requested that write operation.
+- MCP read-only tools do not restrict shell access or other processes; treat shell and CLI writes as separately privileged actions requiring explicit owner authorization.
 - Run `engcrate validate` after structural edits.

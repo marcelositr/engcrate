@@ -1,6 +1,6 @@
 # CLI command contract
 
-This document records the implemented CLI command syntax and stable human/JSON output contracts. Search and the derived index are implemented in Phase 3; MCP remains scheduled for Phase 4.
+This document records the implemented CLI command syntax and stable human/JSON output contracts. Search and the derived index are integrated from Phase 3. The Phase 4 MCP command is implemented on the current phase branch.
 
 ## Implemented commands
 
@@ -20,6 +20,8 @@ This document records the implemented CLI command syntax and stable human/JSON o
 - `validate [--strict] [--json]`: validate managed document schemas, required fields, type/location consistency, kebab-case paths, relative links, reserved paths, attachment location/names and heuristic secret patterns. Secret findings include only path, line and category, never the matched value. Missing relative targets and possible secrets are warnings; `--strict` promotes warnings to errors. Validation does not write to the instance.
 - `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction.
 - `version [--json]`: report product version, content-format version and the independent internal `index_schema_version` (currently `2`).
+
+- `mcp`: start the local read-only MCP server over stdio. The process resolves one active instance at startup and exposes only the eight documented read tools. See [MCP server contract](mcp.md).
 
 Any command may accept `--instance <PATH|UUID>` before the command. This overrides `ENGCRATE_INSTANCE`, current-directory ancestor discovery and the registry default. Invalid explicit/environment selections fail closed; they do not silently fall through. Registry paths are machine-local absolute paths and are never synchronized with the vault.
 

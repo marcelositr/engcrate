@@ -3,12 +3,14 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use super::{
     expected_document_type, is_attachment_target, markdown_targets, parse_frontmatter,
-    safe_relative_target, scan_attachments, scan_secret_warnings, validate_document,
-    validate_managed_path, walk_markdown, ValidationReport,
+    safe_relative_target, scan_attachments, scan_attachments_bounded, scan_secret_warnings,
+    validate_document, validate_managed_path, walk_markdown, walk_markdown_bounded, ScanBudget,
+    ValidationReport,
 };
 
 /// Internal index schema version. It is deliberately independent from both
@@ -17,6 +19,16 @@ pub const INDEX_SCHEMA_VERSION: i64 = 2;
 const INDEX_RELATIVE_PATH: &str = ".engcrate/index.sqlite";
 pub const DEFAULT_SEARCH_LIMIT: usize = 10;
 pub const MAX_SEARCH_LIMIT: usize = 100;
+const SUPPORTED_DOCUMENT_TYPES: [&str; 8] = [
+    "capture",
+    "project-state",
+    "decision",
+    "project-note",
+    "reference",
+    "map",
+    "runbook",
+    "postmortem",
+];
 
 #[derive(Debug, Clone)]
 struct SearchDocument {
@@ -306,16 +318,7 @@ fn database_is_compatible(connection: &Connection) -> Result<bool, String> {
     Ok(document_columns && fts_columns && fts_readable >= 0)
 }
 
-fn create_database(database: &Path) -> Result<Connection, String> {
-    let connection = Connection::open(database).map_err(|error| {
-        format!(
-            "{}: cannot create the SQLite FTS5 search index: {error}",
-            database.display()
-        )
-    })?;
-    connection
-        .busy_timeout(std::time::Duration::from_secs(5))
-        .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+fn initialize_schema(connection: &Connection, label: &str) -> Result<(), String> {
     connection
         .execute_batch(
             "PRAGMA journal_mode = DELETE;
@@ -344,11 +347,52 @@ fn create_database(database: &Path) -> Result<Connection, String> {
         )
         .map_err(|error| {
             format!(
-                "{}: cannot initialize SQLite FTS5 schema; verify that the bundled SQLite build includes FTS5: {error}",
-                database.display()
+                "{label}: cannot initialize SQLite FTS5 schema; verify that the bundled SQLite build includes FTS5: {error}"
             )
-        })?;
+        })
+}
+
+fn create_database(database: &Path) -> Result<Connection, String> {
+    let connection = Connection::open(database).map_err(|error| {
+        format!(
+            "{}: cannot create the SQLite FTS5 search index: {error}",
+            database.display()
+        )
+    })?;
+    connection
+        .busy_timeout(std::time::Duration::from_secs(5))
+        .map_err(|error| format!("cannot configure SQLite busy timeout: {error}"))?;
+    initialize_schema(&connection, &database.display().to_string())?;
     Ok(connection)
+}
+
+fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
+    let mut file = fs::File::open(path)
+        .map_err(|error| format!("{}: cannot open Markdown: {error}", path.display()))?;
+    let before = file
+        .metadata()
+        .map_err(|error| format!("{}: cannot inspect Markdown: {error}", path.display()))?;
+    if before.len() > maximum {
+        return Err(format!(
+            "{}: Markdown exceeds the {maximum}-byte MCP per-file read limit",
+            path.display()
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(maximum.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read Markdown: {error}", path.display()))?;
+    let after = file
+        .metadata()
+        .map_err(|error| format!("{}: cannot recheck Markdown: {error}", path.display()))?;
+    if bytes.len() as u64 > maximum || after.len() > maximum {
+        return Err(format!(
+            "{}: Markdown changed beyond the {maximum}-byte MCP per-file read limit",
+            path.display()
+        ));
+    }
+    String::from_utf8(bytes).map_err(|_| format!("{}: Markdown is not valid UTF-8", path.display()))
 }
 
 fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
@@ -476,6 +520,7 @@ fn collect_search_documents(
     root: &Path,
     connection: &Connection,
     force_scan: bool,
+    read_budget: Option<(usize, u64, u64)>,
 ) -> Result<
     (
         Vec<SearchDocument>,
@@ -494,8 +539,25 @@ fn collect_search_documents(
 
     let mut files = Vec::new();
     let mut validation = ValidationReport::default();
-    let walk_error = walk_markdown(root, root, &mut files, &mut validation).err();
+    let mut scan_budget = read_budget.map(|_| ScanBudget::mcp());
+    let walk_error = if let Some(budget) = scan_budget.as_mut() {
+        walk_markdown_bounded(root, root, &mut files, &mut validation, budget).err()
+    } else {
+        walk_markdown(root, root, &mut files, &mut validation).err()
+    };
 
+    if let Some((maximum_files, _, _)) = read_budget {
+        if let Some(error) = walk_error.as_ref() {
+            return Err(format!("MCP search scan could not complete: {error}"));
+        }
+        if files.len() > maximum_files {
+            return Err(format!(
+                "instance exceeds the MCP search scan limit of {maximum_files} Markdown files"
+            ));
+        }
+    }
+
+    let mut total_bytes_read = 0u64;
     let mut warnings = validation.errors;
     warnings.extend(validation.warnings);
     let mut scan_complete = walk_error.is_none();
@@ -506,7 +568,15 @@ fn collect_search_documents(
     }
 
     let mut attachment_report = ValidationReport::default();
-    if let Err(error) = scan_attachments(root, &mut attachment_report) {
+    let attachment_error = if let Some(budget) = scan_budget.as_mut() {
+        scan_attachments_bounded(root, &mut attachment_report, budget).err()
+    } else {
+        scan_attachments(root, &mut attachment_report).err()
+    };
+    if let Some(error) = attachment_error {
+        if read_budget.is_some() {
+            return Err(format!("MCP attachment scan could not complete: {error}"));
+        }
         attachment_report
             .errors
             .push(format!("attachments scan could not complete: {error}"));
@@ -591,17 +661,31 @@ fn collect_search_documents(
             }
         }
 
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) => {
-                skipped_documents += 1;
-                scan_complete = false;
-                warnings.push(format!(
-                    "{}: cannot read Markdown for search ({error}); file was skipped and prior indexed content was retained",
-                    path.display()
-                ));
-                continue;
+        let text = match read_budget {
+            Some((_, maximum_total, maximum_file)) => {
+                let remaining = maximum_total.saturating_sub(total_bytes_read);
+                let read_limit = maximum_file.min(remaining);
+                if metadata.len() > read_limit {
+                    return Err(format!(
+                        "instance exceeds the MCP search read budget of {maximum_total} bytes"
+                    ));
+                }
+                let text = read_bounded_text(&path, read_limit)?;
+                total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
+                text
             }
+            None => match fs::read_to_string(&path) {
+                Ok(text) => text,
+                Err(error) => {
+                    skipped_documents += 1;
+                    scan_complete = false;
+                    warnings.push(format!(
+                        "{}: cannot read Markdown for search ({error}); file was skipped and prior indexed content was retained",
+                        path.display()
+                    ));
+                    continue;
+                }
+            },
         };
 
         let parsed = match parse_frontmatter(&text, &path) {
@@ -972,18 +1056,7 @@ fn validate_filters(
         }
     }
     if let Some(doc_type) = doc_type {
-        if ![
-            "capture",
-            "project-state",
-            "decision",
-            "project-note",
-            "reference",
-            "map",
-            "runbook",
-            "postmortem",
-        ]
-        .contains(&doc_type)
-        {
+        if !SUPPORTED_DOCUMENT_TYPES.contains(&doc_type) {
             return Err(format!(
                 "unsupported document type filter '{}'; use one of the eight official types",
                 doc_type
@@ -998,28 +1071,31 @@ fn validate_filters(
     Ok(())
 }
 
-pub fn run_search(
-    root: &Path,
-    query: &str,
+fn validate_type_filters(types: Option<&[String]>) -> Result<(), String> {
+    if let Some(types) = types {
+        if types.is_empty() || types.len() > SUPPORTED_DOCUMENT_TYPES.len() {
+            return Err("types must contain between 1 and 8 supported document types".to_string());
+        }
+        let mut seen = HashSet::new();
+        for doc_type in types {
+            if !SUPPORTED_DOCUMENT_TYPES.contains(&doc_type.as_str()) {
+                return Err(format!("unsupported document type '{doc_type}'"));
+            }
+            if !seen.insert(doc_type) {
+                return Err(format!("duplicate document type '{doc_type}'"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn query_search_results(
+    connection: &Connection,
+    expression: &str,
     project: Option<&str>,
-    doc_type: Option<&str>,
+    types_filter: Option<&str>,
     limit: usize,
-) -> Result<SearchReport, String> {
-    let expression = match_expression(query)?;
-    validate_filters(project, doc_type, limit)?;
-
-    let (mut connection, index_rebuilt, index_warnings) = open_index(root)?;
-    let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
-        collect_search_documents(root, &connection, false)?;
-    warnings.extend(index_warnings);
-    let stats = sync_index(
-        &mut connection,
-        &documents,
-        &valid_paths,
-        false,
-        scan_complete,
-    )?;
-
+) -> Result<Vec<SearchResult>, String> {
     let mut statement = connection
         .prepare(
             "SELECT d.path, d.title, d.doc_type, d.project, d.tags,
@@ -1028,7 +1104,7 @@ pub fn run_search(
              JOIN documents AS d ON d.id = documents_fts.rowid
              WHERE documents_fts MATCH ?1
                AND (?2 IS NULL OR d.project = ?2)
-               AND (?3 IS NULL OR d.doc_type = ?3)
+               AND (?3 IS NULL OR instr(?3, '|' || d.doc_type || '|') > 0)
              ORDER BY bm25(documents_fts, 8.0, 1.0, 3.0, 2.0), d.path
              LIMIT ?4",
         )
@@ -1036,7 +1112,7 @@ pub fn run_search(
 
     let rows = statement
         .query_map(
-            params![expression, project, doc_type, limit as i64],
+            params![expression, project, types_filter, limit as i64],
             |row| {
                 let tags_text: String = row.get(4)?;
                 Ok(SearchResult {
@@ -1058,9 +1134,39 @@ pub fn run_search(
         )
         .map_err(|error| format!("FTS5 search failed: {error}"))?;
 
-    let results = rows
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| format!("cannot read FTS5 search results: {error}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("cannot read FTS5 search results: {error}"))
+}
+
+pub fn run_search(
+    root: &Path,
+    query: &str,
+    project: Option<&str>,
+    doc_type: Option<&str>,
+    limit: usize,
+) -> Result<SearchReport, String> {
+    let expression = match_expression(query)?;
+    validate_filters(project, doc_type, limit)?;
+
+    let (mut connection, index_rebuilt, index_warnings) = open_index(root)?;
+    let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
+        collect_search_documents(root, &connection, false, None)?;
+    warnings.extend(index_warnings);
+    let stats = sync_index(
+        &mut connection,
+        &documents,
+        &valid_paths,
+        false,
+        scan_complete,
+    )?;
+    let types_filter = doc_type.map(|value| format!("|{value}|"));
+    let results = query_search_results(
+        &connection,
+        &expression,
+        project,
+        types_filter.as_deref(),
+        limit,
+    )?;
     warnings.sort();
     warnings.dedup();
 
@@ -1081,10 +1187,75 @@ pub fn run_search(
     })
 }
 
+/// Search without touching the instance filesystem. The temporary FTS5 index
+/// exists only in memory and is rebuilt from bounded Markdown reads per call.
+pub fn run_search_readonly(
+    root: &Path,
+    query: &str,
+    project: Option<&str>,
+    types: Option<&[String]>,
+    limit: usize,
+) -> Result<SearchReport, String> {
+    const MCP_MAX_FILES: usize = 500;
+    const MCP_MAX_TOTAL_BYTES: u64 = 8 * 1024 * 1024;
+    const MCP_MAX_FILE_BYTES: u64 = 64 * 1024;
+
+    let expression = match_expression(query)?;
+    validate_filters(project, None, limit)?;
+    validate_type_filters(types)?;
+    let types_filter = types.map(|values| format!("|{}|", values.join("|")));
+    let mut connection = Connection::open_in_memory()
+        .map_err(|error| format!("cannot create in-memory MCP search index: {error}"))?;
+    connection
+        .busy_timeout(std::time::Duration::from_secs(5))
+        .map_err(|error| format!("cannot configure in-memory MCP search index: {error}"))?;
+    initialize_schema(&connection, "in-memory MCP search index")?;
+
+    let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
+        collect_search_documents(
+            root,
+            &connection,
+            true,
+            Some((MCP_MAX_FILES, MCP_MAX_TOTAL_BYTES, MCP_MAX_FILE_BYTES)),
+        )?;
+    let stats = sync_index(
+        &mut connection,
+        &documents,
+        &valid_paths,
+        true,
+        scan_complete,
+    )?;
+    let results = query_search_results(
+        &connection,
+        &expression,
+        project,
+        types_filter.as_deref(),
+        limit,
+    )?;
+    warnings.sort();
+    warnings.dedup();
+
+    Ok(SearchReport {
+        query: query.to_string(),
+        index_schema_version: INDEX_SCHEMA_VERSION,
+        project: project.map(str::to_string),
+        doc_type: None,
+        limit,
+        indexed_documents: stats.indexed_documents,
+        skipped_documents,
+        scan_complete,
+        updated_documents: stats.updated_documents,
+        removed_documents: stats.removed_documents,
+        index_rebuilt: false,
+        results,
+        warnings,
+    })
+}
+
 pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
     let (mut connection, _was_created_or_repaired, index_warnings) = open_index(root)?;
     let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
-        collect_search_documents(root, &connection, true)?;
+        collect_search_documents(root, &connection, true, None)?;
     warnings.extend(index_warnings);
     let stats = sync_index(
         &mut connection,

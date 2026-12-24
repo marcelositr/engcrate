@@ -14,7 +14,7 @@ fn fail(message: impl AsRef<str>) -> ! {
 
 fn usage() {
     println!(
-        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n\nGlobal option: --instance <PATH|UUID>",
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -642,77 +642,7 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
 }
 
 fn command_project_status(root: &Path, input_slug: &str) -> Result<serde_json::Value, String> {
-    let slug = slugify(input_slug);
-    if slug.is_empty() || slug != input_slug {
-        return Err(format!(
-            "project identifier '{}' is not lowercase ASCII kebab-case; use a stable slug",
-            input_slug
-        ));
-    }
-    let project_dir = root.join("projects").join(&slug);
-    let project_metadata = fs::symlink_metadata(&project_dir).map_err(|e| {
-        format!(
-            "{}: project does not exist or cannot be inspected: {e}; create it with engcrate project new {}",
-            project_dir.display(),
-            slug
-        )
-    })?;
-    if project_metadata.file_type().is_symlink() || !project_metadata.is_dir() {
-        return Err(format!(
-            "{}: project path must be a real directory, not a symlink or file; restore the project directory inside the instance",
-            project_dir.display()
-        ));
-    }
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
-    let canonical_project = project_dir.canonicalize().map_err(|e| {
-        format!(
-            "{}: project does not exist or cannot be resolved: {e}; create it with engcrate project new {}",
-            project_dir.display(),
-            slug
-        )
-    })?;
-    if !canonical_project.starts_with(&canonical_root) {
-        return Err(format!(
-            "{}: project path escapes the instance through a symlink; replace it with a directory inside the instance",
-            project_dir.display()
-        ));
-    }
-    let state_path = project_dir.join("state.md");
-    let metadata = fs::symlink_metadata(&state_path).map_err(|e| {
-        format!(
-            "{}: project state is unavailable: {e}; create or restore state.md",
-            state_path.display()
-        )
-    })?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(format!(
-            "{}: project state must be a regular file; replace the symlink or restore state.md",
-            state_path.display()
-        ));
-    }
-    let text = fs::read_to_string(&state_path)
-        .map_err(|e| format!("{}: cannot read project state: {e}", state_path.display()))?;
-    let document = parse_frontmatter(&text, &state_path)?;
-    let schema_errors = validate_document(&document, &state_path);
-    if !schema_errors.is_empty() {
-        return Err(schema_errors.join("\n"));
-    }
-    if document.metadata["type"] != "project-state"
-        || document.metadata["project"].as_str() != Some(slug.as_str())
-    {
-        return Err(format!(
-            "{}: frontmatter type/project does not match this project; correct it using schemas/document.schema.json",
-            state_path.display()
-        ));
-    }
-    Ok(json!({
-        "project": slug,
-        "path": relative_display(root, &state_path),
-        "title": document.metadata["title"],
-        "body": document.body
-    }))
+    knowledge::read_project_state(root, input_slug)
 }
 
 fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Result<PathBuf, String> {
@@ -1703,6 +1633,15 @@ fn main_result() -> Result<(), String> {
                 "Created decision: {}",
                 path.strip_prefix(&instance.root).unwrap_or(&path).display()
             );
+        }
+        "mcp" => {
+            if args.len() != 1 {
+                return Err("usage: engcrate mcp [--instance <PATH|UUID>]".to_string());
+            }
+            let cwd = env::current_dir()
+                .map_err(|error| format!("cannot read current directory: {error}"))?;
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            mcp::run_stdio(&instance.root)?;
         }
         "validate" => {
             let cwd =

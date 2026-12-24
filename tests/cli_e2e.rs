@@ -865,7 +865,7 @@ fn project_status_and_note_new_reject_project_symlink_outside_instance() {
     assert!(status_json["error"]
         .as_str()
         .unwrap()
-        .contains("escapes the instance"));
+        .contains("resolves outside the active instance"));
 
     let note = run(
         &bin,

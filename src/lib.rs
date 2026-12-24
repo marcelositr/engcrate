@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 use tempfile::NamedTempFile;
@@ -9,6 +9,8 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub mod knowledge;
+pub mod mcp;
 pub mod search;
 
 pub const DOCUMENT_SCHEMA: &str = include_str!("../schemas/document.schema.json");
@@ -392,6 +394,37 @@ pub fn marker_path(root: &Path) -> PathBuf {
     root.join(".engcrate").join("instance.json")
 }
 
+const MAX_INSTANCE_MARKER_BYTES: u64 = 64 * 1024;
+
+fn read_utf8_limited(path: &Path, maximum: u64, label: &str) -> Result<String, String> {
+    let mut file = fs::File::open(path)
+        .map_err(|error| format!("{}: cannot open {label}: {error}", path.display()))?;
+    let before = file
+        .metadata()
+        .map_err(|error| format!("{}: cannot inspect {label}: {error}", path.display()))?;
+    if before.len() > maximum {
+        return Err(format!(
+            "{}: {label} exceeds the {maximum}-byte read limit",
+            path.display()
+        ));
+    }
+    let mut bytes = Vec::new();
+    std::io::Read::by_ref(&mut file)
+        .take(maximum.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read {label}: {error}", path.display()))?;
+    let after = file
+        .metadata()
+        .map_err(|error| format!("{}: cannot recheck {label}: {error}", path.display()))?;
+    if bytes.len() as u64 > maximum || after.len() > maximum {
+        return Err(format!(
+            "{}: {label} changed beyond the {maximum}-byte read limit",
+            path.display()
+        ));
+    }
+    String::from_utf8(bytes).map_err(|_| format!("{}: {label} is not valid UTF-8", path.display()))
+}
+
 pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let path = marker_path(root);
     let canonical_root = root
@@ -410,9 +443,8 @@ pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
             path.display()
         ));
     }
-    let text = fs::read_to_string(&path).map_err(|e| format!(
-        "{}: cannot read instance marker: {e}; run engcrate init or register the correct instance", path.display()
-    ))?;
+    let text = read_utf8_limited(&path, MAX_INSTANCE_MARKER_BYTES, "instance marker")
+        .map_err(|error| format!("{error}; run engcrate init or register the correct instance"))?;
     let value: Value = serde_json::from_str(&text).map_err(|e| {
         format!(
             "{}: invalid JSON: {e}; restore a valid instance marker",
@@ -1099,11 +1131,61 @@ fn validate_managed_directory(root: &Path, directory: &Path, report: &mut Valida
     }
 }
 
+pub const MCP_MAX_SCAN_ENTRIES: usize = 4096;
+pub const MCP_MAX_SCAN_DEPTH: usize = 32;
+
+pub(crate) struct ScanBudget {
+    entries: usize,
+}
+
+impl ScanBudget {
+    pub(crate) fn mcp() -> Self {
+        Self { entries: 0 }
+    }
+
+    fn visit(&mut self, depth: usize, path: &Path) -> Result<(), String> {
+        self.entries = self.entries.saturating_add(1);
+        if self.entries > MCP_MAX_SCAN_ENTRIES {
+            return Err(format!(
+                "MCP filesystem scan exceeds the {MCP_MAX_SCAN_ENTRIES}-entry limit"
+            ));
+        }
+        if depth > MCP_MAX_SCAN_DEPTH {
+            return Err(format!(
+                "{}: MCP filesystem scan exceeds the {MCP_MAX_SCAN_DEPTH}-level depth limit",
+                path.display()
+            ));
+        }
+        Ok(())
+    }
+}
+
 fn walk_markdown(
     root: &Path,
     dir: &Path,
     files: &mut Vec<PathBuf>,
     report: &mut ValidationReport,
+) -> Result<(), String> {
+    walk_markdown_inner(root, dir, files, report, None, 0)
+}
+
+pub(crate) fn walk_markdown_bounded(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<PathBuf>,
+    report: &mut ValidationReport,
+    budget: &mut ScanBudget,
+) -> Result<(), String> {
+    walk_markdown_inner(root, dir, files, report, Some(budget), 0)
+}
+
+fn walk_markdown_inner(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<PathBuf>,
+    report: &mut ValidationReport,
+    mut budget: Option<&mut ScanBudget>,
+    depth: usize,
 ) -> Result<(), String> {
     let entries =
         fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
@@ -1114,6 +1196,10 @@ fn walk_markdown(
         let file_type = entry
             .file_type()
             .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
+        if let Some(current) = budget.as_deref_mut() {
+            let entry_depth = if file_type.is_dir() { depth + 1 } else { depth };
+            current.visit(entry_depth, &path)?;
+        }
         if dir == root {
             let name = path
                 .file_name()
@@ -1146,7 +1232,7 @@ fn walk_markdown(
                 continue;
             }
             validate_managed_directory(root, &path, report);
-            walk_markdown(root, &path, files, report)?;
+            walk_markdown_inner(root, &path, files, report, budget.as_deref_mut(), depth + 1)?;
         } else if dir != root && file_type.is_file() {
             let name = path
                 .file_name()
@@ -1169,6 +1255,22 @@ fn walk_markdown(
 }
 
 fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), String> {
+    scan_attachments_inner(root, report, None)
+}
+
+pub(crate) fn scan_attachments_bounded(
+    root: &Path,
+    report: &mut ValidationReport,
+    budget: &mut ScanBudget,
+) -> Result<(), String> {
+    scan_attachments_inner(root, report, Some(budget))
+}
+
+fn scan_attachments_inner(
+    root: &Path,
+    report: &mut ValidationReport,
+    mut budget: Option<&mut ScanBudget>,
+) -> Result<(), String> {
     let attachments = root.join("attachments");
     let metadata = match fs::symlink_metadata(&attachments) {
         Ok(metadata) => metadata,
@@ -1205,8 +1307,8 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
         ));
         return Ok(());
     }
-    let mut pending = vec![attachments.clone()];
-    while let Some(directory) = pending.pop() {
+    let mut pending = vec![(attachments.clone(), 0usize)];
+    while let Some((directory, depth)) = pending.pop() {
         let entries = match fs::read_dir(&directory) {
             Ok(entries) => entries,
             Err(error) => {
@@ -1239,6 +1341,10 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
                     continue;
                 }
             };
+            if let Some(current) = budget.as_deref_mut() {
+                let entry_depth = if kind.is_dir() { depth + 1 } else { depth };
+                current.visit(entry_depth, &path)?;
+            }
             if kind.is_symlink() {
                 match path.canonicalize() {
                     Ok(target) if !target.starts_with(&canonical_root) => report.errors.push(format!(
@@ -1267,7 +1373,7 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
                         path.display()
                     ));
                 }
-                pending.push(path);
+                pending.push((path, depth + 1));
                 continue;
             }
             if kind.is_file() {
@@ -1316,6 +1422,18 @@ fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
 }
 
 pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, String> {
+    validate_instance_with_limits(root, strict, None)
+}
+
+fn read_limited_markdown(path: &Path, maximum: u64) -> Result<String, String> {
+    read_utf8_limited(path, maximum, "Markdown")
+}
+
+pub fn validate_instance_with_limits(
+    root: &Path,
+    strict: bool,
+    limits: Option<(usize, u64, u64)>,
+) -> Result<ValidationReport, String> {
     let mut report = ValidationReport::default();
     let marker = load_marker(root)?;
     let marker_value =
@@ -1324,14 +1442,51 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
         report.errors.extend(errors);
     }
     let mut files = Vec::new();
-    walk_markdown(root, root, &mut files, &mut report)?;
+    let mut scan_budget = limits.map(|_| ScanBudget::mcp());
+    if let Some(budget) = scan_budget.as_mut() {
+        walk_markdown_bounded(root, root, &mut files, &mut report, budget)?;
+    } else {
+        walk_markdown(root, root, &mut files, &mut report)?;
+    }
+    if let Some((maximum_files, _, _)) = limits {
+        if files.len() > maximum_files {
+            return Err(format!("instance exceeds the bounded validation scan limit of {maximum_files} Markdown files"));
+        }
+    }
+    let mut total_bytes_read = 0u64;
     for path in files {
         report.checked_files += 1;
         for error in validate_managed_path(root, &path) {
             report.errors.push(error);
         }
-        let text = fs::read_to_string(&path)
-            .map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?;
+        let text = if let Some((_, maximum_total, maximum_file)) = limits {
+            let metadata = fs::symlink_metadata(&path).map_err(|error| {
+                format!(
+                    "{}: cannot inspect Markdown before bounded validation: {error}",
+                    path.display()
+                )
+            })?;
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(format!(
+                    "{}: Markdown changed to a non-regular file during bounded validation",
+                    path.display()
+                ));
+            }
+            let remaining = maximum_total.saturating_sub(total_bytes_read);
+            let read_limit = maximum_file.min(remaining);
+            if metadata.len() > read_limit {
+                return Err(format!(
+                    "{}: bounded validation read budget exceeded",
+                    path.display()
+                ));
+            }
+            let text = read_limited_markdown(&path, read_limit)?;
+            total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
+            text
+        } else {
+            fs::read_to_string(&path)
+                .map_err(|e| format!("{}: cannot read Markdown: {e}", path.display()))?
+        };
         scan_secret_warnings(&path, &text, &mut report);
         for (index, line) in text.lines().enumerate() {
             if line.contains("[[") && line.contains("]]") {
@@ -1421,7 +1576,11 @@ pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, 
             Err(error) => report.errors.push(error),
         }
     }
-    scan_attachments(root, &mut report)?;
+    if let Some(budget) = scan_budget.as_mut() {
+        scan_attachments_bounded(root, &mut report, budget)?;
+    } else {
+        scan_attachments(root, &mut report)?;
+    }
     if strict && !report.warnings.is_empty() {
         report.errors.extend(
             report
