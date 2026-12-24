@@ -8,3 +8,4 @@
 - ADR 0006: várias instâncias são permitidas, mas cada execução usa exatamente uma.
 
 - ADR 0007: rusqlite 0.40.2 com SQLite incorporada para FTS5, mantendo MSRV Rust 1.88; licença MIT/domínio público; custos de build/binário e prova Linux medidos antes da auditoria final.
+- ADR 0008: beta privado somente Linux; Windows/macOS continuam como alvos internos de longo prazo, com código portável obrigatório e prova multiplataforma adiada até depois do uso real aprovado e da decisão futura de abertura pública.
