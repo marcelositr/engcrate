@@ -74,3 +74,7 @@ The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-comp
 Implementation and reported Linux tests meet the phase's functional acceptance targets, including recall@10 >= 0.90 (measured 1.000). The 10,000-note benchmark and dependency/build measurements are documented with their limitations.
 
 **Phase 3 is ready for independent audit, not yet approved.** Await Muçarelo's review and Marcelo's explicit approval before creating the PR. Do not start Phase 4, merge to `main`, or trigger CI without separate authorization.
+
+## Superseding platform decision (2026-12-24)
+
+This historical report records the platform schedule that applied when the phase was completed. ADR 0008 supersedes that schedule: the current private beta is Linux-only. Windows and macOS remain internal long-term product targets, and portability requirements remain mandatory, but no current or imminent support is promised to users. Cross-platform proof and binaries are deferred until the owner approves real-world Linux use and later decides to make the repository public. A complete matrix requires explicit owner authorization.
