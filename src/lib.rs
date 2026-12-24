@@ -410,13 +410,13 @@ fn read_utf8_limited(path: &Path, maximum: u64, label: &str) -> Result<String, S
     }
     let mut bytes = Vec::new();
     std::io::Read::by_ref(&mut file)
-        .take(maximum)
+        .take(maximum.saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(|error| format!("{}: cannot read {label}: {error}", path.display()))?;
     let after = file
         .metadata()
         .map_err(|error| format!("{}: cannot recheck {label}: {error}", path.display()))?;
-    if after.len() > maximum {
+    if bytes.len() as u64 > maximum || after.len() > maximum {
         return Err(format!(
             "{}: {label} changed beyond the {maximum}-byte read limit",
             path.display()
@@ -1131,11 +1131,61 @@ fn validate_managed_directory(root: &Path, directory: &Path, report: &mut Valida
     }
 }
 
+pub const MCP_MAX_SCAN_ENTRIES: usize = 4096;
+pub const MCP_MAX_SCAN_DEPTH: usize = 32;
+
+pub(crate) struct ScanBudget {
+    entries: usize,
+}
+
+impl ScanBudget {
+    pub(crate) fn mcp() -> Self {
+        Self { entries: 0 }
+    }
+
+    fn visit(&mut self, depth: usize, path: &Path) -> Result<(), String> {
+        self.entries = self.entries.saturating_add(1);
+        if self.entries > MCP_MAX_SCAN_ENTRIES {
+            return Err(format!(
+                "MCP filesystem scan exceeds the {MCP_MAX_SCAN_ENTRIES}-entry limit"
+            ));
+        }
+        if depth > MCP_MAX_SCAN_DEPTH {
+            return Err(format!(
+                "{}: MCP filesystem scan exceeds the {MCP_MAX_SCAN_DEPTH}-level depth limit",
+                path.display()
+            ));
+        }
+        Ok(())
+    }
+}
+
 fn walk_markdown(
     root: &Path,
     dir: &Path,
     files: &mut Vec<PathBuf>,
     report: &mut ValidationReport,
+) -> Result<(), String> {
+    walk_markdown_inner(root, dir, files, report, None, 0)
+}
+
+pub(crate) fn walk_markdown_bounded(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<PathBuf>,
+    report: &mut ValidationReport,
+    budget: &mut ScanBudget,
+) -> Result<(), String> {
+    walk_markdown_inner(root, dir, files, report, Some(budget), 0)
+}
+
+fn walk_markdown_inner(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<PathBuf>,
+    report: &mut ValidationReport,
+    mut budget: Option<&mut ScanBudget>,
+    depth: usize,
 ) -> Result<(), String> {
     let entries =
         fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
@@ -1143,6 +1193,9 @@ fn walk_markdown(
         let entry =
             entry.map_err(|e| format!("{}: cannot read directory entry: {e}", dir.display()))?;
         let path = entry.path();
+        if let Some(current) = budget.as_deref_mut() {
+            current.visit(depth + 1, &path)?;
+        }
         let file_type = entry
             .file_type()
             .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
@@ -1178,7 +1231,7 @@ fn walk_markdown(
                 continue;
             }
             validate_managed_directory(root, &path, report);
-            walk_markdown(root, &path, files, report)?;
+            walk_markdown_inner(root, &path, files, report, budget.as_deref_mut(), depth + 1)?;
         } else if dir != root && file_type.is_file() {
             let name = path
                 .file_name()
@@ -1201,6 +1254,22 @@ fn walk_markdown(
 }
 
 fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), String> {
+    scan_attachments_inner(root, report, None)
+}
+
+pub(crate) fn scan_attachments_bounded(
+    root: &Path,
+    report: &mut ValidationReport,
+    budget: &mut ScanBudget,
+) -> Result<(), String> {
+    scan_attachments_inner(root, report, Some(budget))
+}
+
+fn scan_attachments_inner(
+    root: &Path,
+    report: &mut ValidationReport,
+    mut budget: Option<&mut ScanBudget>,
+) -> Result<(), String> {
     let attachments = root.join("attachments");
     let metadata = match fs::symlink_metadata(&attachments) {
         Ok(metadata) => metadata,
@@ -1237,8 +1306,8 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
         ));
         return Ok(());
     }
-    let mut pending = vec![attachments.clone()];
-    while let Some(directory) = pending.pop() {
+    let mut pending = vec![(attachments.clone(), 0usize)];
+    while let Some((directory, depth)) = pending.pop() {
         let entries = match fs::read_dir(&directory) {
             Ok(entries) => entries,
             Err(error) => {
@@ -1261,6 +1330,9 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
                 }
             };
             let path = entry.path();
+            if let Some(current) = budget.as_deref_mut() {
+                current.visit(depth + 1, &path)?;
+            }
             let kind = match entry.file_type() {
                 Ok(kind) => kind,
                 Err(error) => {
@@ -1299,7 +1371,7 @@ fn scan_attachments(root: &Path, report: &mut ValidationReport) -> Result<(), St
                         path.display()
                     ));
                 }
-                pending.push(path);
+                pending.push((path, depth + 1));
                 continue;
             }
             if kind.is_file() {
@@ -1368,7 +1440,12 @@ pub fn validate_instance_with_limits(
         report.errors.extend(errors);
     }
     let mut files = Vec::new();
-    walk_markdown(root, root, &mut files, &mut report)?;
+    let mut scan_budget = limits.map(|_| ScanBudget::mcp());
+    if let Some(budget) = scan_budget.as_mut() {
+        walk_markdown_bounded(root, root, &mut files, &mut report, budget)?;
+    } else {
+        walk_markdown(root, root, &mut files, &mut report)?;
+    }
     if let Some((maximum_files, _, _)) = limits {
         if files.len() > maximum_files {
             return Err(format!("instance exceeds the bounded validation scan limit of {maximum_files} Markdown files"));
@@ -1497,7 +1574,11 @@ pub fn validate_instance_with_limits(
             Err(error) => report.errors.push(error),
         }
     }
-    scan_attachments(root, &mut report)?;
+    if let Some(budget) = scan_budget.as_mut() {
+        scan_attachments_bounded(root, &mut report, budget)?;
+    } else {
+        scan_attachments(root, &mut report)?;
+    }
     if strict && !report.warnings.is_empty() {
         report.errors.extend(
             report
