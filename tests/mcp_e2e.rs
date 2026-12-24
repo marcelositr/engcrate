@@ -783,8 +783,15 @@ fn nullable_optional_search_filters_match_the_advertised_schema() {
                 "search_notes",
                 json!({"query":"nebula","project":"x".repeat(129)}),
             ),
+            call(3, "search_notes", json!({"query":"é".repeat(256)})),
+            call(4, "search_notes", json!({"query":"a".repeat(257)})),
         ],
     );
     assert!(!tool_is_error(&responses[0]));
     assert!(tool_is_error(&responses[1]));
+    assert!(
+        !tool_is_error(&responses[2]),
+        "256 Unicode characters must be accepted even when UTF-8 exceeds 256 bytes"
+    );
+    assert!(tool_is_error(&responses[3]));
 }
