@@ -346,7 +346,10 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
         return Some(error_response(id, code, &message, data));
     }
 
-    let params_object = params.as_object().expect("params object checked above");
+    let params_object = match params.as_object() {
+        Some(params) => params,
+        None => return Some(error_response(id, -32602, "params must be an object", None)),
+    };
     let allowed_params: &[&str] = match method {
         "server/discover" | "tools/list" => &["_meta"],
         "tools/call" => &["_meta", "name", "arguments"],
