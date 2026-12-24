@@ -724,6 +724,27 @@ fn bounds_recursive_markdown_and_attachment_scans() {
             .contains("4096-entry limit"));
     }
 
+    let deep_markdown = fixture();
+    let mut deep = deep_markdown.path().join("inbox");
+    for index in 0..=32 {
+        deep.push(format!("level-{index:02}"));
+    }
+    fs::create_dir_all(&deep).unwrap();
+    let responses = run_mcp(
+        deep_markdown.path(),
+        &[
+            call(3, "search_notes", json!({"query":"nebula"})),
+            call(4, "validate_instance", json!({})),
+        ],
+    );
+    for response in responses {
+        assert!(tool_is_error(&response));
+        assert!(response["result"]["structuredContent"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("32-level depth limit"));
+    }
+
     let attachments = fixture();
     let mut deep = attachments.path().join("attachments");
     for index in 0..=32 {
@@ -733,8 +754,8 @@ fn bounds_recursive_markdown_and_attachment_scans() {
     let responses = run_mcp(
         attachments.path(),
         &[
-            call(3, "search_notes", json!({"query":"nebula"})),
-            call(4, "validate_instance", json!({})),
+            call(5, "search_notes", json!({"query":"nebula"})),
+            call(6, "validate_instance", json!({})),
         ],
     );
     for response in responses {
