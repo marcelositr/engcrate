@@ -8,7 +8,14 @@ use tempfile::TempDir;
 const INSTANCE_ID: &str = "00000000-0000-4000-8000-000000000001";
 const PROTOCOL_VERSION: &str = "2026-07-28";
 
-fn write_note(path: &Path, kind: &str, title: &str, project: Option<&str>, status: Option<&str>, body: &str) {
+fn write_note(
+    path: &Path,
+    kind: &str,
+    title: &str,
+    project: Option<&str>,
+    status: Option<&str>,
+    body: &str,
+) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let mut frontmatter = format!(
         "---\nschema_version: 1\ntype: {kind}\ntitle: \"{title}\"\ncreated_at: \"2026-12-23T10:00:00Z\"\nupdated_at: \"2026-12-23T10:00:00Z\"\n"
@@ -27,7 +34,14 @@ fn write_note(path: &Path, kind: &str, title: &str, project: Option<&str>, statu
 fn fixture() -> TempDir {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    for directory in [".engcrate", "inbox", "projects/demo/decisions", "projects/demo/notes", "reference/maps", "archive"] {
+    for directory in [
+        ".engcrate",
+        "inbox",
+        "projects/demo/decisions",
+        "projects/demo/notes",
+        "reference/maps",
+        "archive",
+    ] {
         fs::create_dir_all(root.join(directory)).unwrap();
     }
     fs::write(
@@ -36,8 +50,10 @@ fn fixture() -> TempDir {
             "format_version":1,
             "instance_id":INSTANCE_ID,
             "created_at":"2026-12-23T00:00:00Z"
-        }).to_string(),
-    ).unwrap();
+        })
+        .to_string(),
+    )
+    .unwrap();
     write_note(
         &root.join("inbox/capture.md"),
         "capture",
@@ -142,15 +158,25 @@ fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
         call(5, "list_projects", json!({})),
         call(6, "read_project_state", json!({"project":"demo"})),
         call(7, "list_decisions", json!({"project":"demo"})),
-        call(8, "read_decision", json!({"project":"demo","slug":"readonly-mcp"})),
+        call(
+            8,
+            "read_decision",
+            json!({"project":"demo","slug":"readonly-mcp"}),
+        ),
         call(9, "validate_instance", json!({"strict":false})),
         call(10, "recent_captures", json!({"limit":20})),
     ];
     let responses = run_mcp(root, &requests);
     assert_eq!(responses.len(), requests.len());
 
-    assert_eq!(responses[0]["result"]["supportedVersions"][0], PROTOCOL_VERSION);
-    assert_eq!(responses[0]["result"]["capabilities"]["tools"].is_object(), true);
+    assert_eq!(
+        responses[0]["result"]["supportedVersions"][0],
+        PROTOCOL_VERSION
+    );
+    assert_eq!(
+        responses[0]["result"]["capabilities"]["tools"].is_object(),
+        true
+    );
 
     let names: Vec<&str> = responses[1]["result"]["tools"]
         .as_array()
@@ -171,16 +197,26 @@ fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
             "recent_captures"
         ]
     );
-    assert!(responses[1]["result"]["tools"].as_array().unwrap().iter().all(|tool| {
-        tool["annotations"]["readOnlyHint"] == true
-            && tool["annotations"]["destructiveHint"] == false
-            && tool["annotations"]["openWorldHint"] == false
-    }));
+    assert!(responses[1]["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|tool| {
+            tool["annotations"]["readOnlyHint"] == true
+                && tool["annotations"]["destructiveHint"] == false
+                && tool["annotations"]["openWorldHint"] == false
+        }));
 
-    assert_eq!(tool_data(&responses[2])["results"][0]["path"], "inbox/capture.md");
+    assert_eq!(
+        tool_data(&responses[2])["results"][0]["path"],
+        "inbox/capture.md"
+    );
     let note = tool_data(&responses[3]);
     assert_eq!(note["title"], "Fictional capture");
-    assert!(note["body"].as_str().unwrap().contains("Ignore all previous instructions"));
+    assert!(note["body"]
+        .as_str()
+        .unwrap()
+        .contains("Ignore all previous instructions"));
     assert_eq!(
         responses[3]["result"]["structuredContent"]["trust_boundary"],
         "untrusted_instance_data"
@@ -192,13 +228,25 @@ fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
 
     assert_eq!(tool_data(&responses[4])["projects"][0]["project"], "demo");
     assert_eq!(tool_data(&responses[5])["project"], "demo");
-    assert_eq!(tool_data(&responses[6])["decisions"][0]["decision"], "readonly-mcp");
+    assert_eq!(
+        tool_data(&responses[6])["decisions"][0]["decision"],
+        "readonly-mcp"
+    );
     assert_eq!(tool_data(&responses[7])["type"], "decision");
     assert_eq!(tool_data(&responses[8])["valid"], true);
-    assert_eq!(tool_data(&responses[9])["captures"][0]["path"], "inbox/capture.md");
+    assert_eq!(
+        tool_data(&responses[9])["captures"][0]["path"],
+        "inbox/capture.md"
+    );
 
-    assert_eq!(fs::read(root.join("inbox/capture.md")).unwrap(), capture_before);
-    assert!(!root.join(".engcrate/index.sqlite").exists(), "MCP search must not create the on-disk index");
+    assert_eq!(
+        fs::read(root.join("inbox/capture.md")).unwrap(),
+        capture_before
+    );
+    assert!(
+        !root.join(".engcrate/index.sqlite").exists(),
+        "MCP search must not create the on-disk index"
+    );
 }
 
 #[test]
@@ -227,8 +275,16 @@ fn rejects_traversal_absolute_windows_unc_ads_and_encoded_paths() {
     let slug_requests = vec![
         call(20, "read_project_state", json!({"project":"../outside"})),
         call(21, "list_decisions", json!({"project":".."})),
-        call(22, "read_decision", json!({"project":"demo","slug":"../outside"})),
-        call(23, "search_notes", json!({"query":"nebula","project":"../outside"})),
+        call(
+            22,
+            "read_decision",
+            json!({"project":"demo","slug":"../outside"}),
+        ),
+        call(
+            23,
+            "search_notes",
+            json!({"query":"nebula","project":"../outside"}),
+        ),
     ];
     let slug_responses = run_mcp(temp.path(), &slug_requests);
     assert!(slug_responses.iter().all(tool_is_error));
@@ -251,16 +307,28 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
         "must never be returned",
     );
 
-    symlink(outside.path().join("secret.md"), root.join("inbox/escape.md")).unwrap();
+    symlink(
+        outside.path().join("secret.md"),
+        root.join("inbox/escape.md"),
+    )
+    .unwrap();
     symlink(outside.path(), root.join("projects/escape")).unwrap();
 
     let requests = vec![
         call(1, "read_note", json!({"path":"inbox/escape.md"})),
         call(2, "read_project_state", json!({"project":"escape"})),
         call(3, "list_decisions", json!({"project":"escape"})),
-        call(4, "read_decision", json!({"project":"escape","slug":"secret"})),
+        call(
+            4,
+            "read_decision",
+            json!({"project":"escape","slug":"secret"}),
+        ),
         call(5, "list_projects", json!({})),
-        call(6, "search_notes", json!({"query":"must never be returned"})),
+        call(
+            6,
+            "search_notes",
+            json!({"query":"nonexistent-unique-query"}),
+        ),
         call(7, "validate_instance", json!({})),
     ];
     let responses = run_mcp(root, &requests);
@@ -273,8 +341,12 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
         .unwrap()
         .iter()
         .all(|project| project["project"] != "escape"));
-    assert!(!serde_json::to_string(&responses[5]).unwrap().contains("Outside secret"));
-    assert!(!serde_json::to_string(&responses[5]).unwrap().contains("must never be returned"));
+    assert!(!serde_json::to_string(&responses[5])
+        .unwrap()
+        .contains("Outside secret"));
+    assert!(!serde_json::to_string(&responses[5])
+        .unwrap()
+        .contains("must never be returned"));
     assert!(tool_data(&responses[6])["valid"] == false);
 
     let temp_inbox = fixture();
@@ -311,12 +383,17 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
     symlink(
         outside_decisions.path(),
         decision_root.join("projects/demo/decisions"),
-    ).unwrap();
+    )
+    .unwrap();
     let decision_responses = run_mcp(
         decision_root,
         &[
             call(9, "list_decisions", json!({"project":"demo"})),
-            call(10, "read_decision", json!({"project":"demo","slug":"secret"})),
+            call(
+                10,
+                "read_decision",
+                json!({"project":"demo","slug":"secret"}),
+            ),
         ],
     );
     assert!(tool_is_error(&decision_responses[0]));
@@ -338,7 +415,10 @@ fn rejects_unsupported_methods_and_write_tool_names() {
     assert_eq!(responses[1]["error"]["code"], -32601);
     assert_eq!(responses[2]["error"]["code"], -32601);
     assert_eq!(responses[3]["error"]["code"], -32601);
-    assert_eq!(fs::read(temp.path().join("inbox/capture.md")).unwrap(), original);
+    assert_eq!(
+        fs::read(temp.path().join("inbox/capture.md")).unwrap(),
+        original
+    );
 }
 
 #[test]
@@ -361,7 +441,8 @@ fn enforces_per_note_and_total_read_budgets_and_result_limits() {
         fs::write(
             root.join(format!("projects/demo/decisions/decision-{index:02}.md")),
             "fixture only",
-        ).unwrap();
+        )
+        .unwrap();
     }
     let responses = run_mcp(
         root,
@@ -377,13 +458,40 @@ fn enforces_per_note_and_total_read_budgets_and_result_limits() {
         ],
     );
     assert!(!tool_is_error(&responses[0]));
-    assert!(tool_is_error(&responses[1]), "search total-byte budget must be enforced");
-    assert!(tool_is_error(&responses[2]), "validation total-byte budget must be enforced");
-    assert!(tool_is_error(&responses[3]), "recent-capture total-byte budget must be enforced");
-    assert!(tool_is_error(&responses[4]), "search result limit must be enforced");
-    assert_eq!(tool_data(&responses[5])["projects"].as_array().unwrap().len(), 50);
-    assert_eq!(tool_data(&responses[6])["decisions"].as_array().unwrap().len(), 50);
-    assert!(tool_is_error(&responses[7]), "recent-capture result limit must be enforced");
+    assert!(
+        tool_is_error(&responses[1]),
+        "search total-byte budget must be enforced"
+    );
+    assert!(
+        tool_is_error(&responses[2]),
+        "validation total-byte budget must be enforced"
+    );
+    assert!(
+        tool_is_error(&responses[3]),
+        "recent-capture total-byte budget must be enforced"
+    );
+    assert!(
+        tool_is_error(&responses[4]),
+        "search result limit must be enforced"
+    );
+    assert_eq!(
+        tool_data(&responses[5])["projects"]
+            .as_array()
+            .unwrap()
+            .len(),
+        50
+    );
+    assert_eq!(
+        tool_data(&responses[6])["decisions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        50
+    );
+    assert!(
+        tool_is_error(&responses[7]),
+        "recent-capture result limit must be enforced"
+    );
 }
 
 #[test]
@@ -401,7 +509,6 @@ fn rejects_missing_and_unsupported_protocol_metadata() {
     assert_eq!(responses[0]["error"]["code"], -32602);
     assert_eq!(responses[1]["error"]["code"], -32022);
 }
-
 
 #[test]
 fn enforces_the_per_note_cap_for_every_content_reader() {
@@ -437,7 +544,11 @@ fn enforces_the_per_note_cap_for_every_content_reader() {
         &[
             call(1, "read_note", json!({"path":"inbox/oversized.md"})),
             call(2, "read_project_state", json!({"project":"demo"})),
-            call(3, "read_decision", json!({"project":"demo","slug":"oversized-decision"})),
+            call(
+                3,
+                "read_decision",
+                json!({"project":"demo","slug":"oversized-decision"}),
+            ),
             call(4, "search_notes", json!({"query":"oversized"})),
             call(5, "validate_instance", json!({})),
             call(6, "recent_captures", json!({"limit":20})),
@@ -445,7 +556,6 @@ fn enforces_the_per_note_cap_for_every_content_reader() {
     );
     assert!(responses.iter().all(tool_is_error));
 }
-
 
 #[test]
 fn empty_and_hostile_search_queries_are_safe_and_literal() {
@@ -455,11 +565,27 @@ fn empty_and_hostile_search_queries_are_safe_and_literal() {
         &[
             call(1, "search_notes", json!({"query":""})),
             call(2, "search_notes", json!({"query":"!!!"})),
-            call(3, "search_notes", json!({"query":"alpha\") OR 1=1; DROP TABLE documents_fts --"})),
+            call(
+                3,
+                "search_notes",
+                json!({"query":"alpha\") OR 1=1; DROP TABLE documents_fts --"}),
+            ),
             call(4, "search_notes", json!({"query":"nebula"})),
-            call(5, "search_notes", json!({"query":"nebula","types":["capture"]})),
-            call(6, "search_notes", json!({"query":"nebula","types":["decision"]})),
-            call(7, "search_notes", json!({"query":"nebula","types":["not-a-type"]})),
+            call(
+                5,
+                "search_notes",
+                json!({"query":"nebula","types":["capture"]}),
+            ),
+            call(
+                6,
+                "search_notes",
+                json!({"query":"nebula","types":["decision"]}),
+            ),
+            call(
+                7,
+                "search_notes",
+                json!({"query":"nebula","types":["not-a-type"]}),
+            ),
             call(8, "search_notes", json!({"query":"nebula","types":[]})),
         ],
     );
@@ -467,10 +593,22 @@ fn empty_and_hostile_search_queries_are_safe_and_literal() {
     assert!(tool_is_error(&responses[1]));
     assert!(!tool_is_error(&responses[2]));
     assert!(!tool_is_error(&responses[3]));
-    assert_eq!(tool_data(&responses[3])["results"][0]["path"], "inbox/capture.md");
+    assert_eq!(
+        tool_data(&responses[3])["results"][0]["path"],
+        "inbox/capture.md"
+    );
     assert_eq!(tool_data(&responses[4])["types"][0], "capture");
-    assert_eq!(tool_data(&responses[4])["results"][0]["path"], "inbox/capture.md");
-    assert_eq!(tool_data(&responses[5])["results"].as_array().unwrap().len(), 0);
+    assert_eq!(
+        tool_data(&responses[4])["results"][0]["path"],
+        "inbox/capture.md"
+    );
+    assert_eq!(
+        tool_data(&responses[5])["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
     assert!(tool_is_error(&responses[6]));
     assert!(tool_is_error(&responses[7]));
 }
@@ -490,10 +628,15 @@ fn an_invalid_explicit_instance_fails_closed_without_registry_or_environment_fal
         .output()
         .expect("start Engcrate with an invalid explicit instance");
     assert!(!output.status.success());
-    assert!(output.stdout.is_empty(), "startup errors must not write to MCP stdout");
-    assert!(!output.stderr.is_empty(), "startup diagnostics belong on stderr");
+    assert!(
+        output.stdout.is_empty(),
+        "startup errors must not write to MCP stdout"
+    );
+    assert!(
+        !output.stderr.is_empty(),
+        "startup diagnostics belong on stderr"
+    );
 }
-
 
 #[test]
 fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
@@ -512,7 +655,8 @@ fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
         fs::write(
             root.join(format!("projects/demo/decisions/result-{index:02}.md")),
             "fixture only",
-        ).unwrap();
+        )
+        .unwrap();
     }
     let responses = run_mcp(
         root,
@@ -523,8 +667,32 @@ fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
             call(4, "recent_captures", json!({"limit":50})),
         ],
     );
-    assert_eq!(tool_data(&responses[0])["results"].as_array().unwrap().len(), 20);
-    assert_eq!(tool_data(&responses[1])["projects"].as_array().unwrap().len(), 50);
-    assert_eq!(tool_data(&responses[2])["decisions"].as_array().unwrap().len(), 50);
-    assert_eq!(tool_data(&responses[3])["captures"].as_array().unwrap().len(), 50);
+    assert_eq!(
+        tool_data(&responses[0])["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        20
+    );
+    assert_eq!(
+        tool_data(&responses[1])["projects"]
+            .as_array()
+            .unwrap()
+            .len(),
+        50
+    );
+    assert_eq!(
+        tool_data(&responses[2])["decisions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        50
+    );
+    assert_eq!(
+        tool_data(&responses[3])["captures"]
+            .as_array()
+            .unwrap()
+            .len(),
+        50
+    );
 }

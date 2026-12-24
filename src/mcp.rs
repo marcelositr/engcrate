@@ -86,11 +86,16 @@ fn required_string<'a>(arguments: &'a Map<String, Value>, name: &str) -> Result<
         .ok_or_else(|| format!("argument '{name}' must be a non-empty string"))
 }
 
-fn optional_string<'a>(arguments: &'a Map<String, Value>, name: &str) -> Result<Option<&'a str>, String> {
+fn optional_string<'a>(
+    arguments: &'a Map<String, Value>,
+    name: &str,
+) -> Result<Option<&'a str>, String> {
     match arguments.get(name) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(value)) if !value.is_empty() => Ok(Some(value)),
-        _ => Err(format!("argument '{name}' must be a non-empty string when provided")),
+        _ => Err(format!(
+            "argument '{name}' must be a non-empty string when provided"
+        )),
     }
 }
 
@@ -101,13 +106,21 @@ fn bounded_limit(arguments: &Map<String, Value>, default: usize) -> Result<usize
             .as_u64()
             .and_then(|value| usize::try_from(value).ok())
             .filter(|value| (1..=knowledge::MAX_LIST_RESULTS).contains(value))
-            .ok_or_else(|| format!("limit must be an integer between 1 and {}", knowledge::MAX_LIST_RESULTS)),
+            .ok_or_else(|| {
+                format!(
+                    "limit must be an integer between 1 and {}",
+                    knowledge::MAX_LIST_RESULTS
+                )
+            }),
         _ => Err("limit must be an integer".to_string()),
     }
 }
 
 fn check_arguments(arguments: &Map<String, Value>, allowed: &[&str]) -> Result<(), String> {
-    if let Some(name) = arguments.keys().find(|name| !allowed.contains(&name.as_str())) {
+    if let Some(name) = arguments
+        .keys()
+        .find(|name| !allowed.contains(&name.as_str()))
+    {
         return Err(format!("unknown argument '{name}'"));
     }
     Ok(())
@@ -134,7 +147,9 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
                         let doc_type = value
                             .as_str()
                             .filter(|value| !value.is_empty())
-                            .ok_or_else(|| "every item in 'types' must be a non-empty string".to_string())?;
+                            .ok_or_else(|| {
+                                "every item in 'types' must be a non-empty string".to_string()
+                            })?;
                         types.push(doc_type.to_string());
                     }
                     Some(types)
@@ -150,7 +165,8 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
                     .ok_or_else(|| format!("limit must be between 1 and {MAX_SEARCH_RESULTS}"))?,
                 _ => return Err("limit must be an integer".to_string()),
             };
-            let report = search::run_search_readonly(root, query, project, types.as_deref(), limit)?;
+            let report =
+                search::run_search_readonly(root, query, project, types.as_deref(), limit)?;
             let mut result = serde_json::to_value(report)
                 .map_err(|error| format!("cannot serialize search result: {error}"))?;
             if let Some(object) = result.as_object_mut() {
@@ -203,7 +219,7 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
                     knowledge::MAX_NOTE_BYTES,
                 )),
             )?;
-                    let errors: Vec<String> = report
+            let errors: Vec<String> = report
                 .errors
                 .into_iter()
                 .map(|message| message.replace(root.display().to_string().as_str(), "."))
@@ -304,11 +320,21 @@ fn validate_request_meta(params: &Value) -> Result<(), (i64, String)> {
     let meta = params
         .get("_meta")
         .and_then(Value::as_object)
-        .ok_or_else(|| (-32602, "params._meta is required for MCP 2026-07-28".to_string()))?;
+        .ok_or_else(|| {
+            (
+                -32602,
+                "params._meta is required for MCP 2026-07-28".to_string(),
+            )
+        })?;
     let version = meta
         .get("io.modelcontextprotocol/protocolVersion")
         .and_then(Value::as_str)
-        .ok_or_else(|| (-32602, "protocol version is required in params._meta".to_string()))?;
+        .ok_or_else(|| {
+            (
+                -32602,
+                "protocol version is required in params._meta".to_string(),
+            )
+        })?;
     if version != PROTOCOL_VERSION {
         return Err((
             -32022,
@@ -319,20 +345,42 @@ fn validate_request_meta(params: &Value) -> Result<(), (i64, String)> {
         .get("io.modelcontextprotocol/clientCapabilities")
         .is_some_and(Value::is_object)
     {
-        return Err((-32602, "clientCapabilities must be an object in params._meta".to_string()));
+        return Err((
+            -32602,
+            "clientCapabilities must be an object in params._meta".to_string(),
+        ));
     }
     Ok(())
 }
 
 fn handle_request(root: &Path, request: Value) -> Option<Value> {
     if !request.is_object() {
-        return Some(error_response(Value::Null, -32600, "request must be a JSON object", None));
+        return Some(error_response(
+            Value::Null,
+            -32600,
+            "request must be a JSON object",
+            None,
+        ));
     }
     let id = match request.get("id") {
         Some(Value::String(_) | Value::Number(_)) => request["id"].clone(),
         None if request.get("method").and_then(Value::as_str).is_some() => return None,
-        None => return Some(error_response(Value::Null, -32600, "request id is missing", None)),
-        _ => return Some(error_response(Value::Null, -32600, "request id must be a string or number", None)),
+        None => {
+            return Some(error_response(
+                Value::Null,
+                -32600,
+                "request id is missing",
+                None,
+            ))
+        }
+        _ => {
+            return Some(error_response(
+                Value::Null,
+                -32600,
+                "request id must be a string or number",
+                None,
+            ))
+        }
     };
     if request.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
         return Some(error_response(id, -32600, "jsonrpc must be '2.0'", None));
@@ -385,15 +433,25 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
         "tools/call" => {
             let name = match params.get("name").and_then(Value::as_str) {
                 Some(name) => name,
-                None => return Some(error_response(id, -32602, "tools/call requires params.name", None)),
+                None => {
+                    return Some(error_response(
+                        id,
+                        -32602,
+                        "tools/call requires params.name",
+                        None,
+                    ))
+                }
             };
-            let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let arguments = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             match call_tool(root, name, &arguments) {
                 Ok(data) => Some(tool_success(id, data)),
                 Err(error) => {
                     let safe_error = error.replace(root.display().to_string().as_str(), ".");
                     Some(tool_error(id, &safe_error))
-                },
+                }
             }
         }
         _ => Some(error_response(id, -32601, "method not found", None)),
@@ -460,12 +518,19 @@ pub fn run_stdio(root: &Path) -> Result<(), String> {
     let mut writer = BufWriter::new(stdout.lock());
 
     loop {
-        match read_limited_line(&mut reader).map_err(|error| format!("cannot read MCP stdin: {error}"))? {
+        match read_limited_line(&mut reader)
+            .map_err(|error| format!("cannot read MCP stdin: {error}"))?
+        {
             InputLine::Eof => return Ok(()),
             InputLine::TooLarge => {
                 write_message(
                     &mut writer,
-                    &error_response(Value::Null, -32600, "request exceeds the 1 MiB input limit", None),
+                    &error_response(
+                        Value::Null,
+                        -32600,
+                        "request exceeds the 1 MiB input limit",
+                        None,
+                    ),
                 )?;
             }
             InputLine::Data(line) => {
@@ -474,7 +539,12 @@ pub fn run_stdio(root: &Path) -> Result<(), String> {
                     Err(error) => {
                         write_message(
                             &mut writer,
-                            &error_response(Value::Null, -32700, &format!("invalid JSON: {error}"), None),
+                            &error_response(
+                                Value::Null,
+                                -32700,
+                                &format!("invalid JSON: {error}"),
+                                None,
+                            ),
                         )?;
                         continue;
                     }
@@ -520,21 +590,30 @@ mod tests {
         assert!(validate_request_meta(&json!({"_meta":{
             "io.modelcontextprotocol/protocolVersion":"2025-11-25",
             "io.modelcontextprotocol/clientCapabilities":{}
-        }})).is_err());
+        }}))
+        .is_err());
     }
 
     #[test]
     fn returns_only_protocol_methods_and_no_legacy_initialize_or_ping() {
         let root = Path::new(".");
-        let request = |method: &str| json!({
-            "jsonrpc":"2.0","id":1,"method":method,
-            "params":{"_meta":{
-                "io.modelcontextprotocol/protocolVersion":PROTOCOL_VERSION,
-                "io.modelcontextprotocol/clientCapabilities":{}
-            }}
-        });
+        let request = |method: &str| {
+            json!({
+                "jsonrpc":"2.0","id":1,"method":method,
+                "params":{"_meta":{
+                    "io.modelcontextprotocol/protocolVersion":PROTOCOL_VERSION,
+                    "io.modelcontextprotocol/clientCapabilities":{}
+                }}
+            })
+        };
         assert!(handle_request(root, request("tools/list")).unwrap()["result"]["tools"].is_array());
-        assert_eq!(handle_request(root, request("initialize")).unwrap()["error"]["code"], -32601);
-        assert_eq!(handle_request(root, request("ping")).unwrap()["error"]["code"], -32601);
+        assert_eq!(
+            handle_request(root, request("initialize")).unwrap()["error"]["code"],
+            -32601
+        );
+        assert_eq!(
+            handle_request(root, request("ping")).unwrap()["error"]["code"],
+            -32601
+        );
     }
 }

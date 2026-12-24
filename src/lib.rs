@@ -9,9 +9,9 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-pub mod search;
 pub mod knowledge;
 pub mod mcp;
+pub mod search;
 
 pub const DOCUMENT_SCHEMA: &str = include_str!("../schemas/document.schema.json");
 pub const INSTANCE_SCHEMA: &str = include_str!("../schemas/instance.schema.json");
@@ -399,23 +399,30 @@ const MAX_INSTANCE_MARKER_BYTES: u64 = 64 * 1024;
 fn read_utf8_limited(path: &Path, maximum: u64, label: &str) -> Result<String, String> {
     let mut file = fs::File::open(path)
         .map_err(|error| format!("{}: cannot open {label}: {error}", path.display()))?;
-    let before = file.metadata()
+    let before = file
+        .metadata()
         .map_err(|error| format!("{}: cannot inspect {label}: {error}", path.display()))?;
     if before.len() > maximum {
-        return Err(format!("{}: {label} exceeds the {maximum}-byte read limit", path.display()));
+        return Err(format!(
+            "{}: {label} exceeds the {maximum}-byte read limit",
+            path.display()
+        ));
     }
     let mut bytes = Vec::new();
-    file.by_ref()
+    std::io::Read::by_ref(&mut file)
         .take(maximum)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("{}: cannot read {label}: {error}", path.display()))?;
-    let after = file.metadata()
+    let after = file
+        .metadata()
         .map_err(|error| format!("{}: cannot recheck {label}: {error}", path.display()))?;
     if after.len() > maximum {
-        return Err(format!("{}: {label} changed beyond the {maximum}-byte read limit", path.display()));
+        return Err(format!(
+            "{}: {label} changed beyond the {maximum}-byte read limit",
+            path.display()
+        ));
     }
-    String::from_utf8(bytes)
-        .map_err(|_| format!("{}: {label} is not valid UTF-8", path.display()))
+    String::from_utf8(bytes).map_err(|_| format!("{}: {label} is not valid UTF-8", path.display()))
 }
 
 pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
@@ -1374,15 +1381,25 @@ pub fn validate_instance_with_limits(
             report.errors.push(error);
         }
         let text = if let Some((_, maximum_total, maximum_file)) = limits {
-            let metadata = fs::symlink_metadata(&path)
-                .map_err(|error| format!("{}: cannot inspect Markdown before bounded validation: {error}", path.display()))?;
+            let metadata = fs::symlink_metadata(&path).map_err(|error| {
+                format!(
+                    "{}: cannot inspect Markdown before bounded validation: {error}",
+                    path.display()
+                )
+            })?;
             if metadata.file_type().is_symlink() || !metadata.is_file() {
-                return Err(format!("{}: Markdown changed to a non-regular file during bounded validation", path.display()));
+                return Err(format!(
+                    "{}: Markdown changed to a non-regular file during bounded validation",
+                    path.display()
+                ));
             }
             let remaining = maximum_total.saturating_sub(total_bytes_read);
             let read_limit = maximum_file.min(remaining);
             if metadata.len() > read_limit {
-                return Err(format!("{}: bounded validation read budget exceeded", path.display()));
+                return Err(format!(
+                    "{}: bounded validation read budget exceeded",
+                    path.display()
+                ));
             }
             let text = read_limited_markdown(&path, read_limit)?;
             total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
@@ -1494,7 +1511,6 @@ pub fn validate_instance_with_limits(
     report.warnings.sort();
     report.warnings.dedup();
     Ok(report)
-
 }
 
 pub fn title_from_slug(slug: &str) -> String {

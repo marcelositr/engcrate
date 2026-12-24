@@ -17,7 +17,9 @@ fn canonical_root(root: &Path) -> Result<PathBuf, String> {
 
 fn valid_slug(value: &str, label: &str) -> Result<(), String> {
     if value.is_empty() || value.len() > 128 || slugify(value) != value {
-        return Err(format!("{label} must be a lowercase ASCII kebab-case identifier"));
+        return Err(format!(
+            "{label} must be a lowercase ASCII kebab-case identifier"
+        ));
     }
     Ok(())
 }
@@ -38,10 +40,16 @@ fn validate_relative_input(value: &str) -> Result<PathBuf, String> {
         .split('/')
         .any(|component| component.is_empty() || component == "." || component == "..")
     {
-        return Err("path must not contain empty, current-directory or parent-directory segments".to_string());
+        return Err(
+            "path must not contain empty, current-directory or parent-directory segments"
+                .to_string(),
+        );
     }
     let path = Path::new(value);
-    if path.components().any(|component| !matches!(component, Component::Normal(_))) {
+    if path
+        .components()
+        .any(|component| !matches!(component, Component::Normal(_)))
+    {
         return Err("path must not contain root, current-directory, parent-directory or platform-prefix components".to_string());
     }
     if path.extension().and_then(|extension| extension.to_str()) != Some("md") {
@@ -84,12 +92,17 @@ fn is_managed_note_path(relative: &Path) -> bool {
 fn resolve_managed_note(root: &Path, input: &str) -> Result<(PathBuf, String), String> {
     let relative = validate_relative_input(input)?;
     if !is_managed_note_path(&relative) {
-        return Err("path does not identify a note in an approved managed content directory".to_string());
+        return Err(
+            "path does not identify a note in an approved managed content directory".to_string(),
+        );
     }
     let canonical_root = canonical_root(root)?;
     let candidate = canonical_root.join(&relative);
     let canonical = candidate.canonicalize().map_err(|error| {
-        format!("{}: note does not exist or cannot be resolved: {error}", relative.display())
+        format!(
+            "{}: note does not exist or cannot be resolved: {error}",
+            relative.display()
+        )
     })?;
     if !canonical.starts_with(&canonical_root) {
         return Err("note path resolves outside the active instance through a symlink".to_string());
@@ -110,19 +123,28 @@ fn resolve_managed_note(root: &Path, input: &str) -> Result<(PathBuf, String), S
 }
 
 fn read_bounded(path: &Path, maximum: u64) -> Result<String, String> {
-    let mut file = File::open(path).map_err(|error| format!("cannot open managed note: {error}"))?;
-    let before = file.metadata().map_err(|error| format!("cannot inspect managed note: {error}"))?;
+    let mut file =
+        File::open(path).map_err(|error| format!("cannot open managed note: {error}"))?;
+    let before = file
+        .metadata()
+        .map_err(|error| format!("cannot inspect managed note: {error}"))?;
     if before.len() > maximum {
-        return Err(format!("managed note exceeds the {maximum}-byte read limit"));
+        return Err(format!(
+            "managed note exceeds the {maximum}-byte read limit"
+        ));
     }
     let mut bytes = Vec::new();
     file.by_ref()
         .take(maximum)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("cannot read managed note: {error}"))?;
-    let after = file.metadata().map_err(|error| format!("cannot recheck managed note: {error}"))?;
+    let after = file
+        .metadata()
+        .map_err(|error| format!("cannot recheck managed note: {error}"))?;
     if after.len() > maximum {
-        return Err(format!("managed note changed beyond the {maximum}-byte read limit"));
+        return Err(format!(
+            "managed note changed beyond the {maximum}-byte read limit"
+        ));
     }
     String::from_utf8(bytes).map_err(|_| "managed note is not valid UTF-8".to_string())
 }
@@ -133,13 +155,19 @@ fn read_note_with_limit(root: &Path, input: &str, maximum: u64) -> Result<Value,
     let parsed = parse_frontmatter(&text, &path)?;
     let errors = validate_document(&parsed, &path);
     if !errors.is_empty() {
-        return Err(format!("managed note frontmatter is invalid: {}", errors.join("; ")));
+        return Err(format!(
+            "managed note frontmatter is invalid: {}",
+            errors.join("; ")
+        ));
     }
     let relative_path = Path::new(&relative);
-    let parts: Vec<&str> = relative_path.components().filter_map(|component| match component {
-        Component::Normal(value) => value.to_str(),
-        _ => None,
-    }).collect();
+    let parts: Vec<&str> = relative_path
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(value) => value.to_str(),
+            _ => None,
+        })
+        .collect();
     let expected = match parts.as_slice() {
         ["inbox", _] => Some("capture"),
         ["projects", _, "state.md"] => Some("project-state"),
@@ -151,13 +179,18 @@ fn read_note_with_limit(root: &Path, input: &str, maximum: u64) -> Result<Value,
     };
     if let Some(expected_type) = expected {
         if parsed.metadata["type"].as_str() != Some(expected_type) {
-            return Err(format!("note type does not match its managed location; expected {expected_type}"));
+            return Err(format!(
+                "note type does not match its managed location; expected {expected_type}"
+            ));
         }
     }
-    if parts.first() == Some(&"projects") && parts.len() >= 2
+    if parts.first() == Some(&"projects")
+        && parts.len() >= 2
         && parsed.metadata["project"].as_str() != Some(parts[1])
     {
-        return Err("note frontmatter project does not match its managed project directory".to_string());
+        return Err(
+            "note frontmatter project does not match its managed project directory".to_string(),
+        );
     }
     Ok(json!({
         "path": relative,
@@ -175,7 +208,11 @@ pub fn read_note(root: &Path, input: &str) -> Result<Value, String> {
     read_note_with_limit(root, input, MAX_NOTE_BYTES)
 }
 
-fn read_project_state_with_limit(root: &Path, project: &str, maximum: u64) -> Result<Value, String> {
+fn read_project_state_with_limit(
+    root: &Path,
+    project: &str,
+    maximum: u64,
+) -> Result<Value, String> {
     valid_slug(project, "project")?;
     let project_dir = resolve_project_directory(root, project)?;
     let state_path = project_dir.join("state.md");
@@ -196,7 +233,10 @@ fn read_project_state_with_limit(root: &Path, project: &str, maximum: u64) -> Re
         || note["project"].as_str() != Some(project)
         || note["path"].as_str() != Some(format!("projects/{project}/state.md").as_str())
     {
-        return Err("project state frontmatter or canonical path does not match the requested project".to_string());
+        return Err(
+            "project state frontmatter or canonical path does not match the requested project"
+                .to_string(),
+        );
     }
     Ok(json!({
         "project":project,
@@ -218,16 +258,21 @@ fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, Stri
     valid_slug(project, "project")?;
     let canonical_root = canonical_root(root)?;
     let candidate = canonical_root.join("projects").join(project);
-    let metadata = fs::symlink_metadata(&candidate)
-        .map_err(|error| format!("project '{project}' does not exist or cannot be inspected: {error}"))?;
+    let metadata = fs::symlink_metadata(&candidate).map_err(|error| {
+        format!("project '{project}' does not exist or cannot be inspected: {error}")
+    })?;
     let canonical = candidate.canonicalize().map_err(|error| {
         format!("project '{project}' does not exist or cannot be resolved: {error}")
     })?;
     if !canonical.starts_with(&canonical_root) {
-        return Err(format!("project '{project}' resolves outside the active instance"));
+        return Err(format!(
+            "project '{project}' resolves outside the active instance"
+        ));
     }
     if metadata.file_type().is_symlink() {
-        return Err(format!("project '{project}' must be a real directory, not a symlink"));
+        return Err(format!(
+            "project '{project}' must be a real directory, not a symlink"
+        ));
     }
     if !canonical.is_dir() {
         return Err(format!("project '{project}' is not a directory"));
@@ -243,10 +288,14 @@ pub fn list_projects(root: &Path, limit: usize) -> Result<Value, String> {
     let projects = canonical_root.join("projects");
     let metadata = match fs::symlink_metadata(&projects) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"projects":[]})),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(json!({"projects":[]}))
+        }
         Err(error) => return Err(format!("cannot inspect projects directory: {error}")),
     };
-    let canonical_projects = projects.canonicalize().map_err(|error| format!("cannot resolve projects directory: {error}"))?;
+    let canonical_projects = projects
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve projects directory: {error}"))?;
     if !canonical_projects.starts_with(&canonical_root) {
         return Err("projects directory resolves outside the active instance".to_string());
     }
@@ -254,11 +303,15 @@ pub fn list_projects(root: &Path, limit: usize) -> Result<Value, String> {
         return Err("projects directory must be a real directory, not a symlink".to_string());
     }
     if !canonical_projects.is_dir() {
-        return Err("projects directory is outside the active instance or is not a directory".to_string());
+        return Err(
+            "projects directory is outside the active instance or is not a directory".to_string(),
+        );
     }
     let mut entries = Vec::new();
     let mut scanned = 0usize;
-    for entry in fs::read_dir(&canonical_projects).map_err(|error| format!("cannot list projects: {error}"))? {
+    for entry in fs::read_dir(&canonical_projects)
+        .map_err(|error| format!("cannot list projects: {error}"))?
+    {
         let entry = entry.map_err(|error| format!("cannot read project entry: {error}"))?;
         scanned += 1;
         if scanned > MAX_SCAN_FILES {
@@ -269,9 +322,12 @@ pub fn list_projects(root: &Path, limit: usize) -> Result<Value, String> {
             continue;
         }
         let path = entry.path();
-        let entry_metadata = fs::symlink_metadata(&path).map_err(|error| format!("cannot inspect project '{name}': {error}"))?;
+        let entry_metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("cannot inspect project '{name}': {error}"))?;
         if entry_metadata.file_type().is_symlink() {
-            let resolved = path.canonicalize().map_err(|error| format!("cannot resolve project '{name}': {error}"))?;
+            let resolved = path
+                .canonicalize()
+                .map_err(|error| format!("cannot resolve project '{name}': {error}"))?;
             if !resolved.starts_with(&canonical_root) {
                 continue;
             }
@@ -299,10 +355,14 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
     let decisions = project_dir.join("decisions");
     let metadata = match fs::symlink_metadata(&decisions) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"project":project,"decisions":[]})),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(json!({"project":project,"decisions":[]}))
+        }
         Err(error) => return Err(format!("cannot inspect decisions directory: {error}")),
     };
-    let canonical_decisions = decisions.canonicalize().map_err(|error| format!("cannot resolve decisions directory: {error}"))?;
+    let canonical_decisions = decisions
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve decisions directory: {error}"))?;
     if !canonical_decisions.starts_with(&canonical_root) {
         return Err("decisions directory resolves outside the active instance".to_string());
     }
@@ -310,11 +370,15 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
         return Err("decisions directory must be a real directory, not a symlink".to_string());
     }
     if !canonical_decisions.is_dir() {
-        return Err("decisions directory is outside the active instance or is not a directory".to_string());
+        return Err(
+            "decisions directory is outside the active instance or is not a directory".to_string(),
+        );
     }
     let mut entries = Vec::new();
     let mut scanned = 0usize;
-    for entry in fs::read_dir(&canonical_decisions).map_err(|error| format!("cannot list decisions: {error}"))? {
+    for entry in fs::read_dir(&canonical_decisions)
+        .map_err(|error| format!("cannot list decisions: {error}"))?
+    {
         let entry = entry.map_err(|error| format!("cannot read decision entry: {error}"))?;
         scanned += 1;
         if scanned > MAX_SCAN_FILES {
@@ -329,15 +393,23 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
                 if path.starts_with(&canonical_decisions)
                     && path.starts_with(&canonical_root)
                     && path.is_file()
-                    && path.extension().and_then(|extension| extension.to_str()) == Some("md") => path,
+                    && path.extension().and_then(|extension| extension.to_str()) == Some("md") =>
+            {
+                path
+            }
             Ok(_) => continue,
             Err(_) => continue,
         };
-        let slug = resolved.file_stem().and_then(|value| value.to_str()).unwrap_or("");
+        let slug = resolved
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
         if valid_slug(slug, "decision").is_err() {
             continue;
         }
-        entries.push(json!({"decision":slug,"path":format!("projects/{project}/decisions/{slug}.md")}));
+        entries.push(
+            json!({"decision":slug,"path":format!("projects/{project}/decisions/{slug}.md")}),
+        );
     }
     entries.sort_by(|left, right| left["decision"].as_str().cmp(&right["decision"].as_str()));
     entries.truncate(limit);
@@ -350,7 +422,8 @@ pub fn read_decision(root: &Path, project: &str, decision: &str) -> Result<Value
     let note = read_note(root, &format!("projects/{project}/decisions/{decision}.md"))?;
     if note["type"] != "decision"
         || note["project"].as_str() != Some(project)
-        || note["path"].as_str() != Some(format!("projects/{project}/decisions/{decision}.md").as_str())
+        || note["path"].as_str()
+            != Some(format!("projects/{project}/decisions/{decision}.md").as_str())
     {
         return Err("decision frontmatter or canonical path does not match the requested project and decision".to_string());
     }
@@ -365,10 +438,14 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
     let inbox = canonical_root.join("inbox");
     let metadata = match fs::symlink_metadata(&inbox) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"captures":[]})),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(json!({"captures":[]}))
+        }
         Err(error) => return Err(format!("cannot inspect inbox: {error}")),
     };
-    let canonical_inbox = inbox.canonicalize().map_err(|error| format!("cannot resolve inbox: {error}"))?;
+    let canonical_inbox = inbox
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve inbox: {error}"))?;
     if !canonical_inbox.starts_with(&canonical_root) {
         return Err("inbox resolves outside the active instance".to_string());
     }
@@ -380,7 +457,9 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
     }
     let mut candidates = Vec::new();
     let mut scanned = 0usize;
-    for entry in fs::read_dir(&canonical_inbox).map_err(|error| format!("cannot list inbox: {error}"))? {
+    for entry in
+        fs::read_dir(&canonical_inbox).map_err(|error| format!("cannot list inbox: {error}"))?
+    {
         let entry = entry.map_err(|error| format!("cannot read inbox entry: {error}"))?;
         scanned += 1;
         if scanned > 1000 {
@@ -399,10 +478,13 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
             Ok(relative) if is_managed_note_path(relative) => relative,
             _ => continue,
         };
-        let parts: Vec<&str> = relative.components().filter_map(|component| match component {
-            Component::Normal(value) => value.to_str(),
-            _ => None,
-        }).collect();
+        let parts: Vec<&str> = relative
+            .components()
+            .filter_map(|component| match component {
+                Component::Normal(value) => value.to_str(),
+                _ => None,
+            })
+            .collect();
         if parts.len() != 2 || parts.first() != Some(&"inbox") {
             continue;
         }
@@ -411,11 +493,16 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
     let mut captures = Vec::new();
     let mut total = 0u64;
     for path in candidates {
-        let length = fs::metadata(&path).map_err(|error| format!("cannot inspect capture size: {error}"))?.len();
+        let length = fs::metadata(&path)
+            .map_err(|error| format!("cannot inspect capture size: {error}"))?
+            .len();
         let remaining = MAX_RECENT_CAPTURE_BYTES.saturating_sub(total);
         let read_limit = MAX_NOTE_BYTES.min(remaining);
         if length > read_limit {
-            return Err("recent captures exceed the 2 MiB total or 64 KiB per-note MCP read budget".to_string());
+            return Err(
+                "recent captures exceed the 2 MiB total or 64 KiB per-note MCP read budget"
+                    .to_string(),
+            );
         }
         let text = read_bounded(&path, read_limit)?;
         total = total.saturating_add(text.len() as u64);
@@ -426,7 +513,9 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
         if !validate_document(&parsed, &path).is_empty() || parsed.metadata["type"] != "capture" {
             continue;
         }
-        let relative_path = path.strip_prefix(&canonical_root).map_err(|_| "capture escaped active instance".to_string())?;
+        let relative_path = path
+            .strip_prefix(&canonical_root)
+            .map_err(|_| "capture escaped active instance".to_string())?;
         let relative = relative_path.to_string_lossy().replace('\\', "/");
         let snippet: String = parsed.body.chars().take(500).collect();
         captures.push(json!({
@@ -436,7 +525,11 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
             "snippet":snippet
         }));
     }
-    captures.sort_by(|left, right| right["created_at"].as_str().cmp(&left["created_at"].as_str()));
+    captures.sort_by(|left, right| {
+        right["created_at"]
+            .as_str()
+            .cmp(&left["created_at"].as_str())
+    });
     captures.truncate(limit);
     Ok(json!({"captures":captures}))
 }

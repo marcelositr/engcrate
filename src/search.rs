@@ -368,7 +368,8 @@ fn create_database(database: &Path) -> Result<Connection, String> {
 fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
     let mut file = fs::File::open(path)
         .map_err(|error| format!("{}: cannot open Markdown: {error}", path.display()))?;
-    let before = file.metadata()
+    let before = file
+        .metadata()
         .map_err(|error| format!("{}: cannot inspect Markdown: {error}", path.display()))?;
     if before.len() > maximum {
         return Err(format!(
@@ -381,7 +382,8 @@ fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
         .take(maximum)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("{}: cannot read Markdown: {error}", path.display()))?;
-    let after = file.metadata()
+    let after = file
+        .metadata()
         .map_err(|error| format!("{}: cannot recheck Markdown: {error}", path.display()))?;
     if after.len() > maximum {
         return Err(format!(
@@ -389,8 +391,7 @@ fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
             path.display()
         ));
     }
-    String::from_utf8(bytes)
-        .map_err(|_| format!("{}: Markdown is not valid UTF-8", path.display()))
+    String::from_utf8(bytes).map_err(|_| format!("{}: Markdown is not valid UTF-8", path.display()))
 }
 
 fn open_index(root: &Path) -> Result<(Connection, bool, Vec<String>), String> {
@@ -1093,24 +1094,27 @@ fn query_search_results(
         .map_err(|error| format!("cannot prepare FTS5 search: {error}"))?;
 
     let rows = statement
-        .query_map(params![expression, project, types_filter, limit as i64], |row| {
-            let tags_text: String = row.get(4)?;
-            Ok(SearchResult {
-                path: row.get(0)?,
-                title: row.get(1)?,
-                doc_type: row.get(2)?,
-                project: match row.get::<_, String>(3)?.as_str() {
-                    "" => None,
-                    value => Some(value.to_string()),
-                },
-                tags: tags_text
-                    .split_whitespace()
-                    .filter(|tag| !tag.is_empty())
-                    .map(str::to_string)
-                    .collect(),
-                snippet: row.get(5)?,
-            })
-        })
+        .query_map(
+            params![expression, project, types_filter, limit as i64],
+            |row| {
+                let tags_text: String = row.get(4)?;
+                Ok(SearchResult {
+                    path: row.get(0)?,
+                    title: row.get(1)?,
+                    doc_type: row.get(2)?,
+                    project: match row.get::<_, String>(3)?.as_str() {
+                        "" => None,
+                        value => Some(value.to_string()),
+                    },
+                    tags: tags_text
+                        .split_whitespace()
+                        .filter(|tag| !tag.is_empty())
+                        .map(str::to_string)
+                        .collect(),
+                    snippet: row.get(5)?,
+                })
+            },
+        )
         .map_err(|error| format!("FTS5 search failed: {error}"))?;
 
     rows.collect::<Result<Vec<_>, _>>()
@@ -1139,7 +1143,13 @@ pub fn run_search(
         scan_complete,
     )?;
     let types_filter = doc_type.map(|value| format!("|{value}|"));
-    let results = query_search_results(&connection, &expression, project, types_filter.as_deref(), limit)?;
+    let results = query_search_results(
+        &connection,
+        &expression,
+        project,
+        types_filter.as_deref(),
+        limit,
+    )?;
     warnings.sort();
     warnings.dedup();
 
@@ -1198,7 +1208,13 @@ pub fn run_search_readonly(
         true,
         scan_complete,
     )?;
-    let results = query_search_results(&connection, &expression, project, types_filter.as_deref(), limit)?;
+    let results = query_search_results(
+        &connection,
+        &expression,
+        project,
+        types_filter.as_deref(),
+        limit,
+    )?;
     warnings.sort();
     warnings.dedup();
 
