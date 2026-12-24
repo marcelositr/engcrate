@@ -64,7 +64,7 @@ Todo arquivo solicitado é resolvido relativamente à única instância ativa. O
 - formas de caminho codificadas em percent-encoding (qualquer sinal `%` é rejeitado, sem decodificação);
 - symlinks que escapam da raiz ativa; diretórios estruturais simbólicos (`projects/`, diretórios de projeto, `decisions/` e `inbox/`) são rejeitados.
 
-Identificadores de projeto e decisão precisam estar em kebab-case ASCII minúsculo. Os diretórios `projects/`, projetos, decisões e `inbox/` precisam ser diretórios reais. Symlinks de arquivos são resolvidos e aceitos somente quando o destino canônico continua sendo uma nota Markdown gerenciada dentro da instância ativa.
+Identificadores de projeto e decisão precisam estar em kebab-case ASCII minúsculo. Os diretórios `projects/`, projetos, decisões e `inbox/` precisam ser diretórios reais. Symlinks de arquivos são resolvidos e aceitos somente quando o destino canônico continua sendo uma nota Markdown gerenciada dentro da instância ativa. Isso protege contra traversal e escapes por symlink estáticos. Risco residual: canonicalização e abertura do arquivo são operações separadas nas APIs portáveis do sistema; um processo local malicioso que substitua entradas concorrentemente pode explorar essa janela TOCTOU. O servidor não é um sandbox contra outro processo executado pelo mesmo usuário do sistema.
 
 ## Limites rígidos
 
