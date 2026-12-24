@@ -17,7 +17,7 @@ Assets: Markdown and attachments, private project context, instance root, filesy
 - Corrupt index: index is derived and rebuildable.
 
 ## Residual risks
-Local malware and compromised OS/user accounts are outside the protection boundary. An authorized MCP client can exfiltrate content it is allowed to read. Secret scanning is heuristic. A user can expose a vault by pushing it to an unsuitable Git remote.
+Local malware, compromised OS/user accounts, and a malicious local process concurrently replacing filesystem entries are outside the protection boundary. MCP resolves canonical paths and checks containment before opening files, but the portable standard-library implementation cannot make that check and open atomic on every supported platform; a hostile concurrent local writer may exploit this TOCTOU window. The server is designed to reject static traversal and symlink escapes, not to sandbox a hostile process running as the same user. MCP traversal also stops with an error at 4,096 examined filesystem entries or 32 directory levels. An authorized MCP client can exfiltrate content it is allowed to read. Secret scanning is heuristic. A user can expose a vault by pushing it to an unsuitable Git remote.
 
 ## Verification plan
 Unit tests for path containment and limits; hostile fixtures for traversal, symlink and prompt injection; import collision and interrupted-migration tests; MCP protocol tests proving no write surface; secret scanner tests proving matched bytes never appear in output.
