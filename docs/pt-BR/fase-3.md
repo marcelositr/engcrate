@@ -74,3 +74,7 @@ A escolha da dependência está registrada na ADR 0007: versão exata `rusqlite 
 A implementação e os testes Linux reportados atendem aos critérios funcionais da fase, incluindo recall@10 >= 0,90 (medido em 1,000). O benchmark com 10 mil notas e as medições de dependência/build estão documentados com suas limitações.
 
 **A Fase 3 está pronta para auditoria independente, mas ainda não está aprovada.** Aguardar a revisão do Muçarelo e a aprovação explícita do Marcelo antes de criar o PR. Não iniciar a Fase 4, integrar à `main` nem acionar CI sem autorização separada.
+
+## Decisão de plataformas vigente (2026-12-24)
+
+Este relatório histórico registra o cronograma de plataformas válido quando a fase foi concluída. A ADR 0008 substitui aquele cronograma: o beta privado atual é somente Linux. Windows e macOS continuam como alvos internos de longo prazo, e os requisitos de portabilidade permanecem obrigatórios, mas não existe promessa de suporte atual ou iminente aos usuários. A prova multiplataforma e os binários ficam adiados até o Marcelo aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. A matriz completa exige autorização explícita do dono.
