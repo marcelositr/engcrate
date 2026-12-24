@@ -1,6 +1,6 @@
 # Engcrate
 
-A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates, reads and searches project knowledge; Phase 4 adds a local read-only MCP server over stdio. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, remote service, automatic commits or task manager. MIT software license; notes belong to their author.
+A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates, reads and searches project knowledge; Phase 4 adds a local read-only MCP server over stdio. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, Engcrate-hosted remote service, automatic commits or task manager. MIT software license; notes belong to their author.
 
 ## Project status
 
