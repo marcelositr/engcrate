@@ -407,21 +407,40 @@ fn rejects_missing_and_unsupported_protocol_metadata() {
 fn enforces_the_per_note_cap_for_every_content_reader() {
     let temp = fixture();
     let root = temp.path();
+    let oversized_body = "z".repeat(70_000);
     write_note(
         &root.join("inbox/oversized.md"),
         "capture",
         "Oversized capture",
         None,
         None,
-        &"z".repeat(70_000),
+        &oversized_body,
+    );
+    write_note(
+        &root.join("projects/demo/state.md"),
+        "project-state",
+        "Oversized state",
+        Some("demo"),
+        None,
+        &oversized_body,
+    );
+    write_note(
+        &root.join("projects/demo/decisions/oversized-decision.md"),
+        "decision",
+        "Oversized decision",
+        Some("demo"),
+        Some("accepted"),
+        &oversized_body,
     );
     let responses = run_mcp(
         root,
         &[
             call(1, "read_note", json!({"path":"inbox/oversized.md"})),
-            call(2, "search_notes", json!({"query":"oversized"})),
-            call(3, "validate_instance", json!({})),
-            call(4, "recent_captures", json!({"limit":20})),
+            call(2, "read_project_state", json!({"project":"demo"})),
+            call(3, "read_decision", json!({"project":"demo","slug":"oversized-decision"})),
+            call(4, "search_notes", json!({"query":"oversized"})),
+            call(5, "validate_instance", json!({})),
+            call(6, "recent_captures", json!({"limit":20})),
         ],
     );
     assert!(responses.iter().all(tool_is_error));
