@@ -325,9 +325,13 @@ fn validate_request_meta(params: &Value) -> Result<(), (i64, String)> {
 }
 
 fn handle_request(root: &Path, request: Value) -> Option<Value> {
+    if !request.is_object() {
+        return Some(error_response(Value::Null, -32600, "request must be a JSON object", None));
+    }
     let id = match request.get("id") {
         Some(Value::String(_) | Value::Number(_)) => request["id"].clone(),
-        None => return None,
+        None if request.get("method").and_then(Value::as_str).is_some() => return None,
+        None => return Some(error_response(Value::Null, -32600, "request id is missing", None)),
         _ => return Some(error_response(Value::Null, -32600, "request id must be a string or number", None)),
     };
     if request.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
