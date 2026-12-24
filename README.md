@@ -8,7 +8,7 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 **Phase 3 was merged into `main` by PR #5**, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. The derived SQLite FTS5 index and `search` / `index rebuild` commands are part of `main`. Markdown remains the only source of truth; the index is disposable and lives at `.engcrate/index.sqlite`.
 
-**Phase 4 implementation is complete on `phase-4-mcp-readonly` and is undergoing final audit; it is not yet approved or integrated.** Its scope is a local stdio MCP server with exactly eight read-only tools. CI remains paused.
+**Phase 4 implementation and technical review are complete on `phase-4-mcp-readonly`; owner approval and integration are pending.** Its scope is a local stdio MCP server with exactly eight read-only tools. CI remains paused.
 
 ### CLI commands
 
@@ -33,10 +33,10 @@ Phase 2 has local Linux evidence: 32 tests passed. Phase 3 local Linux evidence 
 
 ### Work scheduled for later phases
 
-- Phase 4: local read-only MCP server over stdio (implementation complete; final audit and owner approval pending).
+- Phase 4: local read-only MCP server over stdio (implementation and technical review complete; owner approval pending).
 - Later phases: import/export, upgrade and other explicitly scheduled work.
 
-**Phase 4 remains under Marcelo's explicit authorization and awaits final audit and owner approval. No Phase 5 work is authorized.**
+**Phase 4 remains under Marcelo's explicit authorization and awaits owner approval. No Phase 5 work is authorized.**
 
 ## Reports and specifications
 
@@ -45,6 +45,8 @@ Phase 2 has local Linux evidence: 32 tests passed. Phase 3 local Linux evidence 
 - [Relatório da Fase 2 — português](docs/pt-BR/fase-2.md)
 - [Phase 3 report — English](docs/en/phase-3-report.md)
 - [Relatório da Fase 3 — português](docs/pt-BR/fase-3.md)
+- [Phase 4 report — English](docs/en/phase-4-report.md)
+- [Relatório da Fase 4 — português](docs/pt-BR/fase-4.md)
 - [English specification](docs/en/specification.md)
 - [Portuguese overview](docs/pt-BR/README.md)
 - [CLI command contract — English](docs/en/commands.md)
