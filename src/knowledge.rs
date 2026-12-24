@@ -89,8 +89,39 @@ fn is_managed_note_path(relative: &Path) -> bool {
     }
 }
 
+fn reject_symlinked_parent_directories(root: &Path, relative: &Path) -> Result<(), String> {
+    let canonical_root = canonical_root(root)?;
+    let components: Vec<_> = relative.components().collect();
+    let mut current = canonical_root;
+
+    for component in components.iter().take(components.len().saturating_sub(1)) {
+        let name = match component {
+            Component::Normal(name) => name,
+            _ => return Err("managed note path contains a non-normal directory component".to_string()),
+        };
+        current.push(name);
+        let metadata = fs::symlink_metadata(&current).map_err(|error| {
+            format!("{}: cannot inspect managed directory: {error}", current.display())
+        })?;
+        if metadata.file_type().is_symlink() {
+            return Err(format!(
+                "{}: managed structural directories must be real directories, not symlinks",
+                current.display()
+            ));
+        }
+        if !metadata.is_dir() {
+            return Err(format!(
+                "{}: managed path component is not a directory",
+                current.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn resolve_managed_note(root: &Path, input: &str) -> Result<(PathBuf, String), String> {
     let relative = validate_relative_input(input)?;
+    reject_symlinked_parent_directories(root, &relative)?;
     if !is_managed_note_path(&relative) {
         return Err(
             "path does not identify a note in an approved managed content directory".to_string(),
@@ -257,7 +288,22 @@ pub fn read_project_state_bounded(root: &Path, project: &str) -> Result<Value, S
 fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, String> {
     valid_slug(project, "project")?;
     let canonical_root = canonical_root(root)?;
-    let candidate = canonical_root.join("projects").join(project);
+    let projects = canonical_root.join("projects");
+    let projects_metadata = fs::symlink_metadata(&projects)
+        .map_err(|error| format!("projects directory is unavailable: {error}"))?;
+    if projects_metadata.file_type().is_symlink() {
+        return Err("projects directory must be a real directory, not a symlink".to_string());
+    }
+    if !projects_metadata.is_dir() {
+        return Err("projects path is not a real directory".to_string());
+    }
+    let canonical_projects = projects
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve projects directory: {error}"))?;
+    if !canonical_projects.starts_with(&canonical_root) {
+        return Err("projects directory resolves outside the active instance".to_string());
+    }
+    let candidate = canonical_projects.join(project);
     let metadata = fs::symlink_metadata(&candidate).map_err(|error| {
         format!("project '{project}' does not exist or cannot be inspected: {error}")
     })?;
