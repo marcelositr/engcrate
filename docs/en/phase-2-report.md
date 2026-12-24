@@ -89,3 +89,7 @@ Search, the product FTS5 index and `index rebuild` (Phase 3); MCP (Phase 4); imp
 GitHub Actions CI remains paused by Marcelo's decision. The repository workflows are manual-only (`workflow_dispatch`); no workflow was dispatched for this work or its integration.
 
 **Phase 2 is closed. Phase 3 has not started and requires Marcelo's separate explicit authorization.**
+
+## Superseding platform decision (2026-12-24)
+
+This historical report records the platform schedule that applied when the phase was completed. ADR 0008 supersedes that schedule: the current private beta is Linux-only. Windows and macOS remain internal long-term product targets, and portability requirements remain mandatory, but no current or imminent support is promised to users. Cross-platform proof and binaries are deferred until the owner approves real-world Linux use and later decides to make the repository public. A complete matrix requires explicit owner authorization.
