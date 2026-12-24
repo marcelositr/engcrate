@@ -62,7 +62,7 @@ Every requested file is resolved relative to the one active instance. The server
 - absolute paths, root/prefix components, `.` and `..` traversal;
 - Windows drive paths, UNC paths, backslash separators and alternate data stream colons;
 - percent-encoded path forms (percent signs are rejected rather than decoded);
-- escaping symlinks and symlinks that redirect managed directories.
+- symlinks escaping the active root; structural symlink directories (`projects/`, project directories, `decisions/`, and `inbox/`) are rejected.
 
 Project and decision identifiers must be lowercase ASCII kebab-case. Project directories, decisions directories, `projects/`, and `inbox/` must be real directories. File symlinks are resolved and accepted only if their canonical target is still an approved managed Markdown note inside the active instance.
 
