@@ -135,13 +135,13 @@ fn read_bounded(path: &Path, maximum: u64) -> Result<String, String> {
     }
     let mut bytes = Vec::new();
     file.by_ref()
-        .take(maximum)
+        .take(maximum.saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(|error| format!("cannot read managed note: {error}"))?;
     let after = file
         .metadata()
         .map_err(|error| format!("cannot recheck managed note: {error}"))?;
-    if after.len() > maximum {
+    if bytes.len() as u64 > maximum || after.len() > maximum {
         return Err(format!(
             "managed note changed beyond the {maximum}-byte read limit"
         ));
