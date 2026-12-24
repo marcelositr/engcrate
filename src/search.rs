@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 
 use super::{
     expected_document_type, is_attachment_target, markdown_targets, parse_frontmatter,
-    safe_relative_target, scan_attachments, scan_secret_warnings, validate_document,
-    validate_managed_path, walk_markdown, walk_markdown_bounded, scan_attachments_bounded,
-    ScanBudget, ValidationReport,
+    safe_relative_target, scan_attachments, scan_attachments_bounded, scan_secret_warnings,
+    validate_document, validate_managed_path, walk_markdown, walk_markdown_bounded, ScanBudget,
+    ValidationReport,
 };
 
 /// Internal index schema version. It is deliberately independent from both

@@ -433,7 +433,11 @@ fn rejects_in_instance_symlinks_for_structural_directories() {
             call(1, "read_note", json!({"path":"projects/demo/state.md"})),
             call(2, "read_project_state", json!({"project":"demo"})),
             call(3, "list_decisions", json!({"project":"demo"})),
-            call(4, "read_decision", json!({"project":"demo","slug":"hidden"})),
+            call(
+                4,
+                "read_decision",
+                json!({"project":"demo","slug":"hidden"}),
+            ),
             call(5, "list_projects", json!({})),
         ],
     );
@@ -565,15 +569,24 @@ fn rejects_missing_and_unsupported_protocol_metadata() {
     let temp = fixture();
     let missing = json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}});
     let unsupported = json!({
-        "jsonrpc":"2.0","id":2,"method":"tools/list",
+        "jsonrpc":"2.0",
+        "id":2,
+        "method":"tools/list",
         "params":{"_meta":{
             "io.modelcontextprotocol/protocolVersion":"2025-11-25",
             "io.modelcontextprotocol/clientCapabilities":{}
         }}
     });
+
     let responses = run_mcp(temp.path(), &[missing, unsupported]);
+
     assert_eq!(responses[0]["error"]["code"], -32602);
     assert_eq!(responses[1]["error"]["code"], -32022);
+    assert_eq!(
+        responses[1]["error"]["data"]["supported"],
+        json!(["2026-07-28"])
+    );
+    assert_eq!(responses[1]["error"]["data"]["requested"], "2025-11-25");
 }
 
 #[test]
@@ -763,17 +776,11 @@ fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
     );
 }
 
-
 #[test]
 fn bounds_recursive_markdown_and_attachment_scans() {
     let markdown = fixture();
     for index in 0..=4096 {
-        fs::create_dir(
-            markdown
-                .path()
-                .join(format!("inbox/irrelevant-{index:04}")),
-        )
-        .unwrap();
+        fs::create_dir(markdown.path().join(format!("inbox/irrelevant-{index:04}"))).unwrap();
     }
     let responses = run_mcp(
         markdown.path(),

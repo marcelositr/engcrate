@@ -97,11 +97,18 @@ fn reject_symlinked_parent_directories(root: &Path, relative: &Path) -> Result<(
     for component in components.iter().take(components.len().saturating_sub(1)) {
         let name = match component {
             Component::Normal(name) => name,
-            _ => return Err("managed note path contains a non-normal directory component".to_string()),
+            _ => {
+                return Err(
+                    "managed note path contains a non-normal directory component".to_string(),
+                )
+            }
         };
         current.push(name);
         let metadata = fs::symlink_metadata(&current).map_err(|error| {
-            format!("{}: cannot inspect managed directory: {error}", current.display())
+            format!(
+                "{}: cannot inspect managed directory: {error}",
+                current.display()
+            )
         })?;
         if metadata.file_type().is_symlink() {
             return Err(format!(
@@ -291,18 +298,21 @@ fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, Stri
     let projects = canonical_root.join("projects");
     let projects_metadata = fs::symlink_metadata(&projects)
         .map_err(|error| format!("projects directory is unavailable: {error}"))?;
+
+    let canonical_projects = projects
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve projects directory: {error}"))?;
+
+    if !canonical_projects.starts_with(&canonical_root) {
+        return Err("projects directory resolves outside the active instance".to_string());
+    }
     if projects_metadata.file_type().is_symlink() {
         return Err("projects directory must be a real directory, not a symlink".to_string());
     }
     if !projects_metadata.is_dir() {
         return Err("projects path is not a real directory".to_string());
     }
-    let canonical_projects = projects
-        .canonicalize()
-        .map_err(|error| format!("cannot resolve projects directory: {error}"))?;
-    if !canonical_projects.starts_with(&canonical_root) {
-        return Err("projects directory resolves outside the active instance".to_string());
-    }
+
     let candidate = canonical_projects.join(project);
     let metadata = fs::symlink_metadata(&candidate).map_err(|error| {
         format!("project '{project}' does not exist or cannot be inspected: {error}")
@@ -310,6 +320,7 @@ fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, Stri
     let canonical = candidate.canonicalize().map_err(|error| {
         format!("project '{project}' does not exist or cannot be resolved: {error}")
     })?;
+
     if !canonical.starts_with(&canonical_root) {
         return Err(format!(
             "project '{project}' resolves outside the active instance"
@@ -323,6 +334,7 @@ fn resolve_project_directory(root: &Path, project: &str) -> Result<PathBuf, Stri
     if !canonical.is_dir() {
         return Err(format!("project '{project}' is not a directory"));
     }
+
     Ok(canonical)
 }
 

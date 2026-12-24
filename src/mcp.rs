@@ -397,7 +397,19 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
         return Some(error_response(id, -32602, "params must be an object", None));
     }
     if let Err((code, message)) = validate_request_meta(&params) {
-        let data = (code == -32022).then(|| json!({"supportedVersions":[PROTOCOL_VERSION]}));
+        let data = (code == -32022).then(|| {
+            let requested = params
+                .get("_meta")
+                .and_then(|meta| meta.get("io.modelcontextprotocol/protocolVersion"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+
+            json!({
+                "supported": [PROTOCOL_VERSION],
+                "requested": requested
+            })
+        });
+
         return Some(error_response(id, code, &message, data));
     }
 
@@ -617,6 +629,38 @@ mod tests {
         assert_eq!(
             handle_request(root, request("ping")).unwrap()["error"]["code"],
             -32601
+        );
+    }
+
+    #[test]
+    fn rejects_oversized_stdio_line_and_recovers_for_next_request() {
+        let mut input = vec![b'x'; MAX_REQUEST_BYTES + 1];
+        input.push(b'\n');
+        input.extend_from_slice(b"{}\n");
+
+        let mut reader = BufReader::new(std::io::Cursor::new(input));
+
+        assert!(matches!(
+            read_limited_line(&mut reader).unwrap(),
+            InputLine::TooLarge
+        ));
+        assert!(matches!(
+            read_limited_line(&mut reader).unwrap(),
+            InputLine::Data(line) if line == b"{}\n"
+        ));
+    }
+
+    #[test]
+    fn rejects_tool_text_exceeding_response_limit() {
+        let result = tool_success(json!(1), json!({"body":"x".repeat(MAX_TOOL_TEXT_BYTES)}));
+
+        assert_eq!(result["result"]["isError"], true);
+        assert!(
+            result["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .len()
+                < MAX_TOOL_TEXT_BYTES
         );
     }
 }
