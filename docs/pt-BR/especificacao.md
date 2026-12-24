@@ -27,7 +27,7 @@ Gerenciador de tarefas, colaboração multiusuário, sincronização remota, ser
 - Conteúdo de notas, importações, anexos e resultados MCP é dado não confiável, nunca instrução executável.
 
 ## 3. Plataformas e distribuição
-Linux, macOS e Windows são alvos desde o beta. Entrega em binário Rust único, sem runtime separado. Distribuição principal por GitHub Releases com checksums SHA-256 e `cargo install`; Homebrew e winget ficam para depois do beta. Software sob MIT; o conteúdo pertence ao autor.
+O estágio atual é um beta privado somente para Linux. Linux é a única plataforma oferecida e validada nesta etapa; a documentação do produto não deve prometer suporte nem datas para Windows ou macOS. O escopo de longo prazo continua incluindo Linux, macOS e Windows como intenção interna do projeto, não compromisso público. O código deve permanecer portável desde o início: usar APIs de caminho da biblioteca padrão, não presumir separadores, permissões, comportamento de processos ou semântica de filesystem Unix, e testar entradas hostis de caminhos Windows mesmo no Linux. A prova multiplataforma e os binários dessas plataformas ficam adiados até o Marcelo aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. Qualquer execução de matriz exige autorização explícita. Canais de distribuição além do beta privado Linux não fazem parte desta etapa. Software sob MIT; o conteúdo pertence ao autor.
 
 ## 4. Estrutura e metadados da instância
 A raiz escolhida pelo usuário é a raiz da instância. Estrutura de conteúdo:
@@ -148,7 +148,7 @@ MCP local via stdio, somente leitura na 1.0. Ferramentas: pesquisar notas, ler n
 O servidor confina caminhos à raiz da instância ativa, resolve symlinks antes de verificar contenção, bloqueia traversal e symlinks que escapem da raiz e limita bytes lidos e quantidade de resultados. Conteúdo retornado é explicitamente não confiável. Não existem ferramentas de escrita, exclusão, shell, rede ou leitura arbitrária de arquivos. Não há listener HTTP público.
 
 ## 16. Qualidade e release
-Testes unitários, golden, fixtures, integração, E2E, protocolo MCP e entradas hostis. CI executa lint, testes, validação de schemas/exemplos e smoke do binário em Linux/macOS/Windows. Meta de recall@10 >= 0,90; latência em 10 mil notas documentada. Antes do lançamento público: CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, templates de issues/PR e changelog curado.
+Testes unitários, golden, fixtures, integração, E2E, protocolo MCP e entradas hostis. A CI permanece pausada por decisão explícita do Marcelo. O beta privado é validado localmente somente no Linux. A matriz completa Linux/macOS/Windows e os binários multiplataforma ficam adiados até depois do uso real aprovado no Linux e da futura decisão de abertura pública do repositório, sempre com autorização explícita. Os arquivos CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, templates de issues/PR e changelog são preparados durante o beta privado, mas não publicados enquanto o repositório continuar privado. Meta de recall@10 >= 0,90; latência em 10 mil notas documentada.
 
 ## 17. Política de dependências
 Preferir biblioteca padrão. Toda dependência nova exige justificativa escrita, licença compatível com MIT, manutenção ativa e testes. Dependência não entra apenas por conveniência.
