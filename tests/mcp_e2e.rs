@@ -696,3 +696,74 @@ fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
         50
     );
 }
+
+
+#[test]
+fn bounds_recursive_markdown_and_attachment_scans() {
+    let markdown = fixture();
+    for index in 0..=4096 {
+        fs::create_dir(
+            markdown
+                .path()
+                .join(format!("inbox/irrelevant-{index:04}")),
+        )
+        .unwrap();
+    }
+    let responses = run_mcp(
+        markdown.path(),
+        &[
+            call(1, "search_notes", json!({"query":"nebula"})),
+            call(2, "validate_instance", json!({})),
+        ],
+    );
+    for response in responses {
+        assert!(tool_is_error(&response));
+        assert!(response["result"]["structuredContent"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("4096-entry limit"));
+    }
+
+    let attachments = fixture();
+    let mut deep = attachments.path().join("attachments");
+    for index in 0..=32 {
+        deep.push(format!("level-{index:02}"));
+    }
+    fs::create_dir_all(&deep).unwrap();
+    let responses = run_mcp(
+        attachments.path(),
+        &[
+            call(3, "search_notes", json!({"query":"nebula"})),
+            call(4, "validate_instance", json!({})),
+        ],
+    );
+    for response in responses {
+        assert!(tool_is_error(&response));
+        assert!(response["result"]["structuredContent"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("32-level depth limit"));
+    }
+}
+
+#[test]
+fn nullable_optional_search_filters_match_the_advertised_schema() {
+    let temp = fixture();
+    let responses = run_mcp(
+        temp.path(),
+        &[
+            call(
+                1,
+                "search_notes",
+                json!({"query":"nebula","project":null,"types":null}),
+            ),
+            call(
+                2,
+                "search_notes",
+                json!({"query":"nebula","project":"x".repeat(129)}),
+            ),
+        ],
+    );
+    assert!(!tool_is_error(&responses[0]));
+    assert!(tool_is_error(&responses[1]));
+}
