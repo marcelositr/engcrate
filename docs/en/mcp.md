@@ -8,6 +8,8 @@ Engcrate implements MCP protocol version `2026-07-28`. It uses the current state
 
 The client launches `engcrate mcp` as a subprocess. MCP messages are newline-delimited JSON-RPC on stdin/stdout. Stdout contains protocol messages only. Diagnostics, if any, go to stderr. The server opens no socket, HTTP listener, port, or network connection.
 
+Successful responses include `resultType: "complete"` and identify the server in `_meta["io.modelcontextprotocol/serverInfo"]`; `server/discover` advertises `supportedVersions` and capabilities. JSON-RPC request IDs must be strings or integers; fractional numeric IDs are rejected with `-32600`. An unsupported protocol version is rejected with `-32022`, with `error.data.supported` and `error.data.requested` for version selection.
+
 The process resolves exactly one active instance at startup using the same CLI precedence: explicit `--instance`, `ENGCRATE_INSTANCE`, nearest ancestor marker, then the registry default. The selected canonical root is fixed for the process lifetime. Example:
 
 ```sh
