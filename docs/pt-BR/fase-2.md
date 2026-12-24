@@ -89,3 +89,7 @@ Busca, índice FTS5 de produto e `index rebuild` (Fase 3); MCP (Fase 4); importa
 A CI do GitHub Actions continua pausada por decisão do Marcelo. Os workflows do repositório permanecem exclusivamente manuais (`workflow_dispatch`); nenhum workflow foi disparado durante este trabalho ou sua integração.
 
 **A Fase 2 está encerrada. A Fase 3 não começou e depende de autorização explícita e separada do Marcelo.**
+
+## Decisão de plataformas vigente (2026-12-24)
+
+Este relatório histórico registra o cronograma de plataformas válido quando a fase foi concluída. A ADR 0008 substitui aquele cronograma: o beta privado atual é somente Linux. Windows e macOS continuam como alvos internos de longo prazo, e os requisitos de portabilidade permanecem obrigatórios, mas não existe promessa de suporte atual ou iminente aos usuários. A prova multiplataforma e os binários ficam adiados até o Marcelo aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. A matriz completa exige autorização explícita do dono.
