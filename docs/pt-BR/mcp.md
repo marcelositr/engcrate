@@ -1,6 +1,6 @@
 # Servidor MCP do Engcrate
 
-Estado: implementação e revisão técnica da Fase 4 concluídas; aprovação do dono e integração pendentes. O servidor é local, somente stdio e somente leitura.
+Estado: Fase 4 aprovada e integrada à `main` pelo PR #6. O servidor é local, somente stdio e somente leitura.
 
 ## Protocolo e processo
 
