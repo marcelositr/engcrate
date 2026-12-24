@@ -1,6 +1,6 @@
 # Phase 4 report: read-only MCP server
 
-Status: implementation and technical review complete; owner approval and integration remain pending.
+Status: APPROVED BY MUÇARELO AND OWNER; integrated into `main` by PR #6, merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`.
 
 - Branch: `phase-4-mcp-readonly`
 - Reviewed implementation head: `b1c595aa0a8311f7f8166328dca1ed90740d5411`
@@ -85,4 +85,8 @@ These are local Linux release-build measurements. No MCP-specific latency benchm
 
 ## Acceptance state
 
-Implementation, Linux tests, release build, and documentation are complete for the reviewed branch. The phase is **not yet formally approved or integrated into `main`**. No PR, merge, CI run, or Phase 5 work is authorized by this report.
+Implementation, Linux tests, release build, and documentation are complete for the reviewed branch. The phase was subsequently approved by Muçarelo and Marcelo and integrated into `main` through PR #6. No CI workflow was run. Phase 5 is now separately authorized under the Linux-only private-beta brief.
+
+## Superseding platform decision (2026-12-24)
+
+This historical report records the platform schedule that applied when the phase was completed. ADR 0008 supersedes that schedule: the current private beta is Linux-only. Windows and macOS remain internal long-term product targets, and portability requirements remain mandatory, but no current or imminent support is promised to users. Cross-platform proof and binaries are deferred until the owner approves real-world Linux use and later decides to make the repository public. A complete matrix requires explicit owner authorization.
