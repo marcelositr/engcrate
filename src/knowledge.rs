@@ -179,6 +179,13 @@ fn read_project_state_with_limit(root: &Path, project: &str, maximum: u64) -> Re
     valid_slug(project, "project")?;
     let project_dir = resolve_project_directory(root, project)?;
     let state_path = project_dir.join("state.md");
+    let canonical_root = canonical_root(root)?;
+    let canonical_state = state_path
+        .canonicalize()
+        .map_err(|error| format!("project state is unavailable: {error}"))?;
+    if !canonical_state.starts_with(&canonical_root) {
+        return Err("project state resolves outside the active instance".to_string());
+    }
     let state_metadata = fs::symlink_metadata(&state_path)
         .map_err(|error| format!("project state is unavailable: {error}"))?;
     if state_metadata.file_type().is_symlink() || !state_metadata.is_file() {
