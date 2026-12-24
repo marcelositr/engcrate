@@ -8,6 +8,8 @@ O Engcrate implementa a versão MCP `2026-07-28`. É o modelo stateless atual: c
 
 O cliente inicia `engcrate mcp` como subprocesso. As mensagens MCP são JSON-RPC delimitado por linhas em stdin/stdout. stdout contém somente mensagens do protocolo. Diagnósticos, se houver, vão para stderr. O servidor não abre socket, listener HTTP, porta nem conexão de rede.
 
+As respostas bem-sucedidas incluem `resultType: "complete"` e identificam o servidor em `_meta["io.modelcontextprotocol/serverInfo"]`; `server/discover` anuncia `supportedVersions` e as capacidades. Os IDs de requisição JSON-RPC precisam ser strings ou inteiros; IDs numéricos fracionários são rejeitados com `-32600`. Uma versão de protocolo não suportada é rejeitada com `-32022`, incluindo `error.data.supported` e `error.data.requested` para permitir a seleção de versão.
+
 O processo resolve exatamente uma instância ativa na inicialização, usando a mesma precedência da CLI: `--instance` explícito, `ENGCRATE_INSTANCE`, marcador ancestral mais próximo e, por último, padrão do registro. A raiz canônica selecionada permanece fixa durante toda a vida do processo.
 
 ```sh
