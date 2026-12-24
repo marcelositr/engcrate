@@ -395,6 +395,17 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
             Ok(_) => continue,
             Err(_) => continue,
         };
+        let relative = match canonical.strip_prefix(&canonical_root) {
+            Ok(relative) if is_managed_note_path(relative) => relative,
+            _ => continue,
+        };
+        let parts: Vec<&str> = relative.components().filter_map(|component| match component {
+            Component::Normal(value) => value.to_str(),
+            _ => None,
+        }).collect();
+        if parts.len() != 2 || parts.first() != Some(&"inbox") {
+            continue;
+        }
         candidates.push(canonical);
     }
     let mut captures = Vec::new();
@@ -417,16 +428,6 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
             continue;
         }
         let relative_path = path.strip_prefix(&canonical_root).map_err(|_| "capture escaped active instance".to_string())?;
-        if !is_managed_note_path(relative_path) {
-            continue;
-        }
-        let parts: Vec<&str> = relative_path.components().filter_map(|component| match component {
-            Component::Normal(value) => value.to_str(),
-            _ => None,
-        }).collect();
-        if parts.len() != 2 || parts.first() != Some(&"inbox") {
-            continue;
-        }
         let relative = relative_path.to_string_lossy().replace('\\', "/");
         let snippet: String = parsed.body.chars().take(500).collect();
         captures.push(json!({
