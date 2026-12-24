@@ -1,6 +1,6 @@
 # Servidor MCP do Engcrate
 
-Estado: implementação da Fase 4. O servidor é local, somente stdio e somente leitura.
+Estado: implementação da Fase 4 concluída; auditoria final e aprovação do dono pendentes. O servidor é local, somente stdio e somente leitura.
 
 ## Protocolo e processo
 
@@ -39,7 +39,7 @@ O cliente precisa suportar MCP `2026-07-28`. Clientes antigos que enviam somente
 
 ## Ferramentas expostas
 
-Exatamente estas oito ferramentas são anunciadas, nesta ordem:
+Exatamente estas oito ferramentas são anunciadas, nesta ordem. Todas recebem as anotações `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true` e `openWorldHint=false`. Essas anotações são dicas para o cliente, não controles de segurança; a garantia efetiva vem da implementação sem handlers de escrita, rede ou shell.
 
 | Ferramenta | Argumentos | Comportamento |
 |---|---|---|
