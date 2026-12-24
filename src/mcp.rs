@@ -366,7 +366,10 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
         ));
     }
     let id = match request.get("id") {
-        Some(Value::String(_) | Value::Number(_)) => request["id"].clone(),
+        Some(Value::String(_)) => request["id"].clone(),
+        Some(Value::Number(number)) if number.is_i64() || number.is_u64() => {
+            request["id"].clone()
+        }
         None if request.get("method").and_then(Value::as_str).is_some() => return None,
         None => {
             return Some(error_response(
@@ -380,7 +383,7 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
             return Some(error_response(
                 Value::Null,
                 -32600,
-                "request id must be a string or number",
+                "request id must be a string or integer",
                 None,
             ))
         }
@@ -607,6 +610,27 @@ mod tests {
             "io.modelcontextprotocol/clientCapabilities":{}
         }}))
         .is_err());
+    }
+
+    #[test]
+    fn rejects_non_integer_request_ids() {
+        let request = json!({
+            "jsonrpc":"2.0",
+            "id":1.5,
+            "method":"tools/list",
+            "params":{"_meta":{
+                "io.modelcontextprotocol/protocolVersion":PROTOCOL_VERSION,
+                "io.modelcontextprotocol/clientCapabilities":{}
+            }}
+        });
+
+        let response = handle_request(Path::new("."), request).unwrap();
+
+        assert_eq!(response["error"]["code"], -32600);
+        assert_eq!(
+            response["error"]["message"],
+            "request id must be a string or integer"
+        );
     }
 
     #[test]
