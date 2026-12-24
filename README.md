@@ -8,7 +8,7 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 **Phase 3 was merged into `main` by PR #5**, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. The derived SQLite FTS5 index and `search` / `index rebuild` commands are part of `main`. Markdown remains the only source of truth; the index is disposable and lives at `.engcrate/index.sqlite`.
 
-**Phase 4 is authorized and under implementation** on `phase-4-mcp-readonly`. Its scope is a local stdio MCP server with exactly eight read-only tools. CI remains paused.
+**Phase 4 implementation is complete on `phase-4-mcp-readonly` and is undergoing final audit; it is not yet approved or integrated.** Its scope is a local stdio MCP server with exactly eight read-only tools. CI remains paused.
 
 ### CLI commands
 
@@ -33,10 +33,10 @@ Phase 2 has local Linux evidence: 32 tests passed. Phase 3 local Linux evidence 
 
 ### Work scheduled for later phases
 
-- Phase 4: local read-only MCP server over stdio (implementation in progress).
+- Phase 4: local read-only MCP server over stdio (implementation complete; final audit and owner approval pending).
 - Later phases: import/export, upgrade and other explicitly scheduled work.
 
-**Phase 4 is underway under Marcelo's explicit authorization. No Phase 5 work is authorized.**
+**Phase 4 remains under Marcelo's explicit authorization and awaits final audit and owner approval. No Phase 5 work is authorized.**
 
 ## Reports and specifications
 
