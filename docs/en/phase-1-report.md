@@ -146,3 +146,7 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 Draft PR #2: https://github.com/marcelositr/engcrate/pull/2
 
 Muçarelo approved Phase 1 against implementation head `d0aa701` using source review and the user's real Linux proof. Phase 1 is closed. Keep PR #2 unmerged unless the repository owner explicitly authorizes the merge. Windows/macOS evidence is explicitly deferred to one complete matrix run before beta. Phase 2 has not started and requires the owner's explicit authorization.
+
+## Superseding platform decision (2026-12-24)
+
+This historical report records the platform schedule that applied when the phase was completed. ADR 0008 supersedes that schedule: the current private beta is Linux-only. Windows and macOS remain internal long-term product targets, and portability requirements remain mandatory, but no current or imminent support is promised to users. Cross-platform proof and binaries are deferred until the owner approves real-world Linux use and later decides to make the repository public. A complete matrix requires explicit owner authorization.
