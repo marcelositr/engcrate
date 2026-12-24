@@ -3,7 +3,7 @@
 Estado: implementação e revisão técnica concluídas; aprovação do dono e integração continuam pendentes.
 
 - Branch: `phase-4-mcp-readonly`
-- HEAD revisado: `b1c595aa0a8311f7f8166328dca1ed90740d5411`
+- HEAD da implementação revisada: `b1c595aa0a8311f7f8166328dca1ed90740d5411`
 - Base: merge da Fase 3 `3d15fb310316a5c80653df12830c8ea4879e98cc`
 - Escopo: uma instância ativa, transporte local stdio e exatamente oito ferramentas somente leitura.
 
