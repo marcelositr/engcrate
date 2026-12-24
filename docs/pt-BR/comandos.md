@@ -1,6 +1,6 @@
-# Comandos implementados nas Fases 1, 2 e 3
+# Contrato dos comandos da CLI
 
-Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca e índice derivado foram integrados na Fase 3. O comando MCP da Fase 4 está implementado na branch atual.
+Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca e índice derivado da Fase 3 e servidor MCP somente leitura da Fase 4 estão integrados à `main`. A preparação e validação do beta privado atual são somente Linux; a CI permanece pausada.
 
 ## Comandos
 
@@ -78,5 +78,5 @@ O benchmark cria 10 mil capturas Markdown fictícias, mede a geração do corpus
 
 ## Comandos previstos para fases posteriores
 
-- `mcp`: servidor local stdio somente leitura, implementado na branch da Fase 4. Veja o [contrato MCP](mcp.md).
+- `mcp`: servidor local stdio somente leitura, integrado à `main` na Fase 4. Veja o [contrato MCP](mcp.md).
 - `import`, `export` e `upgrade`: fases posteriores, ainda não implementadas.
