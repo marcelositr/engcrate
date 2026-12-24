@@ -412,14 +412,13 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
     let mut total = 0u64;
     for path in candidates {
         let length = fs::metadata(&path).map_err(|error| format!("cannot inspect capture size: {error}"))?.len();
-        if length > MAX_NOTE_BYTES {
-            return Err("a capture exceeds the 64 KiB per-note MCP read limit".to_string());
+        let remaining = MAX_RECENT_CAPTURE_BYTES.saturating_sub(total);
+        let read_limit = MAX_NOTE_BYTES.min(remaining);
+        if length > read_limit {
+            return Err("recent captures exceed the 2 MiB total or 64 KiB per-note MCP read budget".to_string());
         }
-        total = total.saturating_add(length);
-        if total > MAX_RECENT_CAPTURE_BYTES {
-            return Err("recent captures exceed the 2 MiB MCP read budget".to_string());
-        }
-        let text = read_bounded(&path, MAX_NOTE_BYTES)?;
+        let text = read_bounded(&path, read_limit)?;
+        total = total.saturating_add(text.len() as u64);
         let parsed = match parse_frontmatter(&text, &path) {
             Ok(parsed) => parsed,
             Err(_) => continue,
