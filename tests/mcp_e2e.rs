@@ -474,3 +474,38 @@ fn an_invalid_explicit_instance_fails_closed_without_registry_or_environment_fal
     assert!(output.stdout.is_empty(), "startup errors must not write to MCP stdout");
     assert!(!output.stderr.is_empty(), "startup diagnostics belong on stderr");
 }
+
+
+#[test]
+fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
+    let temp = fixture();
+    let root = temp.path();
+    for index in 0..60 {
+        write_note(
+            &root.join(format!("inbox/result-{index:02}.md")),
+            "capture",
+            &format!("Result {index}"),
+            None,
+            None,
+            "sharedterm appears in this fictional capture.",
+        );
+        fs::create_dir_all(root.join(format!("projects/extra-{index:02}"))).unwrap();
+        fs::write(
+            root.join(format!("projects/demo/decisions/result-{index:02}.md")),
+            "fixture only",
+        ).unwrap();
+    }
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "search_notes", json!({"query":"sharedterm","limit":20})),
+            call(2, "list_projects", json!({})),
+            call(3, "list_decisions", json!({"project":"demo"})),
+            call(4, "recent_captures", json!({"limit":50})),
+        ],
+    );
+    assert_eq!(tool_data(&responses[0])["results"].as_array().unwrap().len(), 20);
+    assert_eq!(tool_data(&responses[1])["projects"].as_array().unwrap().len(), 50);
+    assert_eq!(tool_data(&responses[2])["decisions"].as_array().unwrap().len(), 50);
+    assert_eq!(tool_data(&responses[3])["captures"].as_array().unwrap().len(), 50);
+}
