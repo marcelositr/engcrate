@@ -4,11 +4,9 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 ## Project status
 
-**Phases 0, 1, 2 and 3 are approved and integrated in `main`.** The specification, schemas, instance template, Rust core, complete CLI and FTS5 search are approved.
+**Phases 0 through 4 are approved and integrated in `main`.** Phase 4 was merged by PR #6 in merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. The local read-only MCP server over stdio and its eight read-only tools are part of the current product.
 
-**Phase 3 was merged into `main` by PR #5**, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. The derived SQLite FTS5 index and `search` / `index rebuild` commands are part of `main`. Markdown remains the only source of truth; the index is disposable and lives at `.engcrate/index.sqlite`.
-
-**Phase 4 implementation and technical review are complete on `phase-4-mcp-readonly`; owner approval and integration are pending.** Its scope is a local stdio MCP server with exactly eight read-only tools. CI remains paused.
+**Current release stage: private Linux beta preparation (Phase 5).** The repository remains private. Linux is the only platform currently offered and validated for this beta. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
 
 ### CLI commands
 
@@ -29,14 +27,14 @@ Additional commands integrated from Phase 3:
 
 GitHub Actions CI is **paused by Marcelo's explicit decision**. Workflows remain manual-only (`workflow_dispatch`); this branch does not authorize or trigger a workflow run.
 
-Phase 2 has local Linux evidence: 32 tests passed. Phase 3 local Linux evidence is recorded in the Phase 3 reports: 45 non-ignored tests passed, recall@10 was 18/18, and the latest 10,000-note Release benchmark measured p50 202.94 ms / p95 218.33 ms across nine CLI invocations. These are local measurements, not CI results. Windows and macOS proof for the production SQLite binding is deferred until before the beta, when one complete cross-platform matrix can be run by explicit authorization. Approval of earlier phases does not imply cross-platform validation of the new SQLite binding.
+Linux test and benchmark evidence for Phases 2 through 4 is recorded in the phase reports. These are owner-run local results, not CI results. No Windows or macOS validation is claimed. Cross-platform proof is deferred until after the owner has approved real-world Linux use and later decides to make the repository public; a complete matrix and platform binaries belong to that later release stage and require explicit authorization.
 
 ### Work scheduled for later phases
 
-- Phase 4: local read-only MCP server over stdio (implementation and technical review complete; owner approval pending).
-- Later phases: import/export, upgrade and other explicitly scheduled work.
+- Phase 5: private Linux beta preparation and real-world owner use.
+- Later phase: import/export, upgrade and other explicitly scheduled 1.0 work.
 
-**Phase 4 remains under Marcelo's explicit authorization and awaits owner approval. No Phase 5 work is authorized.**
+The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 
 ## Reports and specifications
 
