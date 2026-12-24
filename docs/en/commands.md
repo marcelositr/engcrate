@@ -1,6 +1,6 @@
 # CLI command contract
 
-This document records the implemented CLI command syntax and stable human/JSON output contracts. Search and the derived index are integrated from Phase 3. The Phase 4 MCP command is implemented on the current phase branch.
+This document records the implemented CLI command syntax and stable human/JSON output contracts. Search and the derived index are integrated from Phase 3. The local read-only MCP command from Phase 4 is integrated in `main`. The current private beta preparation and owner validation are Linux-only; CI remains paused.
 
 ## Implemented commands
 
