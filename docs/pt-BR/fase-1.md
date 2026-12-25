@@ -1,6 +1,6 @@
 # Fase 1 — template e núcleo
 
-**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. Todos os commits adicionados depois do head de código auditado alteram somente a documentação; nenhum modifica o código do produto. A validação Windows/macOS foi inicialmente programada para uma matriz pré-beta e posteriormente adiada pela ADR 0008. O PR #2 foi integrado à `main` em 23/12/2026 pelo merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
+**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. No encerramento da Fase 1, os commits adicionados depois do head de código auditado alteravam somente a documentação; nenhum modificava o código do produto. A validação Windows/macOS foi inicialmente programada para uma matriz pré-beta e posteriormente adiada pela ADR 0008. O PR #2 foi integrado à `main` em 23/12/2026 pelo merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
 
 **Decisão sobre validação multiplataforma (decisão do responsável, 23/12/2026):** a prova de Windows e macOS foi adiada intencionalmente até o fim do ciclo de desenvolvimento, antes do beta, quando será executada uma única matriz completa Linux/macOS/Windows, somente após pedido explícito. A auditoria da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real de execução local em Linux feita pelo usuário, registrada abaixo. A ausência de uma execução de CI **não** representa aprovação em Windows, macOS ou nas três plataformas. Windows/macOS continuam sem validação; esse risco foi assumido expressamente pelo responsável, sem alegação de compatibilidade comprovada.
 
@@ -20,7 +20,7 @@ O Muçarelo revisou o head de implementação `d0aa701` junto com a prova local 
 
 Uma observação não bloqueadora sobre dependências foi registrada para revisão posterior: naquele momento, `tempfile` era dependência de produção com justificativa identificada apenas parcialmente. Na Fase 5, seu uso foi rastreado a dois fluxos de runtime em produção e a dependência foi mantida; o footprint do `jsonschema` e o inventário resolvido de dependências/licenças também foram revisados. Consulte a [revisão de dependências da Fase 5](revisao-dependencias.md).
 
-O head de código auditado foi `d0aa701`. Na finalização original deste relatório, o head da branch era `4bf9cfd3224355d0c579625b41f116edffa2ba56`. Todos os commits posteriores ao head de código auditado alteraram somente a documentação. Nenhum código do produto mudou depois da auditoria.
+O head de código auditado foi `d0aa701`. Na finalização original deste relatório, o head da branch era `4bf9cfd3224355d0c579625b41f116edffa2ba56`. Na finalização original da Fase 1, todos os commits posteriores ao head de código auditado alteravam somente a documentação. Nenhum código do produto mudou depois da auditoria.
 
 ## Entregas no branch
 
@@ -74,7 +74,7 @@ O teste E2E cria uma instância e configuração temporárias isoladas. Ele perc
 - `scripts/validate_phase0.py`: aprovado com as dependências fixadas em `requirements-phase0.txt`; validou 8 fixtures Markdown, metadata da instância, registry e 2 links Markdown relativos.
 - O binário instalado respondeu a `engcrate --help` e exibiu a interface de comandos documentada.
 - `git diff --check`: aprovado. A árvore de trabalho local continha somente alterações de formatação do rustfmt em `src/lib.rs` e `src/main.rs`; o diff não continha mudanças semânticas no código.
-- O Cargo gerou `Cargo.lock` localmente, ainda não versionado. Ele não foi commitado no branch. A evidência registra, portanto, a resolução de dependências usada nessa execução local, não um lockfile versionado.
+- Na Fase 1, o Cargo gerou `Cargo.lock` localmente, ainda não versionado naquele branch. A evidência registra a resolução de dependências usada naquela execução local, não um lockfile versionado. O lockfile foi incluído em uma fase posterior.
 - Nenhum workflow foi disparado. Esta é evidência Linux; não valida Windows nem macOS.
 
 Resultados históricos de CI (mantidos como histórico; para Linux, o resultado local acima é mais recente):
@@ -116,7 +116,7 @@ O MSRV declarado é Rust 1.88 porque a versão resolvida de `time 0.3.55` exige 
 - `time`: datas UTC RFC3339, MIT OR Apache-2.0.
 - `tempfile`: temporários seguros e persistência atômica, MIT OR Apache-2.0.
 
-Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são compatíveis com MIT. A auditoria das dependências transitivas ainda não foi gerada porque o `Cargo.lock` ainda não foi commitado no branch.
+Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são compatíveis com MIT. No encerramento da Fase 1, a auditoria das dependências transitivas ainda não havia sido gerada porque o `Cargo.lock` não estava commitado. Na Fase 5, o lockfile foi versionado e o inventário resolvido de pacotes/licenças foi gerado; consulte a [revisão de dependências da Fase 5](revisao-dependencias.md).
 
 ## Decisões e limitações
 
@@ -130,7 +130,7 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 
 ## Riscos e limitações
 
-1. **Nota de reprodutibilidade das dependências:** `Cargo.lock` continua sem versionamento e fora do branch. A evidência local bem-sucedida usou o lockfile gerado no Chromebook. A decisão de versionar o lockfile do aplicativo binário deve ser tratada separadamente antes do merge. Isso não invalida a execução registrada, mas um lockfile commitado tornaria a resolução de dependências reproduzível.
+1. **Nota de reprodutibilidade das dependências:** No encerramento da Fase 1, `Cargo.lock` ainda não estava versionado naquele branch. A evidência local bem-sucedida usou o lockfile gerado no Chromebook. Essa lacuna histórica de reprodutibilidade foi resolvida em uma fase posterior com o versionamento do lockfile do aplicativo; a revisão de dependências da Fase 5 registra o inventário atual.
 2. **Revisão não bloqueadora antes do beta:** reavaliar `tempfile` (dependência de produção com justificativa parcial pelo fluxo de captura com editor) e o peso de `jsonschema`, conforme observação do Muçarelo. Não bloqueia a Fase 1.
 2. **Risco multiplataforma assumido pelo responsável:** Windows e macOS não serão validados durante esta fase. Uma única matriz completa das três plataformas ocorrerá antes do beta, mediante pedido explícito. Ausência de CI não significa aprovação nesses sistemas.
 3. Persistem sem verificação multiplataforma as diferenças de escrita atômica, diretórios do registry, caminhos, symlinks e inicialização do editor. O risco foi aceito para a fase atual, e a matriz foi adiada para a etapa pré-beta.
