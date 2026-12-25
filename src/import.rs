@@ -907,7 +907,7 @@ fn rewrite_attachment_links(
     current_target: &Path,
     map: &HashMap<PathBuf, PathBuf>,
 ) -> (String, usize) {
-    let (markdown_rewritten, unresolved) =
+    let (markdown_rewritten, mut unresolved) =
         rewrite_markdown_attachment_links(body, current_source, current_target, map);
     let body = markdown_rewritten.as_str();
     let mut text = String::new();
@@ -944,6 +944,7 @@ fn rewrite_attachment_links(
             text.push_str(&link);
             text.push(')')
         } else {
+            unresolved += 1;
             text.push_str(&body[start..end + 2])
         }
         at = end + 2;
@@ -1383,6 +1384,20 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unresolved_embedded_attachment_is_reported_and_preserved() {
+        let map = HashMap::new();
+        let (rewritten, unresolved) = rewrite_attachment_links(
+            "Before ![[missing-image.png]] after",
+            Path::new("notes/current.md"),
+            Path::new("reference/current.md"),
+            &map,
+        );
+
+        assert_eq!(rewritten, "Before ![[missing-image.png]] after");
+        assert_eq!(unresolved, 1);
+    }
+
     #[test]
     fn attachment_content_allowlist() {
         assert_eq!(sniff(b"\xff\xd8\xffx").unwrap().1, "jpg");
