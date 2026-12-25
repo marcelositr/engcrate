@@ -72,7 +72,7 @@ engcrate doctor
 
 The first search creates or updates the derived FTS5 index under `.engcrate/`. Markdown remains the source of truth. The index can be rebuilt; it is not a substitute for notes or Git history.
 
-If `doctor` reports that the local instance registry is corrupt, validate an existing instance directory and run `engcrate instance recover /absolute/path/to/Engcrate`. The command preserves the corrupt registry in a uniquely named backup and makes that instance the active registered instance. Register any other instances again individually with `engcrate instance register <PATH>`. Recovery refuses a missing or already-valid registry. If filesystem permissions prevent reading the registry bytes, restore read access first; the command leaves the file untouched.
+If `doctor` reports that the local instance registry is corrupt, validate an existing instance directory and run `engcrate instance recover /absolute/path/to/Engcrate`. The command preserves the corrupt registry byte-for-byte in a uniquely named backup and replaces it with a valid registry containing that instance as its sole entry and active instance. Register any other instances again individually with `engcrate instance register <PATH>`. Recovery refuses a missing or already-valid registry. If filesystem permissions prevent reading the registry bytes, restore read access first; the command leaves the file untouched.
 
 ## 7. Connect an MCP client
 
