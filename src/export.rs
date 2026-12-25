@@ -525,6 +525,34 @@ mod tests {
     }
 
     #[test]
+    fn apply_preserves_relative_markdown_links_and_their_targets() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let destination = temporary.path().join("export");
+        instance(&root);
+
+        let note = b"---\\ntitle: Linked note\\n---\\n\\nSee [project state](../projects/demo/state.md).\\n";
+        let target = b"# Project state\\n\\nPreserved target.\\n";
+        fs::write(root.join("inbox/linked.md"), note).unwrap();
+        fs::create_dir_all(root.join("projects/demo")).unwrap();
+        fs::write(root.join("projects/demo/state.md"), target).unwrap();
+
+        let report = export_path(&root, &destination, true).unwrap();
+
+        assert!(report.applied);
+        assert_eq!(
+            fs::read(destination.join("inbox/linked.md")).unwrap(),
+            note
+        );
+        assert_eq!(
+            fs::read(destination.join("projects/demo/state.md")).unwrap(),
+            target
+        );
+        let exported_note = fs::read_to_string(destination.join("inbox/linked.md")).unwrap();
+        assert!(exported_note.contains("[project state](../projects/demo/state.md)"));
+    }
+
+    #[test]
     fn apply_publishes_into_an_existing_empty_destination() {
         let temporary = tempdir().unwrap();
         let root = temporary.path().join("instance");
