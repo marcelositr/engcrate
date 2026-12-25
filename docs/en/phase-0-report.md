@@ -9,7 +9,7 @@ Status: approved in Muçarelo's audit and integrated into main. PR #1 was merged
 - Six ADRs and a threat model.
 - Disposable Rust/SQLite FTS5 spike and GitHub Actions matrix for Linux, macOS and Windows.
 - CI validator for schemas, frontmatter, fixture coverage, registry consistency and relative Markdown links.
-- Portuguese overview and specification summary. The Portuguese documentation is not a complete translation of every normative document; see the explicit pre-beta translation list below.
+- Portuguese overview and specification summary at the Phase 0 baseline. The full normative translation had not yet been completed at that time; the historical list and its Phase 5 completion status are recorded below.
 
 ## Closed product decisions recorded in this revision
 
@@ -20,7 +20,7 @@ Capture is an unclassified, under-one-minute flow. The user types only the note 
 Each root contains `.engcrate/instance.json`; the marker's location defines the root and the marker carries UUID identity without an absolute path. The machine-local registry lives outside the vault and Git. Platform paths, registry schema, instance registration/list/use/current commands, and deterministic discovery precedence are normative in `docs/en/specification.md` and `docs/en/commands.md`. The schema and fictitious registry fixture are validated by the Phase 0 validator.
 
 ## Portuguese documentation coverage at Phase 0
-The following Portuguese documents were available at the Phase 0 baseline: `docs/pt-BR/README.md`, `especificacao.md`, `decisoes.md` and `fase-0.md`. They provide an overview and a specification summary, not a full translation. These normative documents remain English-only and must be translated and reviewed before beta:
+The following Portuguese documents were available at the Phase 0 baseline: `docs/pt-BR/README.md`, `especificacao.md`, `decisoes.md` and `fase-0.md`. They provide an overview and a specification summary, not a full translation. These normative documents were English-only at the Phase 0 baseline and were the translation worklist for later phases:
 - `docs/en/format.md`
 - `docs/en/commands.md`
 - `docs/en/mcp-contract.md`
