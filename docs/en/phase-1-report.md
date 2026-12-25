@@ -1,6 +1,6 @@
 # Phase 1 report
 
-**Status: APPROVED BY MUÇARELO; PHASE 1 CLOSED.** The audit approved the implementation at code head `d0aa701` together with the user's real Linux proof. All commits added after the audited code head update documentation only; none changes product code. Windows/macOS validation was initially scheduled for a pre-beta matrix and was later deferred by ADR 0008. PR #2 was subsequently merged into `main` on 2026-12-23 with merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
+**Status: APPROVED BY MUÇARELO; PHASE 1 CLOSED.** The audit approved the implementation at code head `d0aa701` together with the user's real Linux proof. At Phase 1 closure, commits added after the audited code head updated documentation only; none changed product code. Windows/macOS validation was initially scheduled for a pre-beta matrix and was later deferred by ADR 0008. PR #2 was subsequently merged into `main` on 2026-12-23 with merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
 
 **Platform-validation decision (owner-directed, 2026-12-23):** Windows and macOS proof is intentionally deferred until the end of the development cycle, before beta, when one complete Linux/macOS/Windows matrix will be run after an explicit request. The Phase 1 audit evidence now includes source review, the authored tests, and the user's real local Linux proof recorded below. The absence of a current CI run is **not** approval on Windows, macOS, or all three platforms. Windows/macOS remain unverified; this is a risk explicitly accepted by the repository owner, not a portability claim.
 
@@ -81,8 +81,8 @@ Earlier CI results (historical; superseded for Linux test status by the local ru
 - [Run #66](https://github.com/marcelositr/engcrate/actions/runs/51399451978) was an earlier rustfmt-only failure. Its formatting differences were applied and the strict check subsequently passed in run #119.
 - [Run #119](https://github.com/marcelositr/engcrate/actions/runs/51401856373): Ubuntu and Windows passed rustfmt and compiled the Rust test targets. Nine library unit tests passed on Ubuntu and eight on Windows (the symlink-specific test is Unix-only). The CLI E2E target ran three tests on each platform: two passed and one failed because the test selected `inbox/.gitkeep` instead of a Markdown capture. The test was corrected to select only `.md` files.
 - Run #119 did not reach release build, `cargo install`, installed-binary acceptance or Phase 0 Python revalidation. The macOS job failed without logs.
-- [Run #148](https://github.com/marcelositr/engcrate/actions/runs/51403160445), which included the editor implementation, failed without job logs or step output. The current branch head has no completed CI run.
-- The [Ubuntu evidence artifact](https://github.com/marcelositr/engcrate/actions/runs/51401856373/artifacts/17690409616) contains the generated `Cargo.lock` and test output. The lockfile has not been committed to the branch.
+- [Run #148](https://github.com/marcelositr/engcrate/actions/runs/51403160445), which included the editor implementation, failed without job logs or step output. At that historical point, the branch head had no completed CI run.
+- The [Ubuntu evidence artifact](https://github.com/marcelositr/engcrate/actions/runs/51401856373/artifacts/17690409616) contains the generated `Cargo.lock` and test output. At Phase 1 closure, the lockfile had not yet been committed to the branch; it was added in a later phase.
 - The complete local Linux test suite, optimized release-profile installation and installed-binary help smoke are now recorded above. No three-platform pass is claimed. Both workflows contain only workflow_dispatch; push and pull-request events do not launch jobs. No workflow run is authorized unless the owner explicitly requests it.
 - Later attempts (#174 and #180) were blocked before any runner started. GitHub's annotation reported recent account-payment failures or a spending-limit issue; those attempts produced no test evidence and are not code failures or passes.
 - Phase 0 validation evidence remains valid only for Phase 0: [run #23](https://github.com/marcelositr/engcrate/actions/runs/51395675021). It is not evidence that the Phase 1 Rust code passes.
@@ -117,7 +117,7 @@ Earlier CI results (historical; superseded for Linux test status by the local ru
 - `tempfile`: secure same-directory temporary files and atomic persistence; MIT OR Apache-2.0.
 - No dependency from the FTS5 spike is reused.
 
-The direct dependency licenses are MIT-compatible. The transitive license/security inventory has not yet been generated because no Cargo.lock is versioned.
+The direct dependency licenses are MIT-compatible. At Phase 1 closure, the transitive license/security inventory had not yet been generated because Cargo.lock was not versioned. Phase 5 later committed the lockfile and generated the resolved package/license inventory; see [the Phase 5 dependency review](dependency-review.md).
 
 ## Decisions made within the approved contract
 
@@ -131,7 +131,7 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 
 ## Risks and limitations
 
-- **Dependency reproducibility note:** `Cargo.lock` remains untracked and is not part of the branch. The successful local evidence used the Chromebook's generated lockfile; decide separately whether the binary application should version its lockfile before merge. This does not invalidate the recorded test run, but a committed lockfile would make dependency resolution reproducible.
+- **Dependency reproducibility note:** At Phase 1 closure, `Cargo.lock` was untracked and not part of that branch. The successful local evidence used the Chromebook's generated lockfile. This historical reproducibility gap was resolved in a later phase by committing the application lockfile; Phase 5 records the current dependency inventory.
 - **Non-blocking pre-beta dependency review:** revisit `tempfile` (production dependency with partial justification through the editor capture flow) and the footprint of `jsonschema`, as noted by Muçarelo. This is not a Phase 1 blocker.
 - **Owner-accepted platform risk:** Windows and macOS are intentionally unverified during Phase 1. One complete three-platform matrix run is deferred until immediately before beta and requires an explicit request. The absence of CI is not approval on those platforms.
 - The current development baseline must follow the portability requirements above: standard-library path APIs, no assumed Unix separator or permission model, no assumed shell behavior, and narrow platform-specific adaptations.
