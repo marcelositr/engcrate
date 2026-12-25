@@ -1545,3 +1545,127 @@ fn instance_recover_accepts_semantically_invalid_registry() {
         registry["instances"][0]["instance_id"]
     );
 }
+
+
+#[test]
+fn export_cli_defaults_to_dry_run_and_apply_publishes_exact_files() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let destination = temporary.path().join("exported");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let note_bytes = b"---\ntitle: Exported note\n---\n\nExact source bytes.\n";
+    let attachment_bytes = [0, 1, 2, 127, 128, 255];
+    std::fs::write(vault.join("inbox/exported.md"), note_bytes).unwrap();
+    std::fs::write(vault.join("attachments/payload.bin"), attachment_bytes).unwrap();
+
+    let dry_run = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--json"],
+    );
+    assert!(
+        dry_run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dry_run.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&dry_run.stdout).unwrap();
+    assert_eq!(report["dry_run"], true);
+    assert_eq!(report["applied"], false);
+    assert_eq!(report["files"], 5);
+    assert!(!destination.exists());
+    assert_eq!(std::fs::read(vault.join("inbox/exported.md")).unwrap(), note_bytes);
+    assert_eq!(
+        std::fs::read(vault.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+
+    let applied = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply", "--json"],
+    );
+    assert!(
+        applied.status.success(),
+        "{}",
+        String::from_utf8_lossy(&applied.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&applied.stdout).unwrap();
+    assert_eq!(report["dry_run"], false);
+    assert_eq!(report["applied"], true);
+    assert_eq!(
+        std::fs::read(destination.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
+    assert_eq!(
+        std::fs::read(destination.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+    assert_eq!(
+        std::fs::read(vault.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
+    assert_eq!(
+        std::fs::read(vault.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+}
+
+#[test]
+fn export_cli_rejects_non_empty_destination_and_unknown_options() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let destination = temporary.path().join("existing");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(initialized.status.success());
+    std::fs::create_dir(&destination).unwrap();
+    std::fs::write(destination.join("keep.txt"), b"user data").unwrap();
+
+    let collision = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply"],
+    );
+    assert!(!collision.status.success());
+    assert_eq!(
+        std::fs::read(destination.join("keep.txt")).unwrap(),
+        b"user data"
+    );
+
+    let unknown = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--overwrite"],
+    );
+    assert!(!unknown.status.success());
+    assert!(String::from_utf8_lossy(&unknown.stderr).contains("usage: engcrate export"));
+}
