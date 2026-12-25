@@ -77,7 +77,7 @@ São medições locais de build release em Linux. Não foi executado benchmark e
 ## Plataformas, CI e riscos restantes
 
 - Linux foi testado localmente no ambiente Debian do Chromebook do dono.
-- Windows e macOS não foram testados nesta fase; a prova multiplataforma continua pendente antes do beta.
+- Windows e macOS não foram testados nesta fase. Conforme a ADR 0008, a prova multiplataforma fica adiada até depois do uso real aprovado pelo responsável no Linux e da decisão pública futura sobre o repositório.
 - GitHub Actions permaneceu pausada por decisão explícita do dono. Nenhum workflow foi disparado.
 - A conformidade do protocolo é mantida pelo próprio projeto, sem SDK MCP; futuras revisões do protocolo exigem análise deliberada e atualização dos testes.
 - A janela TOCTOU do sistema de arquivos, o limite contra processos locais do mesmo usuário e a possibilidade de exfiltração autorizada pelo cliente continuam sendo riscos residuais.
