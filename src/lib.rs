@@ -517,18 +517,18 @@ fn parse_registry_bytes(bytes: &[u8], path: &Path) -> Result<Registry, String> {
     let mut paths = std::collections::HashSet::new();
     for entry in &registry.instances {
         if !Path::new(&entry.path).is_absolute() {
-            return Err(format!("{}: registry path '{}' is not absolute; re-register the instance from its current location", path.display(), entry.path));
+            return Err(format!("{}: registry path '{}' is not absolute; re-register the instance from its current location or recover it with engcrate instance recover <PATH>", path.display(), entry.path));
         }
         if !ids.insert(entry.instance_id.clone()) {
             return Err(format!(
-                "{}: duplicate instance UUID {}; remove the duplicate registry entry",
+                "{}: duplicate instance UUID {}; remove the duplicate registry entry or recover with engcrate instance recover <PATH>",
                 path.display(),
                 entry.instance_id
             ));
         }
         if !paths.insert(entry.path.clone()) {
             return Err(format!(
-                "{}: duplicate instance path {}; keep only one registry entry",
+                "{}: duplicate instance path {}; keep only one registry entry or recover with engcrate instance recover <PATH>",
                 path.display(),
                 entry.path
             ));
@@ -537,7 +537,7 @@ fn parse_registry_bytes(bytes: &[u8], path: &Path) -> Result<Registry, String> {
     if let Some(active) = &registry.active_instance_id {
         if !ids.contains(active) {
             return Err(format!(
-                "{}: active_instance_id does not exist in instances; select a registered instance",
+                "{}: active_instance_id does not exist in instances; select a registered instance or recover with engcrate instance recover <PATH>",
                 path.display()
             ));
         }
