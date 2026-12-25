@@ -99,7 +99,18 @@ O servidor oferece exatamente oito ferramentas somente leitura: `search_notes`, 
 
 ## 8. Use Git manualmente
 
-A instância é um diretório normal, destinado a ficar em seu próprio repositório Git privado, separado do repositório do produto Engcrate. Crie um repositório privado vazio no host Git escolhido, inicialize o Git dentro do diretório da instância e configure esse repositório privado como remoto. Revise as alterações e faça commit/push manualmente. O Engcrate nunca faz commit ou push automático. Não coloque a instância dentro do checkout do produto.
+A instância é um diretório normal, destinado a ficar em seu próprio repositório Git privado, separado do repositório do produto Engcrate. Crie um repositório privado vazio no host Git escolhido. Dentro do diretório da instância, revise os arquivos gerados e execute a sequência abaixo, substituindo o endereço remoto pelo URL do repositório privado:
+
+    git init
+    git branch -M main
+    git status --short
+    git add .
+    git diff --cached --check
+    git commit -m "Initialize private Engcrate instance"
+    git remote add origin <PRIVATE_REMOTE_URL>
+    git push -u origin main
+
+Essas são operações Git manuais. Revise os arquivos staged antes do commit e confirme que o remoto é privado. O Engcrate nunca faz commit ou push automático. Não coloque a instância dentro do checkout do produto.
 
 Antes de compartilhar ou enviar alterações, inspecione o diff e confirme que o remoto é adequado para conhecimento privado de projetos. Não armazene credenciais nem segredos pessoais não relacionados na instância.
 
