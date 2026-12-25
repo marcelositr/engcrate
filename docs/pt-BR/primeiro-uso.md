@@ -60,7 +60,7 @@ engcrate project status example-project
 engcrate decision new example-project local-cache
 ```
 
-Escreva o corpo da decisão no editor aberto pelo comando. Ele cria uma decisão proposta e recusa sobrescrever um arquivo existente. Registre contexto, escolha e consequências; mudanças futuras devem criar uma nova decisão vinculada, não reescrever o histórico.
+O comando cria uma decisão proposta com as seções Contexto, Decisão e Consequências; ele não abre um editor. Edite o arquivo Markdown gerado depois. O comando recusa sobrescrever um arquivo existente. Mudanças futuras devem criar uma nova decisão vinculada, não reescrever o histórico.
 
 ## 6. Pesquise e valide
 
