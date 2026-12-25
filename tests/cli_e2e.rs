@@ -1842,9 +1842,17 @@ fn content_writes_fail_closed_when_a_future_document_schema_exists() {
         &config,
         &["import", source.to_str().unwrap(), "--apply"],
     );
-    assert!(!applied_import.status.success());
-    assert!(String::from_utf8_lossy(&applied_import.stderr).contains("schema_version"));
-    assert!(!vault.join("reference/imported.md").exists());
+    assert!(
+        applied_import.status.success(),
+        "{}",
+        String::from_utf8_lossy(&applied_import.stderr)
+    );
+    assert!(vault.join("reference/imported.md").exists());
+    assert_eq!(
+        std::fs::read(&document_path).unwrap(),
+        future_document,
+        "import must not modify an existing future-format document"
+    );
 
     let exported = run(
         &bin,
