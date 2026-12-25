@@ -925,7 +925,9 @@ fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_in
     let first = temporary.path().join("first-instance");
     let second = temporary.path().join("second-instance");
     let config = temporary.path().join("config");
-    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
     for instance in [&first, &second] {
         let initialized = run(
@@ -1029,7 +1031,9 @@ fn instance_recover_accepts_schema_invalid_registry() {
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
     let config = temporary.path().join("config");
-    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
     let initialized = run(
         &bin,
         temporary.path(),
@@ -1069,7 +1073,9 @@ fn instance_recover_refuses_valid_registry_and_invalid_instance_without_changes(
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
     let config = temporary.path().join("config");
-    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
     let initialized = run(
         &bin,
         temporary.path(),
@@ -1136,7 +1142,9 @@ fn instance_recover_requires_an_existing_registry_file() {
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
     let config = temporary.path().join("config");
-    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
     let initialized = run(
         &bin,
         temporary.path(),
@@ -1169,7 +1177,9 @@ fn instance_recover_accepts_semantically_invalid_registry() {
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
     let config = temporary.path().join("config");
-    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
     let initialized = run(
         &bin,
         temporary.path(),
