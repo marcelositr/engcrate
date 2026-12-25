@@ -68,6 +68,7 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [Phase 4 report — English](docs/en/phase-4-report.md)
 - [Phase 5 private Linux beta report — English](docs/en/phase-5-report.md)
 - [Relatório da Fase 4 — português](docs/pt-BR/fase-4.md)
+- [Relatório da Fase 5 — português](docs/pt-BR/fase-5.md)
 - [English specification](docs/en/specification.md)
 - [Portuguese overview](docs/pt-BR/README.md)
 - [CLI command contract — English](docs/en/commands.md)
