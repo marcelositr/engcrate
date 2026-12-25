@@ -114,7 +114,7 @@ The instance is a normal directory intended to live in its own private Git repos
 
 These are manual Git actions. Review the staged files before committing and verify that the remote is private. Engcrate never commits or pushes automatically. Do not put the instance inside the product checkout.
 
-Before sharing or pushing, inspect the diff and confirm that the remote is appropriate for private project knowledge. Do not store credentials or unrelated personal secrets in the instance.
+Before sharing or pushing, inspect the diff and confirm that the remote is appropriate for private project knowledge. Do not store credentials or unrelated personal secrets in the instance. For recurring synchronization, multi-machine use, cloning and recovery, see the [Git workflow guide](git-workflow.md).
 
 ## Completion check
 
