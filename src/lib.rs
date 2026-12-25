@@ -1828,6 +1828,22 @@ mod tests {
     }
 
     #[test]
+    fn markdown_target_scanner_ignores_inline_and_fenced_code() {
+        let input = "Code `[inline-fake](missing-inline.pdf)` and [real](docs/real.md)\\n\\
+```md\\n[block-fake](missing-block.pdf)\\n[block-ref]: missing-block-ref.pdf\\n```\\n\\
+~~~text\\n[tilde-fake](missing-tilde.pdf)\\n~~~\\n\\
+[real-ref]: docs/reference.md\\n";
+
+        assert_eq!(
+            markdown_targets(input),
+            vec![
+                ("docs/real.md".to_string(), 1),
+                ("docs/reference.md".to_string(), 9),
+            ]
+        );
+    }
+
+    #[test]
     fn parses_frontmatter_and_preserves_body() {
         let input = "---\nschema_version: 1\ntype: capture\ntitle: Test\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nBody\nSecond line\n";
         let parsed = parse_frontmatter(input, &PathBuf::from("fixture.md")).unwrap();
