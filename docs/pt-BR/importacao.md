@@ -46,7 +46,7 @@ Seguir a [ADR 0010](adr/0010-politica-de-anexos.md): somente JPEG, PNG, GIF, Web
 
 ## Garantias e limites transacionais
 
-Staging e journal permitem rollback e recuperação controlados. A instalação ocorre arquivo por arquivo, sem sobrescrita. Uma atualização de árvore com vários arquivos não é globalmente atômica em Linux, macOS e Windows; a implementação não pode afirmar o contrário. A recuperação remove somente arquivos cujo conteúdo ainda seja igual ao payload preparado e deixa arquivos alterados ou não reconhecidos intactos.
+Staging e journal permitem rollback e recuperação controlados. A instalação ocorre arquivo por arquivo, sem sobrescrita. Uma atualização de árvore com vários arquivos não é globalmente atômica em Linux, macOS e Windows; a implementação não pode afirmar o contrário. O journal registra um destino como instalado somente depois que a gravação sem sobrescrita termina com sucesso. A recuperação considera exclusivamente destinos da lista de instalados e remove um arquivo somente quando seu conteúdo ainda corresponde ao payload preparado; arquivos alterados ou não reconhecidos permanecem intactos. Se o processo ou a máquina parar depois da instalação de um destino, mas antes de registrar essa instalação no journal, a recuperação não consegue provar a propriedade daquele arquivo e deliberadamente o deixa intacto para inspeção manual. Nunca deve presumir que todas as gravações planejadas foram instaladas.
 
 ## Fora do escopo explícito
 
