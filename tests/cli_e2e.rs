@@ -1720,3 +1720,50 @@ fn export_cli_rejects_non_empty_destination_and_unknown_options() {
     assert!(!unknown.status.success());
     assert!(String::from_utf8_lossy(&unknown.stderr).contains("usage: engcrate export"));
 }
+
+#[test]
+fn capture_refuses_unknown_future_instance_format_without_writing() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let marker_path = vault.join(".engcrate/instance.json");
+    let mut marker: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&marker_path).unwrap()).unwrap();
+    marker["format_version"] = serde_json::json!(99);
+    let future_marker = serde_json::to_vec_pretty(&marker).unwrap();
+    std::fs::write(&marker_path, &future_marker).unwrap();
+
+    let capture = run(
+        &bin,
+        &vault,
+        &config,
+        &["capture", "Must not be written"],
+    );
+    assert!(!capture.status.success());
+    assert!(String::from_utf8_lossy(&capture.stderr).contains("format_version"));
+    assert_eq!(std::fs::read(&marker_path).unwrap(), future_marker);
+    assert_eq!(
+        std::fs::read_dir(vault.join("inbox"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .count(),
+        1,
+        "only the original .gitkeep may remain"
+    );
+}
