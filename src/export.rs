@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::{
     fs,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -103,9 +103,6 @@ fn resolve_destination(path: &Path) -> Result<PathBuf, String> {
     let name = path.file_name().ok_or_else(|| {
         format!("{}: destination must name a directory", path.display())
     })?;
-    if path.components().any(|component| !matches!(component, Component::Normal(_) | Component::CurDir | Component::ParentDir | Component::RootDir | Component::Prefix(_))) {
-        return Err("invalid export destination path".to_string());
-    }
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
