@@ -145,6 +145,41 @@ fn tool_is_error(response: &Value) -> bool {
 }
 
 #[test]
+fn recent_captures_sorts_by_absolute_rfc3339_time() {
+    let temp = fixture();
+    let root = temp.path();
+
+    for (name, title, timestamp) in [
+        ("offset-later", "Offset later", "2026-12-25T09:00:00-02:00"),
+        ("utc-middle", "UTC middle", "2026-12-25T10:00:00Z"),
+        ("offset-earlier", "Offset earlier", "2026-12-25T12:00:00+03:00"),
+    ] {
+        let note = format!(
+            "---\nschema_version: 1\ntype: capture\ntitle: \"{title}\"\ncreated_at: \"{timestamp}\"\nupdated_at: \"{timestamp}\"\n---\n\n{title}\n"
+        );
+        fs::write(root.join("inbox").join(format!("{name}.md")), note).unwrap();
+    }
+
+    let responses = run_mcp(root, &[call(1, "recent_captures", json!({"limit":10}))]);
+    assert!(!tool_is_error(&responses[0]));
+    let paths: Vec<&str> = tool_data(&responses[0])["captures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .take(3)
+        .map(|capture| capture["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "inbox/offset-later.md",
+            "inbox/utc-middle.md",
+            "inbox/offset-earlier.md"
+        ]
+    );
+}
+
+#[test]
 fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
     let temp = fixture();
     let root = temp.path();
