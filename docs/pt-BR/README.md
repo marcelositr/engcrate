@@ -39,4 +39,4 @@ As Fases 0 a 4 estão aprovadas e integradas à `main`. A Fase 4 entrou pelo PR 
 
 ## Cobertura da documentação em português
 
-`especificacao.md` registra a visão geral e as decisões principais, mas não é tradução integral de todos os documentos normativos. A lista exata dos documentos ainda a traduzir e revisar antes do beta está em sua seção 19 e no relatório `fase-0.md`.
+`especificacao.md` registra a visão geral e as decisões principais. Os contratos normativos da lista original da Fase 0 já possuem equivalentes em português, relacionados na seção 19 da especificação. A revisão cruzada final de consistência técnica permanece como atividade da Fase 5.
