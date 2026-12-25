@@ -1,6 +1,6 @@
 # Import design
 
-Status: approved Phase 6 design. The implementation is limited to import; export and upgrade remain out of this work unit.
+Status: approved import design. Import and independent export are implemented on `phase-6-1.0`; this document specifies the import contract. Final Phase 6 audit and hostile testing remain in progress. Upgrade/migration is not implemented because no newer content format has been defined.
 
 ## Approved destination mapping
 
@@ -50,4 +50,4 @@ Staging and the journal support controlled rollback and recovery. Installation i
 
 ## Explicit non-goals
 
-This work does not implement export, upgrade/migration, Obsidian plugin behavior, task management, embeddings, MCP writes, automatic Git operations, or new instance directories.
+This import design does not cover upgrade/migration, Obsidian plugin behavior, task management, embeddings, MCP writes, automatic Git operations, or new instance directories. The separate `export <DESTINATION> [--apply] [--json]` command is documented in the [CLI command contract](commands.md).
