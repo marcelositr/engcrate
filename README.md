@@ -1,12 +1,12 @@
 # Engcrate
 
-A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates, reads and searches project knowledge; Phase 4 adds a local read-only MCP server over stdio. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, Engcrate-hosted remote service, automatic commits or task manager. MIT software license; notes belong to their author.
+A local-first engineering second brain built on Markdown and Git. The Rust CLI captures, organizes, validates, reads and searches project knowledge; Phase 4 adds a local read-only MCP server over stdio; Phase 6 adds Markdown/Obsidian import and independent Markdown export. Obsidian is an optional viewer/editor. No telemetry, embedded AI, API keys, Engcrate-hosted remote service, automatic commits or task manager. MIT software license; notes belong to their author.
 
 ## Project status
 
 **Phases 0 through 4 are approved and integrated in `main`.** Phase 4 was merged by PR #6 in merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. The local read-only MCP server over stdio and its eight read-only tools are part of the current product.
 
-**Current release stage: private Linux beta (Phase 5).** The current beta version is `0.2.0-beta.1`. The repository remains private. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated for this beta. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
+**Current released stage: private Linux beta (Phase 5), version `0.2.0-beta.1`.** The repository remains private. Phase 6 implementation is being validated on `phase-6-1.0` and is not integrated into `main` or included in the current beta. That branch contains Markdown/Obsidian import and independent Markdown export; upgrade/migration tooling is not implemented. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
 
 ### CLI commands
 
@@ -18,11 +18,13 @@ Commands available in `main`:
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
 
-Phase 6 import implementation on `phase-6-1.0` (not integrated into `main`; awaiting Linux validation and audit):
+Phase 6 implementation on `phase-6-1.0` (not integrated into `main`; awaiting final Linux validation and audit):
 
 - `import <SOURCE> [--apply] [--json]` (dry-run by default)
 - `import recover <JOURNAL>` (conservative rollback)
+- `export <DESTINATION> [--apply] [--json]` (dry-run by default; never overwrites an existing non-empty destination)
 - [Approved import design](docs/en/import-design.md)
+- [Version compatibility and migration contract](docs/en/compatibility.md)
 
 Phase 5 beta addition:
 
@@ -46,7 +48,7 @@ Linux test and benchmark evidence for Phases 2 through 4 is recorded in the phas
 ### Work scheduled for later phases
 
 - Phase 5: private Linux beta preparation and real-world owner use.
-- Phase 6: Markdown/Obsidian import is under implementation on `phase-6-1.0`; export and upgrade remain pending.
+- Phase 6: Markdown/Obsidian import and independent Markdown export are implemented on `phase-6-1.0`; final hostile testing, audit and 1.0 release preparation remain. Upgrade/migration is intentionally not implemented because no newer content format exists.
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 
