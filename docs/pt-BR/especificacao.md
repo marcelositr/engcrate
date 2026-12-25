@@ -4,7 +4,7 @@ Estado: baseline da Fase 0, sujeito à auditoria. A especificação normativa de
 
 ## 1. Produto
 
-Engcrate é um segundo cérebro local para engenharia de software e trabalho com projetos. Arquivos Markdown e Git são a fonte da verdade. Uma CLI em Rust captura, organiza, pesquisa, importa, exporta e valida a base. Um servidor MCP local, somente leitura, entrega contexto selecionado a clientes de IA. Obsidian pode visualizar e editar Markdown, mas não é requisito nem define o formato.
+Engcrate é um segundo cérebro local para engenharia de software e trabalho com projetos. Arquivos Markdown e Git são a fonte da verdade. Uma CLI em Rust atualmente captura, organiza, pesquisa e valida a base. Importação, exportação e migração de formato são capacidades planejadas, ainda indisponíveis no beta privado Linux atual. Um servidor MCP local, somente leitura, entrega contexto selecionado a clientes de IA. Obsidian pode visualizar e editar Markdown, mas não é requisito nem define o formato.
 
 ### Objetivos
 1. Capturar contexto útil em menos de um minuto, sem classificação prévia.
@@ -12,7 +12,7 @@ Engcrate é um segundo cérebro local para engenharia de software e trabalho com
 3. Tratar estado de projeto, decisões, runbooks e postmortems como elementos de primeira classe.
 4. Oferecer busca textual em português e inglês, ignorando diacríticos.
 5. Expor contexto limitado e somente leitura via MCP.
-6. Tornar importações e migrações seguras, explicáveis e reversíveis.
+6. Como objetivo de longo prazo, tornar futuras importações e migrações seguras, explicáveis e reversíveis.
 
 ### Fora do escopo da versão 1.0
 Gerenciador de tarefas, colaboração multiusuário, sincronização remota, serviço hospedado, MCP HTTP público, embeddings, busca vetorial, IA embutida, chaves de API, telemetria, criptografia/bloqueio, classificação automática e escrita por agentes.
@@ -78,7 +78,7 @@ Metadados e índice gerados ficam em `.engcrate/` e podem ser reconstruídos qua
 ## 5. Tipos e nomes
 Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`.
 
-Nomes de arquivo estáveis em ASCII, minúsculos e kebab-case. O título interno usa o idioma do usuário. Links Markdown relativos são o padrão portátil; wikilinks não são. Na importação, wikilinks Obsidian são convertidos quando o destino é inequívoco. Links ambíguos ou sem destino são relatados, nunca adivinhados.
+Nomes de arquivo estáveis em ASCII, minúsculos e kebab-case. O título interno usa o idioma do usuário. Links Markdown relativos são o padrão portátil; wikilinks não são. Quando a importação for implementada, wikilinks Obsidian deverão ser convertidos quando o destino for inequívoco. Links ambíguos ou sem destino deverão ser relatados, nunca adivinhados.
 
 ## 6. Contrato fechado de captura
 Captura é o caminho de entrada sem classificação. A decisão é fechada: o usuário digita somente o texto da nota. Não escolhe tipo, projeto, coleção, tags, título nem datas. A CLI gera automaticamente todo o frontmatter YAML e o destino do arquivo.
@@ -115,12 +115,12 @@ Comandos previstos:
 | `validate` | Validar metadados, links, nomes e estrutura |
 | `index rebuild` | Reconstruir índice derivado |
 | `doctor` | Diagnosticar instância e ambiente |
-| `export` / `import` | Exportar / importar Markdown e anexos |
-| `upgrade` | Migrar versões de formato com segurança |
 | `mcp` | Executar MCP local somente leitura via stdio |
 | `version` | Exibir versões do produto e formatos |
 
-Qualquer comando aceita `--instance <caminho-ou-UUID>`. A variável `ENGCRATE_INSTANCE` também pode selecionar por caminho ou UUID. Precedência completa: argumento explícito, variável de ambiente, marcador ancestral mais próximo, instância padrão do registro. Seleção explícita inválida falha sem fallback. Comandos de leitura/validação oferecem saída humana e `--json` estável. Erros informam arquivo, linha quando aplicável, causa e correção.
+Comandos planejados, ainda indisponíveis no beta atual: `import`, `export` e `upgrade`.
+
+Qualquer comando aceita `--instance <caminho-ou-UUID>`.  A variável `ENGCRATE_INSTANCE` também pode selecionar por caminho ou UUID. Precedência completa: argumento explícito, variável de ambiente, marcador ancestral mais próximo, instância padrão do registro. Seleção explícita inválida falha sem fallback. Comandos de leitura/validação oferecem saída humana e `--json` estável. Erros informam arquivo, linha quando aplicável, causa e correção.
 
 ## 9. Busca e índice
 Busca textual em português/inglês, sem diferenciar acentos, baseada em SQLite FTS5. Pesquisa corpo das notas e tags/coleções. Sem embeddings ou banco vetorial. O índice é derivado e pode ser reconstruído a partir do Markdown. Corpus de avaliação versionado, meta de recall@10 >= 0,90 e latência documentada para 10 mil notas. A implementação de busca do produto está fora da Fase 0.
@@ -128,8 +128,8 @@ Busca textual em português/inglês, sem diferenciar acentos, baseada em SQLite 
 ## 10. Anexos
 Anexos podem ser armazenados em `attachments/` e referenciados por links Markdown relativos. A validação atual verifica se destinos que não são Markdown permanecem dentro de `attachments/`, se nomes de arquivos e diretórios usam ASCII minúsculo em kebab-case (incluindo extensões minúsculas) e se symlinks não escapam da instância; symlinks internos não são percorridos. O beta atual não inspeciona nem aplica allowlist de tipos de mídia, limites de tamanho por arquivo ou agregados, nem avisos de crescimento do repositório. O Engcrate não executa nem abre anexos automaticamente em prévia. Allowlist de tipos de mídia, limites de tamanho e avisos de crescimento são controles futuros; seus valores padrão exigem ADR antes da implementação.
 
-## 11. Importação e exportação
-Importação aceita diretórios Markdown genéricos e vaults Obsidian. Por padrão, produz relatório dry-run antes de gravar. Converte wikilinks resolvíveis, preserva texto sempre que possível e relata colisões, construções não suportadas e links sem resolução. `.obsidian/` não é dado canônico e fica ignorado pelo Git. Exportação gera árvore completa de Markdown legível e anexos, sem exigir Engcrate para leitura.
+## 11. Importação e exportação planejadas
+A importação planejada, ainda indisponível no beta atual, deverá aceitar diretórios Markdown genéricos e vaults Obsidian. O padrão deverá ser um relatório dry-run; a implementação deverá preservar texto sempre que possível e relatar colisões, construções não suportadas e links sem resolução. `.obsidian/` não é dado canônico. A exportação planejada deverá gerar uma árvore completa de Markdown legível e anexos, sem exigir Engcrate para leitura.
 
 ## 12. Git e sincronização
 Git é o único mecanismo de sincronização. Não há commit, push ou sincronização automática por agente.
@@ -137,7 +137,7 @@ Git é o único mecanismo de sincronização. Não há commit, push ou sincroniz
 ## 13. Compatibilidade e migração
 Versão SemVer do produto, versão do formato de conteúdo e versão interna do schema do índice são independentes. Mudança no índice não exige migração de notas; o índice pode ser apagado e reconstruído.
 
-Toda migração de conteúdo deve detectar a versão de origem, oferecer dry-run sem gravação, gerar relatório por arquivo e diff legível, criar backup recuperável, aplicar alterações atomicamente, verificar o resultado e permitir rollback. Nunca sobrescrever nota criada pelo usuário. Formato futuro desconhecido bloqueia escrita e migração.
+Quando a ferramenta de migração de conteúdo for implementada, deverá detectar a versão de origem, oferecer dry-run sem gravação, gerar relatório por arquivo e diff legível, criar backup recuperável, aplicar alterações atomicamente, verificar o resultado e permitir rollback. Nunca deverá sobrescrever nota criada pelo usuário e deverá falhar de forma segura diante de formato futuro desconhecido. O beta atual não possui comando `upgrade` nem implementação de migração de conteúdo.
 
 ## 14. Validação e erros
 Validação cobre frontmatter, campos obrigatórios, tipo conhecido, nomes estáveis, links relativos, política de anexos e caminhos reservados. Modo estrito é opcional e adequado para CI. Alertas de segredo não podem imprimir o conteúdo encontrado: apenas caminho, linha e categoria.
