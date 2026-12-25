@@ -1917,3 +1917,38 @@ mod phase2_validation_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod registry_recovery_backup_tests {
+    use super::*;
+
+    #[test]
+    fn registry_backup_preserves_exact_bytes() {
+        let temporary = tempfile::tempdir().unwrap();
+        let registry = temporary.path().join("instances.json");
+        let backup = temporary.path().join("instances.json.corrupt-test.bak");
+        let original = b"\\xff{ malformed registry bytes \\x00";
+        fs::write(&registry, b"current registry").unwrap();
+
+        create_registry_backup_at(&registry, original, &backup).unwrap();
+
+        assert_eq!(fs::read(&backup).unwrap(), original);
+        assert_eq!(fs::read(&registry).unwrap(), b"current registry");
+    }
+
+    #[test]
+    fn registry_backup_never_overwrites_a_collision() {
+        let temporary = tempfile::tempdir().unwrap();
+        let registry = temporary.path().join("instances.json");
+        let backup = temporary.path().join("instances.json.corrupt-test.bak");
+        let existing = b"existing backup must survive";
+        fs::write(&registry, b"corrupt registry").unwrap();
+        fs::write(&backup, existing).unwrap();
+
+        let error = create_registry_backup_at(&registry, b"replacement", &backup).unwrap_err();
+
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&backup).unwrap(), existing);
+        assert_eq!(fs::read(&registry).unwrap(), b"corrupt registry");
+    }
+}
