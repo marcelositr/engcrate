@@ -59,7 +59,7 @@ Esses resultados são os testes locais reportados por Marcelo, não uma execuç�
 
 O tamanho é do executável Engcrate completo. Como não foi fornecido tamanho de referência da Fase 2, não afirmamos o aumento incremental causado pelo SQLite. O tempo de build limpo é uma medição única neste ambiente, não uma comparação controlada.
 
-A escolha da dependência está registrada na ADR 0007: versão exata `rusqlite 0.40.2`, crates com licença compatível com MIT e SQLite em domínio público, com compilação incorporada para garantir FTS5 sem depender das opções da SQLite do sistema. A versão exata foi compilada no Linux. A prova em Windows/macOS para essa dependência permanece adiada para a matriz pré-beta, conforme decisão explícita do projeto.
+A escolha da dependência está registrada na ADR 0007: versão exata `rusqlite 0.40.2`, crates com licença compatível com MIT e SQLite em domínio público, com compilação incorporada para garantir FTS5 sem depender das opções da SQLite do sistema. A versão exata foi compilada no Linux. A prova em Windows/macOS dessa dependência está adiada conforme a ADR 0008, até depois de o responsável aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório; não é um gate do beta privado Linux atual.
 
 ## Limitações e riscos conhecidos
 
