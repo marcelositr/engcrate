@@ -28,6 +28,7 @@ Pré-requisitos de uma eventual distribuição pública: reservar `engcrate` no 
 - [Histórico de versões](../../CHANGELOG.pt-BR.md)
 - [Instalação Linux](instalacao-linux.md)
 - [Primeiro uso](primeiro-uso.md)
+- [Fluxo Git de uma instância](fluxo-git.md)
 - [Revisão de dependências](revisao-dependencias.md)
 
 ## Relatórios das fases
