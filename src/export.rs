@@ -540,10 +540,7 @@ mod tests {
         let report = export_path(&root, &destination, true).unwrap();
 
         assert!(report.applied);
-        assert_eq!(
-            fs::read(destination.join("inbox/linked.md")).unwrap(),
-            note
-        );
+        assert_eq!(fs::read(destination.join("inbox/linked.md")).unwrap(), note);
         assert_eq!(
             fs::read(destination.join("projects/demo/state.md")).unwrap(),
             target
