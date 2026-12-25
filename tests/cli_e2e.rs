@@ -943,7 +943,12 @@ fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_in
         );
     }
 
-    let capture = run(&bin, &first, &config, &["capture", "Preserved user content"]);
+    let capture = run(
+        &bin,
+        &first,
+        &config,
+        &["capture", "Preserved user content"],
+    );
     assert!(capture.status.success());
     let marker_before = std::fs::read(first.join(".engcrate/instance.json")).unwrap();
     let readme_before = std::fs::read(first.join("README.md")).unwrap();
@@ -984,7 +989,10 @@ fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_in
         std::fs::read(first.join(".engcrate/instance.json")).unwrap(),
         marker_before
     );
-    assert_eq!(std::fs::read(first.join("README.md")).unwrap(), readme_before);
+    assert_eq!(
+        std::fs::read(first.join("README.md")).unwrap(),
+        readme_before
+    );
     assert!(first.join("inbox").read_dir().unwrap().any(|entry| {
         entry
             .unwrap()
@@ -1096,9 +1104,7 @@ fn instance_recover_refuses_valid_registry_and_invalid_instance_without_changes(
     assert!(String::from_utf8_lossy(&valid_attempt.stderr).contains("registry is valid"));
     assert_eq!(std::fs::read(&registry_path).unwrap(), valid_bytes);
     assert_eq!(
-        std::fs::read_dir(config.join("engcrate"))
-            .unwrap()
-            .count(),
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
         1
     );
 
@@ -1114,9 +1120,7 @@ fn instance_recover_refuses_valid_registry_and_invalid_instance_without_changes(
     assert!(!missing_attempt.status.success());
     assert_eq!(std::fs::read(&registry_path).unwrap(), corrupt_bytes);
     assert_eq!(
-        std::fs::read_dir(config.join("engcrate"))
-            .unwrap()
-            .count(),
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
         1
     );
 
@@ -1138,9 +1142,7 @@ fn instance_recover_refuses_valid_registry_and_invalid_instance_without_changes(
     assert!(!invalid_marker.status.success());
     assert_eq!(std::fs::read(&registry_path).unwrap(), corrupt_bytes);
     assert_eq!(
-        std::fs::read_dir(config.join("engcrate"))
-            .unwrap()
-            .count(),
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
         1
     );
 }
@@ -1173,9 +1175,7 @@ fn instance_recover_requires_an_existing_registry_file() {
     assert!(String::from_utf8_lossy(&recovered.stderr).contains("registry does not exist"));
     assert!(!registry_path.exists());
     assert_eq!(
-        std::fs::read_dir(config.join("engcrate"))
-            .unwrap()
-            .count(),
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
         0
     );
 }

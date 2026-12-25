@@ -505,12 +505,14 @@ fn parse_registry_bytes(bytes: &[u8], path: &Path) -> Result<Registry, String> {
             path.display()
         )
     })?;
-    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(|errors| {
-        format!(
-            "{}; recover with engcrate instance recover <PATH> after validating an instance",
-            errors.join("\n")
-        )
-    })?;
+    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(
+        |errors| {
+            format!(
+                "{}; recover with engcrate instance recover <PATH> after validating an instance",
+                errors.join("\n")
+            )
+        },
+    )?;
     let registry: Registry = serde_json::from_value(value)
         .map_err(|error| format!("{}: invalid registry structure: {error}", path.display()))?;
     let mut ids = std::collections::HashSet::new();
@@ -576,7 +578,10 @@ fn create_registry_backup_at(
     backup_path: &Path,
 ) -> Result<(), std::io::Error> {
     let parent = registry_path.parent().ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, "registry path has no parent")
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "registry path has no parent",
+        )
     })?;
     let mut temporary = NamedTempFile::new_in(parent)?;
     temporary.write_all(contents)?;
@@ -588,14 +593,12 @@ fn create_registry_backup_at(
 }
 
 fn preserve_registry_backup(registry_path: &Path, contents: &[u8]) -> Result<PathBuf, String> {
-    let parent = registry_path
-        .parent()
-        .ok_or_else(|| {
-            format!(
-                "{}: registry path has no parent directory",
-                registry_path.display()
-            )
-        })?;
+    let parent = registry_path.parent().ok_or_else(|| {
+        format!(
+            "{}: registry path has no parent directory",
+            registry_path.display()
+        )
+    })?;
     let filename = registry_path
         .file_name()
         .and_then(|name| name.to_str())
@@ -638,7 +641,10 @@ pub fn recover_instance_registry(
                 registry_file.display()
             )
         } else {
-            format!("{}: cannot inspect registry: {error}", registry_file.display())
+            format!(
+                "{}: cannot inspect registry: {error}",
+                registry_file.display()
+            )
         }
     })?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {

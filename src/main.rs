@@ -1023,11 +1023,10 @@ fn main_result() -> Result<(), String> {
                 let expected_len = if label.is_some() { 5 } else { 3 };
                 if args.len() != expected_len {
                     return Err(
-                        "usage: engcrate instance recover <PATH> [--label LABEL]".to_string(),
+                        "usage: engcrate instance recover <PATH> [--label LABEL]".to_string()
                     );
                 }
-                let (marker, backup_path) =
-                    recover_instance_registry(Path::new(path), label)?;
+                let (marker, backup_path) = recover_instance_registry(Path::new(path), label)?;
                 println!("Recovered instance {}", marker.instance_id);
                 println!("Preserved corrupt registry: {}", backup_path.display());
                 println!(
