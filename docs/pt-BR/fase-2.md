@@ -1,6 +1,6 @@
 # Relatório da Fase 2 — CLI completa e validação
 
-**Estado: APROVADA PELO MUÇARELO; SUÍTE LOCAL NO LINUX APROVADA; FASE 2 ENCERRADA.**
+**Estado: APROVADA PELO MUÇARELO; SUÍTE LOCAL NO LINUX APROVADA; FASE 2 ENCERRADA.** Integrada à `main` pelo PR #4, merge commit `534d2e8c0cb8f7680c14a6c12c0f207957ccdf53`.
 
 Branch da implementação: `fix/phase-2-write-confinement-final`  
 Commit de correção auditado: `c8b13e7` — `Fix Phase 2 portability checks and tests`  
