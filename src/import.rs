@@ -1182,7 +1182,7 @@ pub(crate) fn markdown_outside_code_ranges(body: &str) -> Vec<std::ops::Range<us
     let mut cursor = 0;
 
     while cursor < bytes.len() {
-        if cursor == 0 || bytes[cursor - 1] == b'\\n' {
+        if cursor == 0 || bytes[cursor - 1] == b'\n' {
             if let Some((marker, length, line_end)) = markdown_fence(&body[cursor..]) {
                 if segment_start < cursor {
                     ranges.push(segment_start..cursor);
@@ -1193,7 +1193,7 @@ pub(crate) fn markdown_outside_code_ranges(body: &str) -> Vec<std::ops::Range<us
                 while search < bytes.len() {
                     let next_line = search;
                     let relative_end = body[next_line..]
-                        .find('\\n')
+                        .find('\n')
                         .map(|n| n + 1)
                         .unwrap_or(bytes.len() - next_line);
                     let line = &body[next_line..next_line + relative_end];
