@@ -996,7 +996,8 @@ fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_in
     assert_eq!(registry["registry_version"], 1);
     assert_eq!(registry["active_instance_id"], first_marker["instance_id"]);
     assert_eq!(registry["instances"].as_array().unwrap().len(), 1);
-    assert_eq!(registry["instances"][0]["path"], first.canonicalize().unwrap().to_string_lossy().as_ref());
+    let expected_first_path = first.canonicalize().unwrap().to_string_lossy().to_string();
+    assert_eq!(registry["instances"][0]["path"], expected_first_path);
     assert_eq!(registry["instances"][0]["label"], "Recovered primary");
 
     let register_second = run(
