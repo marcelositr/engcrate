@@ -475,9 +475,9 @@ fn fingerprint(text: &str) -> String {
 
 fn indexed_metadata_cache(
     connection: &Connection,
-) -> Result<HashMap<String, (i64, i64, String)>, String> {
+) -> Result<HashMap<String, (i64, i64, String, String)>, String> {
     let mut statement = connection
-        .prepare("SELECT path, modified_ns, byte_len, warnings FROM documents")
+        .prepare("SELECT path, modified_ns, byte_len, fingerprint, warnings FROM documents")
         .map_err(|error| format!("cannot prepare indexed-file metadata scan: {error}"))?;
     let rows = statement
         .query_map([], |row| {
@@ -486,15 +486,16 @@ fn indexed_metadata_cache(
                 row.get::<_, i64>(1)?,
                 row.get::<_, i64>(2)?,
                 row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
             ))
         })
         .map_err(|error| format!("cannot read indexed-file metadata: {error}"))?;
 
     let mut cache = HashMap::new();
     for row in rows {
-        let (path, modified_ns, byte_len, warnings) =
+        let (path, modified_ns, byte_len, fingerprint, warnings) =
             row.map_err(|error| format!("cannot decode indexed-file metadata: {error}"))?;
-        cache.insert(path, (modified_ns, byte_len, warnings));
+        cache.insert(path, (modified_ns, byte_len, fingerprint, warnings));
     }
     Ok(cache)
 }
@@ -645,22 +646,6 @@ fn collect_search_documents(
         let modified_ns = file_modified_ns(&metadata);
         let byte_len = metadata.len().min(i64::MAX as u64) as i64;
 
-        if modified_ns > 0 && !force_scan {
-            if let Some((cached_modified, cached_length, cached_warnings)) =
-                cached_metadata.get(&path_text)
-            {
-                if *cached_modified == modified_ns && *cached_length == byte_len {
-                    if let Ok(cached_warnings) =
-                        serde_json::from_str::<Vec<String>>(cached_warnings)
-                    {
-                        warnings.extend(cached_warnings);
-                        valid_paths.insert(path_text);
-                        continue;
-                    }
-                }
-            }
-        }
-
         let text = match read_budget {
             Some((_, maximum_total, maximum_file)) => {
                 let remaining = maximum_total.saturating_sub(total_bytes_read);
@@ -687,6 +672,30 @@ fn collect_search_documents(
                 }
             },
         };
+
+        let document_fingerprint = fingerprint(&text);
+        if modified_ns > 0 && !force_scan {
+            if let Some((
+                cached_modified,
+                cached_length,
+                cached_fingerprint,
+                cached_warnings,
+            )) = cached_metadata.get(&path_text)
+            {
+                if *cached_modified == modified_ns
+                    && *cached_length == byte_len
+                    && *cached_fingerprint == document_fingerprint
+                {
+                    if let Ok(cached_warnings) =
+                        serde_json::from_str::<Vec<String>>(cached_warnings)
+                    {
+                        warnings.extend(cached_warnings);
+                        valid_paths.insert(path_text);
+                        continue;
+                    }
+                }
+            }
+        }
 
         let parsed = match parse_frontmatter(&text, &path) {
             Ok(parsed) => parsed,
@@ -832,7 +841,7 @@ fn collect_search_documents(
             tags,
             project,
             doc_type: doc_type.to_string(),
-            fingerprint: fingerprint(&text),
+            fingerprint: document_fingerprint,
             modified_ns,
             byte_len,
             warnings_json,
