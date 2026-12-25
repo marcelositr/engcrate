@@ -475,7 +475,10 @@ fn doctor_reports_corrupt_registry_without_hiding_resolution_source() {
         .contains("invalid registry JSON"));
     assert_eq!(report["resolution"]["resolved"], true);
     assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
-    assert!(report["registry"]["suggested_action"].as_str().is_some());
+    assert!(report["registry"]["suggested_action"]
+        .as_str()
+        .unwrap()
+        .contains("instance recover"));
 }
 
 #[test]
