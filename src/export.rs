@@ -628,7 +628,7 @@ mod tests {
 
         let error = publish_export(&report).unwrap_err();
 
-        assert!(error.contains("cannot inspect source during export publication"));
+        assert!(error.contains("cannot safely copy source into export staging"));
         assert!(!destination.exists());
         let staging_remains = fs::read_dir(temporary.path()).unwrap().any(|entry| {
             entry
