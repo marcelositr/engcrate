@@ -12,15 +12,15 @@ Requisitos de portabilidade para todo o desenvolvimento restante:
 - Não depender de parsing, expansão, aspas ou operadores de shell. Quando precisar iniciar um subprocesso, usar a API de processos com argumentos explícitos, sem presumir um shell.
 - Manter comportamentos inevitavelmente específicos de sistema operacional estreitos e explícitos, com testes próprios. Esses requisitos orientam o desenvolvimento; não provam que Windows ou macOS já funcionam.
 
-A auditoria do Muçarelo foi concluída e aprovou a Fase 1 no head de implementação `d0aa701`, considerando a revisão do código e a prova real do usuário no Linux. O head atual da branch é `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`; os dois commits posteriores ao código auditado alteraram somente a documentação deste relatório. Nenhum workflow de CI foi disparado. Não fazer merge do PR #2 sem instrução explícita do responsável pelo repositório.
+A auditoria do Muçarelo foi concluída e aprovou a Fase 1 no head de implementação `d0aa701`, considerando a revisão do código e a prova real do usuário no Linux. Na época do relatório da Fase 1, o head da branch era `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`; os dois commits posteriores ao código auditado alteraram somente a documentação deste relatório. Nenhum workflow de CI foi disparado. O PR #2 foi integrado posteriormente, conforme registrado abaixo.
 
 ## Parecer da auditoria do Muçarelo
 
 O Muçarelo revisou o head de implementação `d0aa701` junto com a prova local bem-sucedida do usuário no Linux e aprovou a Fase 1. O parecer confirmou que o escopo combinado foi respeitado, que a captura e as propriedades de segurança estavam no lugar, que os gatilhos automáticos da CI foram desativados e que o adiamento de Windows/macOS foi registrado corretamente. A Fase 1 está encerrada.
 
-Ficou uma observação não bloqueadora para a revisão pré-beta: `tempfile` é dependência de produção e tem justificativa parcial em produção porque o fluxo de captura com editor configurado a utiliza, embora seu uso mais pesado seja apoio aos testes. Revisar essa dependência e o peso de `jsonschema` antes do beta. Isso é acompanhamento futuro, não bloqueio da Fase 1.
+Uma observação não bloqueadora sobre dependências foi registrada para revisão posterior: naquele momento, `tempfile` era dependência de produção com justificativa identificada apenas parcialmente. Na Fase 5, seu uso foi rastreado a dois fluxos de runtime em produção e a dependência foi mantida; o footprint do `jsonschema` e o inventário resolvido de dependências/licenças também foram revisados. Consulte a [revisão de dependências da Fase 5](revisao-dependencias.md).
 
-O head de código auditado foi `d0aa701`. Todos os commits posteriores ao head de código auditado alteram somente a documentação; o head atual da branch é `4bf9cfd3224355d0c579625b41f116edffa2ba56`. Nenhum código do produto mudou depois da auditoria.
+O head de código auditado foi `d0aa701`. Na finalização original deste relatório, o head da branch era `4bf9cfd3224355d0c579625b41f116edffa2ba56`. Todos os commits posteriores ao head de código auditado alteraram somente a documentação. Nenhum código do produto mudou depois da auditoria.
 
 ## Entregas no branch
 
@@ -31,6 +31,17 @@ O head de código auditado foi `d0aa701`. Todos os commits posteriores ao head d
 - Testes unitários, golden, fixture válida/inválida e integração da CLI em diretório temporário. O E2E usa o binário instalado quando `ENGCRATE_TEST_INSTALLED_BIN` está definido.
 - Documentação dos comandos em inglês e equivalente em português.
 - Workflow CI com matriz Linux/macOS/Windows, configurado somente para execução manual.
+
+## Arquivos adicionados ou alterados
+
+- `Cargo.toml`
+- `src/lib.rs`, `src/main.rs`
+- `instance-template/**`
+- `tests/golden.rs`, `tests/cli_e2e.rs`, `tests/golden/**`, `tests/fixtures/**`
+- `.github/workflows/phase-1.yml`
+- `docs/en/phase-1.md`, `docs/en/phase-1-report.md`
+- `docs/pt-BR/comandos.md`, `docs/pt-BR/fase-1.md`
+- Relatórios da Fase 0 atualizados para registrar a aprovação da auditoria e o merge.
 
 ## Como testar
 
@@ -124,6 +135,8 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 2. **Risco multiplataforma assumido pelo responsável:** Windows e macOS não serão validados durante esta fase. Uma única matriz completa das três plataformas ocorrerá antes do beta, mediante pedido explícito. Ausência de CI não significa aprovação nesses sistemas.
 3. Persistem sem verificação multiplataforma as diferenças de escrita atômica, diretórios do registry, caminhos, symlinks e inicialização do editor. O risco foi aceito para a fase atual, e a matriz foi adiada para a etapa pré-beta.
 4. O desenvolvimento restante deve seguir os requisitos de portabilidade definidos no início deste relatório: APIs de caminho da biblioteca padrão, nenhuma suposição de separador ou permissão Unix, nenhum comportamento de shell presumido e adaptações específicas por sistema operacional estreitas e testadas.
+
+## Pull request
 
 PR #2: https://github.com/marcelositr/engcrate/pull/2 — integrado à `main` em 23/12/2026; merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
 
