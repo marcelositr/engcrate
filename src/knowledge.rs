@@ -433,6 +433,7 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
         );
     }
     let mut entries = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     let mut scanned = 0usize;
     for entry in fs::read_dir(&canonical_decisions)
         .map_err(|error| format!("cannot list decisions: {error}"))?
@@ -458,6 +459,9 @@ pub fn list_decisions(root: &Path, project: &str, limit: usize) -> Result<Value,
             Ok(_) => continue,
             Err(_) => continue,
         };
+        if !seen.insert(resolved.clone()) {
+            continue;
+        }
         let slug = resolved
             .file_stem()
             .and_then(|value| value.to_str())
@@ -514,6 +518,7 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
         return Err("inbox is outside the active instance or is not a directory".to_string());
     }
     let mut candidates = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     let mut scanned = 0usize;
     for entry in
         fs::read_dir(&canonical_inbox).map_err(|error| format!("cannot list inbox: {error}"))?
@@ -546,7 +551,9 @@ pub fn recent_captures(root: &Path, limit: usize) -> Result<Value, String> {
         if parts.len() != 2 || parts.first() != Some(&"inbox") {
             continue;
         }
-        candidates.push(canonical);
+        if seen.insert(canonical.clone()) {
+            candidates.push(canonical);
+        }
     }
     let mut captures = Vec::new();
     let mut total = 0u64;
