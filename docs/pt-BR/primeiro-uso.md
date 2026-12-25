@@ -114,7 +114,7 @@ A instância é um diretório normal, destinado a ficar em seu próprio reposit�
 
 Essas são operações Git manuais. Revise os arquivos staged antes do commit e confirme que o remoto é privado. O Engcrate nunca faz commit ou push automático. Não coloque a instância dentro do checkout do produto.
 
-Antes de compartilhar ou enviar alterações, inspecione o diff e confirme que o remoto é adequado para conhecimento privado de projetos. Não armazene credenciais nem segredos pessoais não relacionados na instância.
+Antes de compartilhar ou enviar alterações, inspecione o diff e confirme que o remoto é adequado para conhecimento privado de projetos. Não armazene credenciais nem segredos pessoais não relacionados na instância. Para sincronização diária, uso em várias máquinas, clonagem e recuperação, consulte o [guia de fluxo Git](fluxo-git.md).
 
 ## Verificação de conclusão
 
