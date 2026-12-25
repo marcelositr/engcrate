@@ -1,6 +1,6 @@
 # Desenho da importação
 
-Estado: desenho aprovado da Fase 6. A implementação está limitada à importação; exportação e upgrade permanecem fora desta unidade de trabalho.
+Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas em `phase-6-1.0`; este documento especifica o contrato de importação. A auditoria final e os testes hostis da Fase 6 continuam em andamento. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
 
 ## Mapeamento de destinos aprovado
 
@@ -50,4 +50,4 @@ Staging e journal permitem rollback e recuperação controlados. A instalação 
 
 ## Fora do escopo explícito
 
-Este trabalho não implementa exportação, upgrade/migração, comportamento de plugin Obsidian, gerenciador de tarefas, embeddings, escrita MCP, operações Git automáticas nem novas pastas na instância.
+Este desenho de importação não cobre upgrade/migração, comportamento de plugin Obsidian, gerenciador de tarefas, embeddings, escrita MCP, operações Git automáticas nem novas pastas na instância. O comando separado `export <DESTINATION> [--apply] [--json]` está documentado no [contrato de comandos da CLI](../en/commands.md).
