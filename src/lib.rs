@@ -66,6 +66,12 @@ pub struct ValidationReport {
     pub checked_files: usize,
 }
 
+pub fn rfc3339_timestamp_nanos(value: &str) -> Option<i128> {
+    OffsetDateTime::parse(value, &Rfc3339)
+        .ok()
+        .map(|timestamp| timestamp.unix_timestamp_nanos())
+}
+
 pub fn now_rfc3339() -> Result<String, String> {
     OffsetDateTime::now_utc()
         .format(&Rfc3339)
@@ -1778,6 +1784,19 @@ pub fn title_from_slug(slug: &str) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn parses_rfc3339_timestamps_as_absolute_instants() {
+        let later = rfc3339_timestamp_nanos("2026-12-25T09:00:00-02:00").unwrap();
+        let middle = rfc3339_timestamp_nanos("2026-12-25T10:00:00Z").unwrap();
+        let earlier = rfc3339_timestamp_nanos("2026-12-25T12:00:00+03:00").unwrap();
+        let equivalent = rfc3339_timestamp_nanos("2026-12-25T12:00:00+02:00").unwrap();
+
+        assert!(later > middle);
+        assert!(middle > earlier);
+        assert_eq!(middle, equivalent);
+        assert!(rfc3339_timestamp_nanos("not-a-timestamp").is_none());
+    }
 
     #[test]
     fn extracts_inline_and_reference_style_markdown_targets() {
