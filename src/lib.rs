@@ -994,7 +994,11 @@ fn markdown_targets(text: &str) -> Vec<(String, usize)> {
 
     for range in &ranges {
         let segment = &text[range.clone()];
-        let first_line = text[..range.start].bytes().filter(|byte| *byte == b'\n').count() + 1;
+        let first_line = text[..range.start]
+            .bytes()
+            .filter(|byte| *byte == b'\n')
+            .count()
+            + 1;
         for (line_index, line) in segment.lines().enumerate() {
             let line_number = first_line + line_index;
             let mut rest = line;
@@ -1024,7 +1028,10 @@ fn markdown_targets(text: &str) -> Vec<(String, usize)> {
     let mut line_start = 0;
     for (line_index, line) in text.split_inclusive('\n').enumerate() {
         let line_end = line_start + line.trim_end_matches('\n').len();
-        if ranges.iter().any(|range| range.start <= line_start && range.end >= line_end) {
+        if ranges
+            .iter()
+            .any(|range| range.start <= line_start && range.end >= line_end)
+        {
             if let Some((_, destination)) = line.split_once("]: ") {
                 let destination = destination.trim();
                 if destination.starts_with('<') {
@@ -1033,7 +1040,11 @@ fn markdown_targets(text: &str) -> Vec<(String, usize)> {
                     }
                 } else {
                     targets.push((
-                        destination.split_whitespace().next().unwrap_or("").to_string(),
+                        destination
+                            .split_whitespace()
+                            .next()
+                            .unwrap_or("")
+                            .to_string(),
                         line_index + 1,
                     ));
                 }
