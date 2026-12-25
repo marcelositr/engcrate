@@ -481,6 +481,54 @@ fn doctor_reports_corrupt_registry_without_hiding_resolution_source() {
         .contains("instance recover"));
 }
 
+#[cfg(unix)]
+#[test]
+fn doctor_does_not_treat_dangling_registry_symlink_as_missing() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    std::fs::remove_file(&registry_path).unwrap();
+    symlink(
+        config.join("engcrate").join("missing-target.json"),
+        &registry_path,
+    )
+    .unwrap();
+
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+
+    assert_eq!(report["healthy"], false);
+    assert_eq!(report["registry"]["exists"], true);
+    assert_eq!(report["registry"]["state"], "invalid");
+    assert!(report["registry"]["error"]
+        .as_str()
+        .unwrap()
+        .contains("cannot read registry"));
+    let action = report["registry"]["suggested_action"].as_str().unwrap();
+    assert!(action.contains("regular non-symlink file"));
+    assert!(action.contains("bytes are readable"));
+}
+
 #[test]
 fn validate_rejects_bad_names_attachments_and_reserved_paths_and_hides_secret_values() {
     let temp = tempdir().unwrap();
