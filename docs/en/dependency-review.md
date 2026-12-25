@@ -48,14 +48,14 @@ Selected findings from the inventory and local registry source inspection:
 | `jsonschema 0.63.2` | MIT | MIT license file present. |
 | `tempfile 3.27.0` | MIT OR Apache-2.0 | MIT and Apache license files present. |
 | `libsqlite3-sys 0.38.2` | MIT | Declared license recorded. |
-| `foldhash 0.2.0` | Zlib | License file present; used through both `serde_yaml_ng` and `jsonschema). |
+| `foldhash 0.2.0` | Zlib | License file present; used through both `serde_yaml_ng` and `jsonschema`. |
 | `unicode-ident 1.0.27` | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT, Apache and Unicode license files present; Unicode-3.0 condition must remain visible in redistribution review. |
 | `borrow-or-share 0.2.4` | MIT-0 | License file present. |
 | `ryu 1.0.23` | Apache-2.0 OR BSL-1.0 | Apache and Boost/BSL license texts present. |
 | `windows-link 0.2.1`, `0.101.0` | MIT OR Apache-2.0 | Both versions are target-specific; both package directories contain MIT and Apache license texts. |
 | `r-efi 5.3.0`, `7.2.0` | MIT OR Apache-2.0 OR LGPL-2.1-or-later | Target-specific through `getrandom`; neither downloaded package directory contains a license text file. |
 
-The `--target all` dependency tree confirms that `r-efi` is reachable through `getrandom` used by `jsonschema`, `tempfile`, and `uuid`; `windows-link` is reachable through Windows-specific `windows-sys` dependencies. They are not present in the default Linux target tree. They remain part of the full cross-target lockfile inventory.
+The `--target all` dependency tree identifies the exact paths: `r-efi 5.3.0` is reached through `getrandom 0.3.4` from `jsonschema`; `r-efi 7.2.0` is reached through `getrandom 0.4.4` from `ahash` (used by `jsonschema`), `tempfile`, and `uuid`. `windows-link 0.2.1` is reached through `windows-sys 0.61.2` (including `parking_lot_core` and `rustix` paths); `windows-link 0.101.0` is reached through `windows-sys 0.101.0` via `rustix`/`tempfile`. These packages do not appear in the default Linux target tree, but remain part of the full cross-target lockfile inventory.
 
 The `r-efi` SPDX expression offers permissive alternatives (MIT or Apache-2.0), but the packaged source inspected locally contains no corresponding license text. This is **not a blocker for the private Linux beta**. Before any non-Linux binary distribution, inspect the upstream source/release package and confirm the required license texts and notices are included. Do not treat the declared SPDX expression alone as proof that redistribution packaging is complete.
 
