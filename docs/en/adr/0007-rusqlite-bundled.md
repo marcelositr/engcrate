@@ -14,7 +14,7 @@ Use the exact rusqlite 0.40.2 release, which resolves to libsqlite3-sys 0.38.2 f
 
 This release line supports the project's Rust 1.88 MSRV. The newer 0.44 line requires Rust 1.89, so adopting it would silently change the project's compatibility contract. Pinning the selected version makes the build choice explicit; a later upgrade requires review of MSRV, FTS5 availability, licenses and measured binary/build costs.
 
-The bundled feature compiles SQLite with the application rather than relying on a system SQLite whose FTS5 compile option may be disabled or whose version may differ. The v0.40.2 libsqlite3-sys build script explicitly passes `-DSQLITE_ENABLE_FTS5` to the C compiler. Default rusqlite features are disabled; only the bundled SQLite path is enabled.
+The bundled feature compiles SQLite with the application rather than relying on a system SQLite whose FTS5 compile option may be disabled or whose version may differ. The libsqlite3-sys 0.38.2 build script, resolved by rusqlite 0.40.2, explicitly passes `-DSQLITE_ENABLE_FTS5` to the C compiler. Default rusqlite features are disabled; only the bundled SQLite path is enabled.
 
 ## Dependency and license review
 
@@ -33,7 +33,7 @@ Upstream references:
 
 ## Relationship to the Phase 0 spike
 
-The original disposable Phase 0 spike used `rusqlite = 0.32` with `bundled-full`. GitHub Actions run #23 passed the FTS5 smoke test on Linux, macOS and Windows, including the Portuguese `cafe` / `Café` match and an English `deployment` query. This is evidence that the FTS5 design and Rust binding approach are feasible across the three target platforms; it is not evidence that the exact production pin 0.40.2 has already been built on all three.
+The original disposable Phase 0 spike used `rusqlite = "0.32"` with `bundled-full`. GitHub Actions run #23 passed the FTS5 smoke test on Linux, macOS and Windows, including the Portuguese `cafe` / `Café` match and an English `deployment` query. This is evidence that the FTS5 design and Rust binding approach are feasible across the three target platforms; it is not evidence that the exact production pin 0.40.2 has already been built on all three.
 
 Phase 3 therefore does not reuse the spike as product code or treat its dependency choice as pre-approved. The production pin is justified separately above. The exact 0.40.2 build was proven locally on Linux for Phase 3. Windows/macOS validation of this exact pin is deferred under ADR 0008 until after the owner approves real-world Linux use and later decides to make the repository public. The earlier cross-platform spike does not waive that remaining proof.
 
