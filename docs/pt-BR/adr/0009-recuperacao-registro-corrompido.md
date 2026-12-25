@@ -10,7 +10,7 @@ O registro é um metadado local da máquina usado para descobrir e selecionar in
 
 O registro não é a fonte da verdade do conteúdo das instâncias. Cada instância possui seu próprio marcador e seus dados em Markdown. Porém, um registro corrompido pode conter os únicos caminhos e rótulos conhecidos de várias instâncias.
 
-## Decisão proposta
+## Decisão
 
 1. Adicionar um comando explícito: `engcrate instance recover <CAMINHO> [--label RÓTULO]`.
 2. A recuperação só é permitida quando existe um arquivo de registro, mas ele não pode ser lido, interpretado ou validado. Se o registro não existe, o procedimento correto continua sendo o registro normal. Se o registro é válido, a recuperação deve recusar a operação e orientar o usuário a usar `instance register`.
