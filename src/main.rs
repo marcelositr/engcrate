@@ -14,7 +14,7 @@ fn fail(message: impl AsRef<str>) -> ! {
 
 fn usage() {
     println!(
-        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  import <SOURCE> [--apply] [--json]\n  import recover <JOURNAL>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance recover <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  import <SOURCE> [--apply] [--json]\n  import recover <JOURNAL>\n  export <DESTINATION> [--apply] [--json]\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance recover <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -1081,7 +1081,7 @@ fn main_result() -> Result<(), String> {
     }
     let accepts_json = matches!(
         command_name.as_str(),
-        "today" | "search" | "index" | "import" | "validate" | "doctor" | "version"
+        "today" | "search" | "index" | "import" | "export" | "validate" | "doctor" | "version"
     ) || (command_name == "project"
         && args.get(1).map(String::as_str) == Some("status"))
         || (command_name == "instance"
@@ -1821,6 +1821,53 @@ fn main_result() -> Result<(), String> {
                 );
             } else {
                 import::print_report(&report);
+            }
+        }
+        "export" => {
+            if args.len() < 2 || args.len() > 3 {
+                return Err("usage: engcrate export <DESTINATION> [--apply] [--json]".to_string());
+            }
+            let mut apply = false;
+            for option in args.iter().skip(2) {
+                match option.as_str() {
+                    "--apply" if !apply => apply = true,
+                    _ => {
+                        return Err(
+                            "usage: engcrate export <DESTINATION> [--apply] [--json]".to_string(),
+                        )
+                    }
+                }
+            }
+            let cwd = env::current_dir().map_err(|error| error.to_string())?;
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let report =
+                export::export_path(&instance.root, Path::new(&args[1]), apply)?;
+            if json_output {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?
+                );
+            } else {
+                println!(
+                    "{} export: {} file(s), {} byte(s)",
+                    if report.dry_run { "Dry-run" } else { "Completed" },
+                    report.files,
+                    report.total_bytes
+                );
+                println!("Source: {}", report.source);
+                println!("Destination: {}", report.destination);
+                for item in &report.items {
+                    println!(
+                        "  {} -> {} ({} bytes)",
+                        item.source, item.destination, item.bytes
+                    );
+                }
+                for warning in &report.warnings {
+                    println!("warning: {warning}");
+                }
+                if report.dry_run {
+                    println!("Nothing was written. Repeat with --apply to publish the export.");
+                }
             }
         }
         "validate" => {
