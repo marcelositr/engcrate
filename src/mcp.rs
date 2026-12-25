@@ -367,9 +367,7 @@ fn handle_request(root: &Path, request: Value) -> Option<Value> {
     }
     let id = match request.get("id") {
         Some(Value::String(_)) => request["id"].clone(),
-        Some(Value::Number(number)) if number.is_i64() || number.is_u64() => {
-            request["id"].clone()
-        }
+        Some(Value::Number(number)) if number.is_i64() || number.is_u64() => request["id"].clone(),
         None if request.get("method").and_then(Value::as_str).is_some() => return None,
         None => {
             return Some(error_response(

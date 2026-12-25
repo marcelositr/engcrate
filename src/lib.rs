@@ -492,47 +492,45 @@ pub fn registry_path() -> Result<PathBuf, String> {
     }
 }
 
-pub fn load_registry() -> Result<Registry, String> {
-    let path = registry_path()?;
-    if !path.exists() {
-        return Ok(Registry {
-            registry_version: 1,
-            active_instance_id: None,
-            instances: Vec::new(),
-        });
-    }
-    let text = fs::read_to_string(&path)
-        .map_err(|e| format!("{}: cannot read registry: {e}", path.display()))?;
-    let value: Value = serde_json::from_str(&text).map_err(|e| {
+fn parse_registry_bytes(bytes: &[u8], path: &Path) -> Result<Registry, String> {
+    let text = std::str::from_utf8(bytes).map_err(|error| {
         format!(
-            "{}: invalid registry JSON: {e}; move the file aside and re-register instances",
+            "{}: registry is not valid UTF-8: {error}; recover with engcrate instance recover <PATH> after validating an instance",
             path.display()
         )
     })?;
-    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(|e| {
+    let value: Value = serde_json::from_str(text).map_err(|error| {
         format!(
-            "{}; correct the registry to match schemas/registry.schema.json",
-            e.join("\n")
+            "{}: invalid registry JSON: {error}; recover with engcrate instance recover <PATH> after validating an instance",
+            path.display()
         )
     })?;
+    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(
+        |errors| {
+            format!(
+                "{}; recover with engcrate instance recover <PATH> after validating an instance",
+                errors.join("\n")
+            )
+        },
+    )?;
     let registry: Registry = serde_json::from_value(value)
-        .map_err(|e| format!("{}: invalid registry structure: {e}", path.display()))?;
+        .map_err(|error| format!("{}: invalid registry structure: {error}", path.display()))?;
     let mut ids = std::collections::HashSet::new();
     let mut paths = std::collections::HashSet::new();
     for entry in &registry.instances {
         if !Path::new(&entry.path).is_absolute() {
-            return Err(format!("{}: registry path '{}' is not absolute; re-register the instance from its current location", path.display(), entry.path));
+            return Err(format!("{}: registry path '{}' is not absolute; re-register the instance from its current location or recover it with engcrate instance recover <PATH>", path.display(), entry.path));
         }
         if !ids.insert(entry.instance_id.clone()) {
             return Err(format!(
-                "{}: duplicate instance UUID {}; remove the duplicate registry entry",
+                "{}: duplicate instance UUID {}; remove the duplicate registry entry or recover with engcrate instance recover <PATH>",
                 path.display(),
                 entry.instance_id
             ));
         }
         if !paths.insert(entry.path.clone()) {
             return Err(format!(
-                "{}: duplicate instance path {}; keep only one registry entry",
+                "{}: duplicate instance path {}; keep only one registry entry or recover with engcrate instance recover <PATH>",
                 path.display(),
                 entry.path
             ));
@@ -541,12 +539,41 @@ pub fn load_registry() -> Result<Registry, String> {
     if let Some(active) = &registry.active_instance_id {
         if !ids.contains(active) {
             return Err(format!(
-                "{}: active_instance_id does not exist in instances; select a registered instance",
+                "{}: active_instance_id does not exist in instances; select a registered instance or recover with engcrate instance recover <PATH>",
                 path.display()
             ));
         }
     }
     Ok(registry)
+}
+
+pub fn load_registry() -> Result<Registry, String> {
+    let path = registry_path()?;
+    match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Registry {
+                registry_version: 1,
+                active_instance_id: None,
+                instances: Vec::new(),
+            });
+        }
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect registry: {error}",
+                path.display()
+            ));
+        }
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+            return Err(format!(
+                "{}: registry must be a regular file, not a symlink or directory",
+                path.display()
+            ));
+        }
+        Ok(_) => {}
+    }
+    let bytes = fs::read(&path)
+        .map_err(|error| format!("{}: cannot read registry: {error}", path.display()))?;
+    parse_registry_bytes(&bytes, &path)
 }
 
 pub fn save_registry(registry: &Registry) -> Result<(), String> {
@@ -558,6 +585,143 @@ pub fn save_registry(registry: &Registry) -> Result<(), String> {
     let bytes =
         serde_json::to_vec_pretty(&value).map_err(|e| format!("cannot serialize registry: {e}"))?;
     atomic_write(&path, &bytes, true)
+}
+
+fn create_registry_backup_at(
+    registry_path: &Path,
+    contents: &[u8],
+    backup_path: &Path,
+) -> Result<(), std::io::Error> {
+    let parent = registry_path.parent().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "registry path has no parent",
+        )
+    })?;
+    let mut temporary = NamedTempFile::new_in(parent)?;
+    temporary.write_all(contents)?;
+    temporary.as_file().sync_all()?;
+    temporary
+        .persist_noclobber(backup_path)
+        .map_err(|error| error.error)?;
+    Ok(())
+}
+
+fn preserve_registry_backup(registry_path: &Path, contents: &[u8]) -> Result<PathBuf, String> {
+    let parent = registry_path.parent().ok_or_else(|| {
+        format!(
+            "{}: registry path has no parent directory",
+            registry_path.display()
+        )
+    })?;
+    let filename = registry_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("instances.json");
+
+    for _ in 0..16 {
+        let backup_path = parent.join(format!("{filename}.corrupt-{}.bak", Uuid::new_v4()));
+        match create_registry_backup_at(registry_path, contents, &backup_path) {
+            Ok(()) => return Ok(backup_path),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(format!(
+                    "{}: cannot preserve corrupt registry backup: {error}",
+                    backup_path.display()
+                ))
+            }
+        }
+    }
+
+    Err(format!(
+        "{}: could not allocate a unique registry backup name after 16 attempts",
+        registry_path.display()
+    ))
+}
+
+pub fn recover_instance_registry(
+    root: &Path,
+    label: Option<String>,
+) -> Result<(InstanceMarker, PathBuf), String> {
+    let root = root
+        .canonicalize()
+        .map_err(|error| format!("{}: cannot resolve instance path: {error}", root.display()))?;
+    let marker = load_marker(&root)?;
+    let registry_file = registry_path()?;
+
+    let metadata = fs::symlink_metadata(&registry_file).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            format!(
+                "{}: registry does not exist; use engcrate instance register <PATH> instead",
+                registry_file.display()
+            )
+        } else {
+            format!(
+                "{}: cannot inspect registry: {error}",
+                registry_file.display()
+            )
+        }
+    })?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!(
+            "{}: registry must be a regular file, not a symlink or directory",
+            registry_file.display()
+        ));
+    }
+
+    let original_bytes = fs::read(&registry_file).map_err(|error| {
+        format!(
+            "{}: cannot read corrupt registry: {error}",
+            registry_file.display()
+        )
+    })?;
+    if parse_registry_bytes(&original_bytes, &registry_file).is_ok() {
+        return Err(format!(
+            "{}: registry is valid; use engcrate instance register <PATH> instead of recovery",
+            registry_file.display()
+        ));
+    }
+
+    let recovered = Registry {
+        registry_version: 1,
+        active_instance_id: Some(marker.instance_id.clone()),
+        instances: vec![RegistryEntry {
+            instance_id: marker.instance_id.clone(),
+            path: root.to_string_lossy().to_string(),
+            label,
+        }],
+    };
+    let value = serde_json::to_value(&recovered)
+        .map_err(|error| format!("cannot serialize recovered registry: {error}"))?;
+    validate_json_schema(&value, REGISTRY_SCHEMA, "recovered registry")
+        .map_err(|errors| errors.join("\n"))?;
+    let replacement = serde_json::to_vec_pretty(&value)
+        .map_err(|error| format!("cannot serialize recovered registry: {error}"))?;
+
+    let backup_path = preserve_registry_backup(&registry_file, &original_bytes)?;
+    let current_bytes = fs::read(&registry_file).map_err(|error| {
+        format!(
+            "{}: cannot recheck registry after backup; backup preserved at {}: {error}",
+            registry_file.display(),
+            backup_path.display()
+        )
+    })?;
+    if current_bytes != original_bytes {
+        return Err(format!(
+            "{}: registry changed during recovery; no replacement was made and the original bytes were preserved at {}",
+            registry_file.display(),
+            backup_path.display()
+        ));
+    }
+
+    atomic_write(&registry_file, &replacement, true).map_err(|error| {
+        format!(
+            "{error}; corrupt registry backup preserved at {}",
+            backup_path.display()
+        )
+    })?;
+
+    Ok((marker, backup_path))
 }
 
 pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceMarker, String> {
@@ -1785,5 +1949,40 @@ mod phase2_validation_tests {
             secret_category("ordinary project status without credentials"),
             None
         );
+    }
+}
+
+#[cfg(test)]
+mod registry_recovery_backup_tests {
+    use super::*;
+
+    #[test]
+    fn registry_backup_preserves_exact_bytes() {
+        let temporary = tempfile::tempdir().unwrap();
+        let registry = temporary.path().join("instances.json");
+        let backup = temporary.path().join("instances.json.corrupt-test.bak");
+        let original = b"\xff{ malformed registry bytes \x00";
+        fs::write(&registry, b"current registry").unwrap();
+
+        create_registry_backup_at(&registry, original, &backup).unwrap();
+
+        assert_eq!(fs::read(&backup).unwrap(), original);
+        assert_eq!(fs::read(&registry).unwrap(), b"current registry");
+    }
+
+    #[test]
+    fn registry_backup_never_overwrites_a_collision() {
+        let temporary = tempfile::tempdir().unwrap();
+        let registry = temporary.path().join("instances.json");
+        let backup = temporary.path().join("instances.json.corrupt-test.bak");
+        let existing = b"existing backup must survive";
+        fs::write(&registry, b"corrupt registry").unwrap();
+        fs::write(&backup, existing).unwrap();
+
+        let error = create_registry_backup_at(&registry, b"replacement", &backup).unwrap_err();
+
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&backup).unwrap(), existing);
+        assert_eq!(fs::read(&registry).unwrap(), b"corrupt registry");
     }
 }

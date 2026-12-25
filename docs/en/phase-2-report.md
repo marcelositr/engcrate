@@ -1,6 +1,6 @@
 # Phase 2 report — complete CLI and validation
 
-**Status: APPROVED BY MUÇARELO; LOCAL LINUX TEST SUITE PASSED; PHASE 2 CLOSED.**
+**Status: APPROVED BY MUÇARELO; LOCAL LINUX TEST SUITE PASSED; PHASE 2 CLOSED.** Integrated into `main` by PR #4, merge commit `534d2e8c0cb8f7680c14a6c12c0f207957ccdf53`.
 
 Implementation branch: `fix/phase-2-write-confinement-final`  
 Audited correction commit: `c8b13e7` — `Fix Phase 2 portability checks and tests`  
@@ -68,9 +68,9 @@ No installed-binary smoke test or installation proof is claimed in this report. 
 
 - `today` treats a project as active when it has a regular, valid `state.md` under `projects/<slug>/`; archived projects are excluded. Captures are read directly from files and no undocumented result cap is added.
 - Project notes use automatic frontmatter and title derivation; an existing note is never overwritten.
-- No attachment extension allowlist or maximum size was invented. The Phase 0 contract requires an ADR before those defaults are chosen; this remains a pre-beta decision.
+- No attachment extension allowlist or maximum size was invented. The Phase 0 contract requires an ADR before those defaults are chosen; this remains undefined and outside the current private Linux beta; an ADR is required before implementing attachment support in a later phase.
 - No new runtime dependency was added in Phase 2. `Cargo.lock` is committed to record the resolved dependency graph; `Cargo.toml` is unchanged.
-- The existing `tempfile` production dependency and the footprint of `jsonschema` remain review items before beta.
+- The `tempfile` production use and `jsonschema` footprint were reviewed during Phase 5; see [the dependency review](dependency-review.md).
 
 ## Risks and deferred proof
 
@@ -78,7 +78,7 @@ No installed-binary smoke test or installation proof is claimed in this report. 
 - The Markdown link parser supports the project's common inline and reference-style forms, not the entire CommonMark grammar.
 - The write-confinement checks close the pre-existing symlink paths covered by the tests, but a residual TOCTOU race remains as described above.
 - The symlink-specific write-confinement test uses Unix filesystem behavior. Local proof is Linux-only.
-- Windows and macOS validation is explicitly **deferred until before beta**, when one complete Linux/macOS/Windows matrix can be run after Marcelo authorizes it. The current approval is not cross-platform approval.
+- Windows and macOS validation was initially scheduled before beta, then superseded by ADR 0008: proof is deferred until after the owner approves real-world Linux use and later decides to make the repository public. The current approval is not cross-platform approval.
 
 ## Explicitly out of scope
 
@@ -88,7 +88,7 @@ Search, the product FTS5 index and `index rebuild` (Phase 3); MCP (Phase 4); imp
 
 GitHub Actions CI remains paused by Marcelo's decision. The repository workflows are manual-only (`workflow_dispatch`); no workflow was dispatched for this work or its integration.
 
-**Phase 2 is closed. Phase 3 has not started and requires Marcelo's separate explicit authorization.**
+**At Phase 2 closure, Phase 3 had not started and required Marcelo's separate explicit authorization. Phase 3 subsequently proceeded under that separate authorization and was merged through PR #5.**
 
 ## Superseding platform decision (2026-12-24)
 

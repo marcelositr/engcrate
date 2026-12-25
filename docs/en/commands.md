@@ -4,12 +4,13 @@ This document records the implemented CLI command syntax and stable human/JSON o
 
 ## Implemented commands
 
-- `init [PATH]`: initialize an empty instance, create `.engcrate/instance.json`, and register it. Refuses a non-empty destination. Does not silently change the active default.
+- `init [PATH]`: initialize an empty instance, copy the complete instance template (README, AGENTS.md, `.gitignore`, directory placeholders and eight official type templates), create `.engcrate/instance.json`, and register it. Refuses a non-empty destination. Does not silently change the active default.
 - `capture [TEXT]`: capture only the supplied Markdown body to `inbox/`. If TEXT is omitted, read the body from stdin or the configured editor (`VISUAL`, then `EDITOR`). Never prompt for classification or metadata. Generate frontmatter, title from the first non-empty body line, UUID, UTC RFC3339 timestamps and filename automatically.
 - `today [--json]`: read the active instance without consulting the search index. Show all valid captures in `inbox/`, sorted by frontmatter `created_at` descending, and active projects in `projects/`. A project is considered active for this view when it has a regular `state.md` file in its project directory. The command does not modify files.
 - `search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]`: search title, Markdown body, tags and project metadata using the local FTS5 index. Query terms are treated as literal tokens joined with OR; punctuation and FTS/SQL operators are not executable syntax. Matching ignores letter case and diacritics. The default result limit is 10; the maximum is 100. Results use BM25 ranking with title weight 8, body weight 1, tags weight 3 and project weight 2.
 - `index rebuild [--json]`: explicitly discard the current derived search contents and rebuild the index from valid Markdown files. This never deletes or rewrites Markdown.
 - `instance register <PATH> [--label LABEL]`: verify an existing marker and register the instance.
+- `instance recover <PATH> [--label LABEL]`: validate the supplied instance, preserve an invalid existing registry byte-for-byte in a unique backup, then atomically replace it with a version-1 registry containing only that instance as the active instance. Refuses a missing or valid registry. Other instances must be registered again individually.
 - `instance list [--json]`: list registered instances and identify the configured default.
 - `instance use <UUID>`: set the default active instance.
 - `instance current [--json]`: print the instance resolved for this invocation.
@@ -18,7 +19,7 @@ This document records the implemented CLI command syntax and stable human/JSON o
 - `decision new <project> <slug>`: create a proposed decision record in an existing project's `decisions/` directory.
 - `note new <project> <slug>`: create a `project-note` in the project's `notes/` directory. Supply the Markdown body through stdin, or configure `VISUAL` / `EDITOR`. The first non-empty body line becomes the title; the slug becomes the filename. Creation never overwrites an existing note.
 - `validate [--strict] [--json]`: validate managed document schemas, required fields, type/location consistency, kebab-case paths, relative links, reserved paths, attachment location/names and heuristic secret patterns. Secret findings include only path, line and category, never the matched value. Missing relative targets and possible secrets are warnings; `--strict` promotes warnings to errors. Validation does not write to the instance.
-- `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction.
+- `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction. For an unreadable or uninspectable registry path, restore filesystem access and ensure the path is a regular non-symlink file before attempting recovery. `instance recover <PATH>` is only for an existing registry whose bytes are readable but invalid; if the registry is absent, use `instance register <PATH>`.
 - `version [--json]`: report product version, content-format version and the independent internal `index_schema_version` (currently `2`).
 
 - `mcp`: start the local read-only MCP server over stdio. The process resolves one active instance at startup and exposes only the eight documented read tools. See [MCP server contract](mcp.md).
@@ -49,7 +50,7 @@ Read/validation commands provide human output by default. Errors identify the re
 
 Managed Markdown is collected from `inbox/`, `projects/`, `reference/` and `archive/`. Root `README.md`, `AGENTS.md` and editable templates are not managed notes. The validator checks frontmatter against the Phase 0 Draft 2020-12 schema, the expected type for known directories, project identity, stable names, relative-link containment and reserved internal paths. It rejects Obsidian wikilinks as non-canonical syntax.
 
-Non-Markdown links must resolve under `attachments/`. Attachment file and directory names must be portable lowercase ASCII kebab-case (with a lowercase extension); escaping or broken symlinks are errors, and in-root symlinks are not traversed. The Phase 0 contract says attachment type allowlists and maximum sizes require an ADR before defaults are chosen. Phase 2 therefore does not invent an allowlist or size threshold; those remain an explicit pre-beta decision.
+Non-Markdown links must resolve under `attachments/`. Attachment file and directory names must be portable lowercase ASCII kebab-case (with a lowercase extension); escaping or broken symlinks are errors, and in-root symlinks are not traversed. The Phase 0 contract requires an ADR before choosing attachment type allowlists and maximum sizes. Phase 2 did not invent an allowlist or size threshold. These controls remain undefined and outside the current private Linux beta; an ADR is required before implementing attachment support in a later phase.
 
 Secret scanning is heuristic. It recognizes common credential assignments, selected token prefixes and private-key markers. Findings are warnings unless strict mode is enabled. The diagnostic never prints matched bytes.
 

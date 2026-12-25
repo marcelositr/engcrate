@@ -14,7 +14,7 @@ fn fail(message: impl AsRef<str>) -> ! {
 
 fn usage() {
     println!(
-        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance recover <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -681,7 +681,11 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
         .unwrap_or_default();
     let registry_exists = registry_path_result
         .as_ref()
-        .map(|path| path.exists())
+        .map(|path| match fs::symlink_metadata(path) {
+            Ok(_) => true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(_) => true,
+        })
         .unwrap_or(false);
 
     let (
@@ -745,16 +749,27 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                 problems,
             )
         }
-        Err(error) => (
-            false,
-            0,
-            None,
-            json!(error),
-            json!("Correct the registry JSON/schema or re-register the affected instance; see the cause above."),
-            "invalid",
-            Vec::new(),
-            Vec::new(),
-        ),
+        Err(error) => {
+            let action = if error.contains("cannot read registry")
+                || error.contains("cannot inspect registry")
+            {
+                "Restore filesystem access to the registry path and ensure it is an existing regular non-symlink file. Recovery is valid only when the file bytes are readable but fail UTF-8, JSON, schema or semantic validation; then run engcrate instance recover <PATH>. If the registry is missing, use engcrate instance register <PATH>."
+            } else if error.contains("neither XDG_CONFIG_HOME nor HOME is set") {
+                "Set XDG_CONFIG_HOME or HOME so Engcrate can locate its machine-local registry, then run engcrate doctor again."
+            } else {
+                "Validate an existing instance, then run engcrate instance recover <PATH> to preserve the invalid registry as a backup. If the registry is missing, use engcrate instance register <PATH>."
+            };
+            (
+                false,
+                0,
+                None,
+                json!(error),
+                json!(action),
+                "invalid",
+                Vec::new(),
+                Vec::new(),
+            )
+        }
     };
 
     let resolution = resolve_instance(explicit_instance, cwd);
@@ -1007,6 +1022,38 @@ fn main_result() -> Result<(), String> {
                 let marker = register_instance(Path::new(path), label)?;
                 println!("Registered instance {}", marker.instance_id);
             }
+            Some("recover") => {
+                let path = args.get(2).ok_or_else(|| {
+                    "usage: engcrate instance recover <PATH> [--label LABEL]".to_string()
+                })?;
+                if args.iter().any(|arg| arg == "--label")
+                    && !args.windows(2).any(|pair| pair[0] == "--label")
+                {
+                    return Err("--label requires a non-empty label value".to_string());
+                }
+                let label = args
+                    .windows(2)
+                    .find(|window| window[0] == "--label")
+                    .map(|window| window[1].clone());
+                if label
+                    .as_deref()
+                    .is_some_and(|value| value.trim().is_empty())
+                {
+                    return Err("--label requires a non-empty label value".to_string());
+                }
+                let expected_len = if label.is_some() { 5 } else { 3 };
+                if args.len() != expected_len {
+                    return Err(
+                        "usage: engcrate instance recover <PATH> [--label LABEL]".to_string()
+                    );
+                }
+                let (marker, backup_path) = recover_instance_registry(Path::new(path), label)?;
+                println!("Recovered instance {}", marker.instance_id);
+                println!("Preserved corrupt registry: {}", backup_path.display());
+                println!(
+                    "Register any other instances again with engcrate instance register <PATH>."
+                );
+            }
             Some("list") => {
                 let registry = match load_registry() {
                     Ok(registry) => registry,
@@ -1017,7 +1064,7 @@ fn main_result() -> Result<(), String> {
                                 json!({
                                     "registry": null,
                                     "error": error,
-                                    "suggested_action": "Correct the registry JSON/schema or re-register the affected instance."
+                                    "suggested_action": "Run engcrate instance recover <PATH> with a valid instance; the corrupt registry will be preserved as a backup."
                                 })
                             );
                         }

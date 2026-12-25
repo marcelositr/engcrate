@@ -475,7 +475,57 @@ fn doctor_reports_corrupt_registry_without_hiding_resolution_source() {
         .contains("invalid registry JSON"));
     assert_eq!(report["resolution"]["resolved"], true);
     assert_eq!(report["resolution"]["source"], "nearest ancestor marker");
-    assert!(report["registry"]["suggested_action"].as_str().is_some());
+    assert!(report["registry"]["suggested_action"]
+        .as_str()
+        .unwrap()
+        .contains("instance recover"));
+}
+
+#[cfg(unix)]
+#[test]
+fn doctor_rejects_registry_symlink_even_when_target_is_valid() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let target_path = config.join("engcrate").join("registry-target.json");
+    let valid_registry = std::fs::read(&registry_path).unwrap();
+    std::fs::write(&target_path, valid_registry).unwrap();
+    std::fs::remove_file(&registry_path).unwrap();
+    symlink(&target_path, &registry_path).unwrap();
+
+    let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
+    assert!(doctor.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+
+    assert_eq!(report["healthy"], false);
+    assert_eq!(report["registry"]["exists"], true);
+    assert_eq!(report["registry"]["state"], "invalid");
+    assert!(report["registry"]["error"]
+        .as_str()
+        .unwrap()
+        .contains("registry must be a regular file"));
+    let action = report["registry"]["suggested_action"].as_str().unwrap();
+    assert!(action.contains("regular non-symlink file"));
+    assert!(action.contains("bytes are readable"));
 }
 
 #[test]
@@ -914,4 +964,335 @@ fn validate_rejects_attachment_symlink_that_escapes_instance() {
     assert!(!output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("attachment symlink escapes the instance root"));
+}
+
+#[test]
+fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_instances() {
+    let temporary = tempdir().unwrap();
+    let first = temporary.path().join("first-instance");
+    let second = temporary.path().join("second-instance");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    for instance in [&first, &second] {
+        let initialized = run(
+            &bin,
+            temporary.path(),
+            &config,
+            &["init", instance.to_str().unwrap()],
+        );
+        assert!(
+            initialized.status.success(),
+            "{}",
+            String::from_utf8_lossy(&initialized.stderr)
+        );
+    }
+
+    let capture = run(
+        &bin,
+        &first,
+        &config,
+        &["capture", "Preserved user content"],
+    );
+    assert!(capture.status.success());
+    let marker_before = std::fs::read(first.join(".engcrate/instance.json")).unwrap();
+    let readme_before = std::fs::read(first.join("README.md")).unwrap();
+    let first_marker: serde_json::Value = serde_json::from_slice(&marker_before).unwrap();
+    let second_marker: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(second.join(".engcrate/instance.json")).unwrap())
+            .unwrap();
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let valid_registry_before_recovery = std::fs::read(&registry_path).unwrap();
+    for empty_label in ["", "   "] {
+        let rejected = run(
+            &bin,
+            &first,
+            &config,
+            &[
+                "instance",
+                "recover",
+                first.to_str().unwrap(),
+                "--label",
+                empty_label,
+            ],
+        );
+        assert!(!rejected.status.success());
+        assert!(String::from_utf8_lossy(&rejected.stderr)
+            .contains("--label requires a non-empty label value"));
+        assert_eq!(
+            std::fs::read(&registry_path).unwrap(),
+            valid_registry_before_recovery
+        );
+    }
+
+    let corrupt_bytes = b"\xff{ malformed registry bytes \x00".to_vec();
+    std::fs::write(&registry_path, &corrupt_bytes).unwrap();
+
+    let recovered = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &[
+            "instance",
+            "recover",
+            first.to_str().unwrap(),
+            "--label",
+            "Recovered primary",
+        ],
+    );
+    assert!(
+        recovered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&recovered.stderr)
+    );
+    let output = String::from_utf8_lossy(&recovered.stdout);
+    let backup_line = output
+        .lines()
+        .find_map(|line| line.strip_prefix("Preserved corrupt registry: "))
+        .expect("recovery reports the backup path");
+    let backup_path = std::path::PathBuf::from(backup_line);
+    assert_eq!(std::fs::read(&backup_path).unwrap(), corrupt_bytes);
+    assert_eq!(
+        std::fs::read(first.join(".engcrate/instance.json")).unwrap(),
+        marker_before
+    );
+    assert_eq!(
+        std::fs::read(first.join("README.md")).unwrap(),
+        readme_before
+    );
+    assert!(first.join("inbox").read_dir().unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .path()
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(|name| name.starts_with("20") && name.ends_with(".md"))
+            .unwrap_or(false)
+    }));
+
+    let registry: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
+    assert_eq!(registry["registry_version"], 1);
+    assert_eq!(registry["active_instance_id"], first_marker["instance_id"]);
+    assert_eq!(registry["instances"].as_array().unwrap().len(), 1);
+    let expected_first_path = first.canonicalize().unwrap().to_string_lossy().to_string();
+    assert_eq!(registry["instances"][0]["path"], expected_first_path);
+    assert_eq!(registry["instances"][0]["label"], "Recovered primary");
+
+    let register_second = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "register", second.to_str().unwrap()],
+    );
+    assert!(
+        register_second.status.success(),
+        "{}",
+        String::from_utf8_lossy(&register_second.stderr)
+    );
+    let registry: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
+    assert_eq!(registry["instances"].as_array().unwrap().len(), 2);
+    assert!(registry["instances"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| entry["instance_id"] == second_marker["instance_id"]));
+    assert_eq!(registry["active_instance_id"], first_marker["instance_id"]);
+}
+
+#[test]
+fn instance_recover_accepts_schema_invalid_registry() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(initialized.status.success());
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let corrupt_bytes = br#"{"registry_version":1,"instances":[],"unexpected":true}"#.to_vec();
+    std::fs::write(&registry_path, &corrupt_bytes).unwrap();
+
+    let recovered = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "recover", vault.to_str().unwrap()],
+    );
+    assert!(
+        recovered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&recovered.stderr)
+    );
+    let backup_path = String::from_utf8_lossy(&recovered.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("Preserved corrupt registry: "))
+        .map(std::path::PathBuf::from)
+        .unwrap();
+    assert_eq!(std::fs::read(backup_path).unwrap(), corrupt_bytes);
+    let registry: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
+    assert_eq!(registry["instances"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn instance_recover_refuses_valid_registry_and_invalid_instance_without_changes() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(initialized.status.success());
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let valid_bytes = std::fs::read(&registry_path).unwrap();
+    let valid_attempt = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "recover", vault.to_str().unwrap()],
+    );
+    assert!(!valid_attempt.status.success());
+    assert!(String::from_utf8_lossy(&valid_attempt.stderr).contains("registry is valid"));
+    assert_eq!(std::fs::read(&registry_path).unwrap(), valid_bytes);
+    assert_eq!(
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
+        1
+    );
+
+    let corrupt_bytes = b"{ invalid registry".to_vec();
+    std::fs::write(&registry_path, &corrupt_bytes).unwrap();
+    let missing = temporary.path().join("missing-instance");
+    let missing_attempt = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "recover", missing.to_str().unwrap()],
+    );
+    assert!(!missing_attempt.status.success());
+    assert_eq!(std::fs::read(&registry_path).unwrap(), corrupt_bytes);
+    assert_eq!(
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
+        1
+    );
+
+    let marker_path = vault.join(".engcrate/instance.json");
+    let mut invalid_marker_value: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&marker_path).unwrap()).unwrap();
+    invalid_marker_value["format_version"] = serde_json::json!(99);
+    std::fs::write(
+        &marker_path,
+        serde_json::to_vec(&invalid_marker_value).unwrap(),
+    )
+    .unwrap();
+    let invalid_marker = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "recover", vault.to_str().unwrap()],
+    );
+    assert!(!invalid_marker.status.success());
+    assert_eq!(std::fs::read(&registry_path).unwrap(), corrupt_bytes);
+    assert_eq!(
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
+        1
+    );
+}
+
+#[test]
+fn instance_recover_requires_an_existing_registry_file() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(initialized.status.success());
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    std::fs::remove_file(&registry_path).unwrap();
+    let recovered = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "recover", vault.to_str().unwrap()],
+    );
+    assert!(!recovered.status.success());
+    assert!(String::from_utf8_lossy(&recovered.stderr).contains("registry does not exist"));
+    assert!(!registry_path.exists());
+    assert_eq!(
+        std::fs::read_dir(config.join("engcrate")).unwrap().count(),
+        0
+    );
+}
+
+#[test]
+fn instance_recover_accepts_semantically_invalid_registry() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(initialized.status.success());
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let corrupt_bytes =
+        br#"{"registry_version":1,"active_instance_id":"123e4567-e89b-12d3-a456-426614174000","instances":[]}"#
+            .to_vec();
+    std::fs::write(&registry_path, &corrupt_bytes).unwrap();
+
+    let recovered = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "recover", vault.to_str().unwrap()],
+    );
+    assert!(
+        recovered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&recovered.stderr)
+    );
+    let backup_path = String::from_utf8_lossy(&recovered.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("Preserved corrupt registry: "))
+        .map(std::path::PathBuf::from)
+        .unwrap();
+    assert_eq!(std::fs::read(backup_path).unwrap(), corrupt_bytes);
+    let registry: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
+    assert_eq!(
+        registry["active_instance_id"],
+        registry["instances"][0]["instance_id"]
+    );
 }

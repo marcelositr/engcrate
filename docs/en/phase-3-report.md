@@ -1,6 +1,6 @@
 # Phase 3 report: professional FTS5 search
 
-Status: implementation and local Linux validation complete; awaiting independent Muçarelo audit and Marcelo's approval. Not approved or integrated into `main`. Date: 2026-12-23. Audited candidate commit: `5854672`.
+Status: APPROVED BY MUÇARELO AND OWNER; Phase 3 merged into `main` through PR #5 on 2026-12-23, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Audited implementation commit: `5854672`.
 
 ## Scope delivered
 
@@ -59,7 +59,7 @@ These are Marcelo's reported local results, not a CI run. GitHub Actions remains
 
 The executable size is the whole Engcrate binary; a Phase 2 baseline size was not captured in the supplied measurements, so no incremental size delta is claimed. Likewise, the clean build time is a single environment measurement, not a controlled comparative build-cost study.
 
-The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-compatible Rust crates and public-domain SQLite, bundled to guarantee FTS5 rather than relying on system SQLite compile options. The exact pin has been built on Linux. Windows/macOS proof for this exact dependency remains deferred to the pre-beta matrix by explicit project decision.
+The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-compatible Rust crates and public-domain SQLite, bundled to guarantee FTS5 rather than relying on system SQLite compile options. The exact pin has been built on Linux. Windows/macOS proof for this exact dependency is deferred under ADR 0008 until after the owner approves real-world Linux use and later decides to make the repository public; it is not a gate for the current private Linux beta.
 
 ## Known limitations and risks
 
@@ -73,7 +73,7 @@ The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-comp
 
 Implementation and reported Linux tests meet the phase's functional acceptance targets, including recall@10 >= 0.90 (measured 1.000). The 10,000-note benchmark and dependency/build measurements are documented with their limitations.
 
-**Phase 3 is ready for independent audit, not yet approved.** Await Muçarelo's review and Marcelo's explicit approval before creating the PR. Do not start Phase 4, merge to `main`, or trigger CI without separate authorization.
+**Phase 3 was independently audited and approved by Muçarelo, then merged through PR #5.** Phase 4 proceeded separately and was later approved and integrated through PR #6. GitHub Actions remained paused; neither merge required a CI run.
 
 ## Superseding platform decision (2026-12-24)
 

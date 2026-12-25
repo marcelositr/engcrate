@@ -1,0 +1,75 @@
+# Dependency review for the private Linux beta
+
+Status: runtime dependency decisions and Linux footprint measurements recorded. Cargo license metadata inventory generated; selected license expressions and packaged texts inspected. A documentation/source-text follow-up for `r-efi` remains open for any future non-Linux distribution.
+
+## Direct dependencies
+
+| Dependency | Product use | Decision |
+|---|---|---|
+| jsonschema | Runtime validation of the checked-in Draft 2020-12 schemas for documents, instance markers and registry data. | Keep. Default features are disabled. Its runtime role and resolved dependency tree were inspected. |
+| serde / serde_json | Typed metadata, registry and JSON command/MCP contracts. | Keep. |
+| serde_yaml_ng | YAML frontmatter parsing. | Keep. |
+| rusqlite 0.40.2 with bundled SQLite | Derived FTS5 search index. | Keep under ADR 0007; exact version is pinned. |
+| tempfile | Secure editor scratch file for interactive capture and same-filesystem staging directory for atomic project creation. | Keep as a production dependency. It is used by runtime code, not only tests. |
+| time | UTC RFC3339 timestamps. | Keep. |
+| uuid | Stable instance/document identifiers. | Keep. |
+
+No new runtime dependency is introduced by Phase 5.
+
+## tempfile source review
+
+The production CLI imports `tempfile::Builder` in `src/main.rs`. It creates:
+- a temporary Markdown file for the configured editor during interactive capture; and
+- a temporary directory beside the projects directory so a complete project tree can be published with a same-filesystem rename.
+
+Both are runtime operations. The dependency therefore remains under `[dependencies]`. Existing atomic-write code and no-overwrite behavior remain separate controls; this review does not claim tempfile alone makes every filesystem operation atomic.
+
+## jsonschema footprint
+
+The lockfile resolves **115 packages**, including target-specific packages. Cargo metadata reports a license expression for all 115 packages and none with a missing `license` field.
+
+The Linux dependency tree confirms `jsonschema 0.63.2` is a direct runtime dependency. It is required to validate the product's normative Draft 2020-12 schemas. `Cargo.toml` disables its default features. The reverse dependency tree also shows its transitive dependencies, including `referencing`, `jsonschema-value`, `ahash`, and shared utility crates. The feature-tree inspection was performed; it does not provide a controlled measurement of the binary contribution of jsonschema.
+
+Measured Linux beta artifacts:
+- Installed from a fresh temporary Cargo home using the private Git branch: **7 min 52 s** end-to-end, including fetching **91 crates / 16.2 MiB** and compiling. This is an installation measurement, not an isolated clean-build duration.
+- Release executable: **13,454,224 bytes** (about **12.83 MiB**).
+- A later local release build completed incrementally in about **0.226 s**; this was a no-op/incremental build and is not reported as clean-build time.
+
+Do not claim a jsonschema-only binary delta: no controlled comparison build was performed.
+
+## License inventory
+
+The resolved Cargo metadata inventory contains **115 packages; 115 have declared SPDX license expressions and 0 are missing the metadata field**. This confirms metadata completeness, not by itself the legal compatibility of every redistributed package.
+
+Selected findings from the inventory and local registry source inspection:
+
+| Package | Declared license | Inspection |
+|---|---|---|
+| `jsonschema 0.63.2` | MIT | MIT license file present. |
+| `tempfile 3.27.0` | MIT OR Apache-2.0 | MIT and Apache license files present. |
+| `libsqlite3-sys 0.38.2` | MIT | Declared license recorded. |
+| `foldhash 0.2.0` | Zlib | License file present; used through both `serde_yaml_ng` and `jsonschema`. |
+| `unicode-ident 1.0.27` | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT, Apache and Unicode license files present; Unicode-3.0 condition must remain visible in redistribution review. |
+| `borrow-or-share 0.2.4` | MIT-0 | License file present. |
+| `ryu 1.0.23` | Apache-2.0 OR BSL-1.0 | Apache and Boost/BSL license texts present. |
+| `windows-link 0.2.1`, `0.101.0` | MIT OR Apache-2.0 | Both versions are target-specific; both package directories contain MIT and Apache license texts. |
+| `r-efi 5.3.0`, `7.2.0` | MIT OR Apache-2.0 OR LGPL-2.1-or-later | Target-specific through `getrandom`; neither downloaded package directory contains a license text file. |
+
+The `--target all` dependency tree identifies the exact paths: `r-efi 5.3.0` is reached through `getrandom 0.3.4` from `jsonschema`; `r-efi 7.2.0` is reached through `getrandom 0.4.4` from `ahash` (used by `jsonschema`), `tempfile`, and `uuid`. `windows-link 0.2.1` is reached through `windows-sys 0.61.2` (including `parking_lot_core` and `rustix` paths); `windows-link 0.101.0` is reached through `windows-sys 0.101.0` via `rustix`/`tempfile`. These packages do not appear in the default Linux target tree, but remain part of the full cross-target lockfile inventory.
+
+The `r-efi` SPDX expression offers permissive alternatives (MIT or Apache-2.0), but the packaged source inspected locally contains no corresponding license text. This is **not a blocker for the private Linux beta**. Before any non-Linux binary distribution, inspect the upstream source/release package and confirm the required license texts and notices are included. Do not treat the declared SPDX expression alone as proof that redistribution packaging is complete.
+
+Other reviewed expressions include permissive MIT/Apache combinations, Apache-2.0, Zlib, BSL-1.0, MIT-0, Unlicense OR MIT, and Apache-2.0 WITH LLVM-exception alternatives. The generated metadata inventory is retained as the basis for a package-by-package notice review; this document does not claim to be a legal opinion.
+
+## Acceptance
+
+- [x] `tempfile` production use traced to two runtime flows; retain as production dependency.
+- [x] `jsonschema` runtime purpose and disabled default features documented.
+- [x] Cargo.lock committed and product package version aligned to `0.2.0-beta.1`.
+- [x] Linux normal/feature dependency trees inspected.
+- [x] Fresh Cargo-home installation completed; elapsed time and downloaded crate volume recorded.
+- [x] Linux Release executable byte size recorded.
+- [x] Cargo metadata inventory generated: 115 packages, 0 missing license expressions.
+- [x] Selected direct/transitive license expressions and available license texts inspected.
+- [ ] `r-efi` upstream license-text/notice packaging confirmed before any non-Linux distribution.
+- [x] Isolated clean Release build measured after `cargo clean`: **6 min 05 s (365.177 s)**.

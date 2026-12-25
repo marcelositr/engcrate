@@ -1,6 +1,6 @@
 # Relatório da Fase 2 — CLI completa e validação
 
-**Estado: APROVADA PELO MUÇARELO; SUÍTE LOCAL NO LINUX APROVADA; FASE 2 ENCERRADA.**
+**Estado: APROVADA PELO MUÇARELO; SUÍTE LOCAL NO LINUX APROVADA; FASE 2 ENCERRADA.** Integrada à `main` pelo PR #4, merge commit `534d2e8c0cb8f7680c14a6c12c0f207957ccdf53`.
 
 Branch da implementação: `fix/phase-2-write-confinement-final`  
 Commit de correção auditado: `c8b13e7` — `Fix Phase 2 portability checks and tests`  
@@ -68,9 +68,9 @@ Este relatório não afirma que houve teste do binário instalado nem prova de i
 
 - Para `today`, um projeto é ativo quando possui um `state.md` regular e válido em `projects/<slug>/`; projetos arquivados ficam de fora. As capturas são lidas diretamente dos arquivos e não há limite arbitrário de resultados.
 - Notas de projeto recebem frontmatter e título automaticamente; uma nota existente nunca é sobrescrita.
-- Nenhuma allowlist de extensões nem tamanho máximo de anexos foi inventado. O contrato da Fase 0 exige ADR antes de escolher esses padrões; a decisão permanece para antes do beta.
+- Nenhuma allowlist de extensões nem tamanho máximo de anexos foi inventado. O contrato da Fase 0 exige ADR antes de escolher esses padrões; a decisão continua indefinida e fora do beta privado Linux atual; uma ADR será necessária antes de implementar suporte a anexos em uma fase futura.
 - Nenhuma dependência de runtime nova foi adicionada na Fase 2. `Cargo.lock` foi versionado para registrar a árvore de dependências resolvida; `Cargo.toml` não mudou.
-- A dependência existente `tempfile` em produção e o peso de `jsonschema` continuam como itens de revisão antes do beta.
+- O uso de `tempfile` em produção e o footprint de `jsonschema` foram revisados durante a Fase 5; consulte a [revisão de dependências](revisao-dependencias.md).
 
 ## Riscos e prova adiada
 
@@ -78,7 +78,7 @@ Este relatório não afirma que houve teste do binário instalado nem prova de i
 - O parser de links Markdown cobre os formatos inline e de referência comuns ao projeto, não toda a gramática CommonMark.
 - O confinamento de escrita fecha os caminhos de symlink preexistentes cobertos pelos testes, mas permanece a corrida TOCTOU descrita acima.
 - O teste específico de confinamento com symlinks usa comportamento de filesystem Unix. A prova local é somente no Linux.
-- A validação de Windows e macOS fica explicitamente **adiada para antes do beta**, quando poderá ser executada uma única matriz completa Linux/macOS/Windows, após autorização do Marcelo. A aprovação atual não equivale à aprovação multiplataforma.
+- A validação de Windows e macOS foi inicialmente programada para antes do beta, mas depois foi substituída pela ADR 0008: a prova fica adiada até depois de o responsável aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. A aprovação atual não equivale à aprovação multiplataforma.
 
 ## Fora do escopo
 
@@ -88,7 +88,7 @@ Busca, índice FTS5 de produto e `index rebuild` (Fase 3); MCP (Fase 4); importa
 
 A CI do GitHub Actions continua pausada por decisão do Marcelo. Os workflows do repositório permanecem exclusivamente manuais (`workflow_dispatch`); nenhum workflow foi disparado durante este trabalho ou sua integração.
 
-**A Fase 2 está encerrada. A Fase 3 não começou e depende de autorização explícita e separada do Marcelo.**
+**No encerramento da Fase 2, a Fase 3 ainda não havia começado e dependia de autorização explícita e separada do Marcelo. A Fase 3 prosseguiu posteriormente sob essa autorização e foi integrada pelo PR #5.**
 
 ## Decisão de plataformas vigente (2026-12-24)
 

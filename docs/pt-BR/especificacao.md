@@ -157,13 +157,15 @@ Preferir biblioteca padrão. Toda dependência nova exige justificativa escrita,
 Fase 0 entrega especificações, schemas, exemplos fictícios válidos, ADRs, modelo de ameaças e spike descartável de FTS5. Nenhuma implementação do produto. Fases posteriores: template/núcleo, CLI, busca, MCP, beta e 1.0. Cada fase exige aprovação explícita do responsável.
 
 ## 19. Estado da documentação em português
-Este documento e `docs/pt-BR/README.md` são os materiais de visão geral e especificação resumida em português. Ainda não são tradução integral dos contratos normativos. Antes do beta, traduzir e revisar:
-- `docs/en/format.md`: contrato completo de frontmatter e formato.
-- `docs/en/commands.md`: sintaxe e semântica completa da CLI.
-- `docs/en/mcp-contract.md`: contrato de protocolo, ferramentas e limites do MCP.
-- `docs/en/compatibility.md`: versionamento, migração, backup e rollback.
-- `docs/en/threat-model.md`: ameaças, mitigações e riscos residuais.
-- `docs/en/adr/0001-*.md` a `0006-*.md`: decisões arquiteturais.
-- `docs/en/phase-0-report.md`: relatório técnico e evidências da fase.
 
-Até essas traduções serem concluídas e revisadas, não descrever a documentação como equivalente ou integralmente traduzida.
+A documentação normativa listada na Fase 0 foi traduzida para pt-BR durante a Fase 5. Os equivalentes atuais são:
+
+- [Formato de conteúdo](formato.md), equivalente a docs/en/format.md.
+- [Contrato dos comandos](comandos.md), equivalente a docs/en/commands.md.
+- [Contrato MCP](contrato-mcp.md), equivalente a docs/en/mcp-contract.md.
+- [Compatibilidade e migração](compatibilidade.md), equivalente a docs/en/compatibility.md.
+- [Modelo de ameaças](modelo-de-ameacas.md), equivalente a docs/en/threat-model.md.
+- ADRs 0001 a 0009 em adr/.
+- [Relatório da Fase 0](fase-0.md), equivalente a docs/en/phase-0-report.md.
+
+Os documentos novos da Fase 5 também possuem versões nos dois idiomas: instalação Linux, primeiro uso, changelog e políticas de comunidade. A equivalência técnica passou por revisão cruzada EN/PT-BR concluída na Fase 5; a existência de uma tradução, por si só, não substitui essa revisão.

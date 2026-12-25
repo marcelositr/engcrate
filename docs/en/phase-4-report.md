@@ -77,7 +77,7 @@ These are local Linux release-build measurements. No MCP-specific latency benchm
 ## Platform, CI, and remaining risks
 
 - Linux was tested locally in the owner's Chromebook Debian environment.
-- Windows and macOS were not tested in this phase; cross-platform proof remains pending before beta.
+- Windows and macOS were not tested in this phase. Under ADR 0008, cross-platform proof is deferred until after owner-approved real-world Linux use and the later public-repository decision.
 - GitHub Actions remained paused by the owner's explicit decision. No workflow was triggered.
 - Protocol conformance is maintained by the project rather than delegated to an MCP SDK; future protocol revisions require deliberate review and test updates.
 - The filesystem TOCTOU window, same-user local process boundary, and client-authorized data exfiltration remain residual risks.
