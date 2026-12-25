@@ -988,51 +988,60 @@ pub fn safe_relative_target(
 }
 
 fn markdown_targets(text: &str) -> Vec<(String, usize)> {
+    let ranges = import::markdown_outside_code_ranges(text);
     let mut targets = Vec::new();
-    for (line_index, line) in text.lines().enumerate() {
-        let line_number = line_index + 1;
-        let mut rest = line;
-        while let Some(start) = rest.find("](") {
-            rest = &rest[start + 2..];
-            if let Some(after_open) = rest.strip_prefix('<') {
-                if let Some(end) = after_open.find('>') {
-                    targets.push((after_open[..end].to_string(), line_number));
-                    rest = &after_open[end + 1..];
-                    continue;
+
+    for range in &ranges {
+        let segment = &text[range.clone()];
+        let first_line = text[..range.start].bytes().filter(|byte| *byte == b'\\n').count() + 1;
+        for (line_index, line) in segment.lines().enumerate() {
+            let line_number = first_line + line_index;
+            let mut rest = line;
+            while let Some(start) = rest.find("](") {
+                rest = &rest[start + 2..];
+                if let Some(after_open) = rest.strip_prefix('<') {
+                    if let Some(end) = after_open.find('>') {
+                        targets.push((after_open[..end].to_string(), line_number));
+                        rest = &after_open[end + 1..];
+                        continue;
+                    }
+                }
+                if let Some(end) = rest.find(')') {
+                    let raw = rest[..end].trim();
+                    targets.push((
+                        raw.split_whitespace().next().unwrap_or("").to_string(),
+                        line_number,
+                    ));
+                    rest = &rest[end + 1..];
+                } else {
+                    break;
                 }
             }
-            if let Some(end) = rest.find(')') {
-                let raw = rest[..end].trim();
-                targets.push((
-                    raw.split_whitespace().next().unwrap_or("").to_string(),
-                    line_number,
-                ));
-                rest = &rest[end + 1..];
-            } else {
-                break;
-            }
+        }
+    }
+
+    for (line_index, line) in text.split_inclusive('\\n').enumerate() {
+        let line_start = text[..].lines().take(line_index).map(|line| line.len() + 1).sum::<usize>();
+        let line_end = line_start + line.trim_end_matches('\\n').len();
+        if !ranges.iter().any(|range| range.start <= line_start && range.end >= line_end) {
+            continue;
         }
         if let Some((_, destination)) = line.split_once("]: ") {
             let destination = destination.trim();
             if destination.starts_with('<') {
                 if let Some(end) = destination[1..].find('>') {
-                    targets.push((destination[1..end + 1].to_string(), line_number));
+                    targets.push((destination[1..end + 1].to_string(), line_index + 1));
                 }
             } else {
                 targets.push((
-                    destination
-                        .split_whitespace()
-                        .next()
-                        .unwrap_or("")
-                        .to_string(),
-                    line_number,
+                    destination.split_whitespace().next().unwrap_or("").to_string(),
+                    line_index + 1,
                 ));
             }
         }
     }
     targets
 }
-
 fn is_markdown_file(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
