@@ -18,7 +18,7 @@ Phase 1 and 2 commands available in `main`:
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
 
-Phase 5 beta addition on this branch:
+Phase 5 beta addition:
 
 - `instance recover <PATH> [--label LABEL]`: explicitly recover an invalid local registry while preserving the original bytes in a backup.
 
