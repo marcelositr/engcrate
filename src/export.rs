@@ -4,6 +4,11 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+#[cfg(unix)]
+use std::os::fd::{AsRawFd, FromRawFd};
+#[cfg(unix)]
+use std::os::unix::ffi::OsStrExt;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ExportItem {
     pub source: String,
@@ -145,6 +150,10 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
         )
     })?;
 
+    #[cfg(unix)]
+    let source_directory = open_directory_tree_without_following_symlinks(source_root)
+        .map_err(|error| format!("{}: cannot safely open export source: {error}", source_root.display()))?;
+
     let staging = tempfile::Builder::new()
         .prefix(".engcrate-export-")
         .tempdir_in(parent)
@@ -168,6 +177,21 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
             )
         })?;
 
+        #[cfg(unix)]
+        let copied = copy_relative_file_without_following_symlinks(
+            &source_directory,
+            &item.source,
+            &target,
+            item.bytes,
+        )
+        .map_err(|error| {
+            format!(
+                "{}: cannot safely copy source into export staging: {error}",
+                source.display()
+            )
+        })?;
+
+        #[cfg(not(unix))]
         let copied = copy_source_file_without_following_symlinks(&source, &target, item.bytes)
             .map_err(|error| {
                 format!(
@@ -205,22 +229,87 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
     Ok(())
 }
 
-/// Open the final source path without following a symlink, then copy from the
-/// opened handle. This closes the check-then-open race for file replacement.
-fn copy_source_file_without_following_symlinks(
-    source: &Path,
+/// Open an absolute directory path one component at a time without following symlinks.
+#[cfg(unix)]
+fn open_directory_tree_without_following_symlinks(path: &Path) -> std::io::Result<fs::File> {
+    use std::ffi::CString;
+
+    let mut current = fs::File::open("/")?;
+    for component in path.components() {
+        let Component::Normal(name) = component else {
+            if matches!(component, Component::RootDir) {
+                continue;
+            }
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "source root contains a non-normal path component",
+            ));
+        };
+        let name = CString::new(name.as_bytes()).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "source path contains NUL")
+        })?;
+        let fd = unsafe {
+            libc::openat(
+                current.as_raw_fd(),
+                name.as_ptr(),
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        current = unsafe { fs::File::from_raw_fd(fd) };
+    }
+    Ok(current)
+}
+
+/// Traverse every source component relative to validated directory handles.
+#[cfg(unix)]
+fn copy_relative_file_without_following_symlinks(
+    source_root: &fs::File,
+    relative: &str,
     target: &Path,
     expected_bytes: u64,
 ) -> std::io::Result<u64> {
-    let mut options = fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    use std::ffi::CString;
+
+    let components: Vec<_> = relative.split('/').collect();
+    let (filename, directories) = components.split_last().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "source path is empty")
+    })?;
+    let mut current = source_root.try_clone()?;
+
+    for component in directories {
+        let name = CString::new(component.as_bytes()).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "source path contains NUL")
+        })?;
+        let fd = unsafe {
+            libc::openat(
+                current.as_raw_fd(),
+                name.as_ptr(),
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        current = unsafe { fs::File::from_raw_fd(fd) };
     }
 
-    let mut input = options.open(source)?;
+    let filename = CString::new(filename.as_bytes()).map_err(|_| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "source filename contains NUL")
+    })?;
+    let fd = unsafe {
+        libc::openat(
+            current.as_raw_fd(),
+            filename.as_ptr(),
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    let mut input = unsafe { fs::File::from_raw_fd(fd) };
     let metadata = input.metadata()?;
     if !metadata.is_file() {
         return Err(std::io::Error::new(
@@ -238,6 +327,29 @@ fn copy_source_file_without_following_symlinks(
         ));
     }
 
+    let mut output = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(target)?;
+    std::io::copy(&mut input, &mut output)
+}
+
+/// Non-Unix fallback. The strict descriptor-relative traversal is currently
+/// guaranteed only on Unix; other platforms retain final-component protection.
+#[cfg(not(unix))]
+fn copy_source_file_without_following_symlinks(
+    source: &Path,
+    target: &Path,
+    expected_bytes: u64,
+) -> std::io::Result<u64> {
+    let mut input = fs::OpenOptions::new().read(true).open(source)?;
+    let metadata = input.metadata()?;
+    if !metadata.is_file() || metadata.len() != expected_bytes {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "source is not a regular file or changed after export planning",
+        ));
+    }
     let mut output = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -704,6 +816,43 @@ mod tests {
 
         assert!(error.contains("cannot safely copy source"));
         assert_eq!(fs::read(&outside).unwrap(), b"external secret");
+        assert!(!destination.exists());
+        let staging_remains = fs::read_dir(temporary.path()).unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".engcrate-export-")
+        });
+        assert!(!staging_remains);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_parent_directory_replaced_by_symlink_after_planning() {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let outside = temporary.path().join("outside");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::write(root.join("inbox/note.md"), b"original note").unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("note.md"), b"external secret").unwrap();
+
+        let report = plan_export(&root, &destination).unwrap();
+        fs::rename(root.join("inbox"), root.join("inbox-original")).unwrap();
+        symlink(&outside, root.join("inbox")).unwrap();
+
+        let error = publish_export(&report).unwrap_err();
+
+        assert!(error.contains("cannot safely copy source into export staging"));
+        assert_eq!(fs::read(outside.join("note.md")).unwrap(), b"external secret");
+        assert_eq!(
+            fs::read(root.join("inbox-original/note.md")).unwrap(),
+            b"original note"
+        );
         assert!(!destination.exists());
         let staging_remains = fs::read_dir(temporary.path()).unwrap().any(|entry| {
             entry
