@@ -117,8 +117,8 @@ dependencies = [
 name = "engcrate"
 version = "0.2.0-beta.1"
 dependencies = [
- "libc",
  "jsonschema",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",

@@ -205,7 +205,6 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
     Ok(())
 }
 
-
 /// Open the final source path without following a symlink, then copy from the
 /// opened handle. This closes the check-then-open race for file replacement.
 fn copy_source_file_without_following_symlinks(
