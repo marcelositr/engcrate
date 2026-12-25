@@ -6,7 +6,7 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 **Phases 0 through 4 are approved and integrated in `main`.** Phase 4 was merged by PR #6 in merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. The local read-only MCP server over stdio and its eight read-only tools are part of the current product.
 
-**Current release stage: private Linux beta preparation (Phase 5).** The repository remains private. Linux is the only platform currently offered and validated for this beta. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
+**Current release stage: private Linux beta (Phase 5).** The current beta version is `0.2.0-beta.1`. The repository remains private. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated for this beta. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
 
 ### CLI commands
 
@@ -35,6 +35,11 @@ Linux test and benchmark evidence for Phases 2 through 4 is recorded in the phas
 - Later phase: import/export, upgrade and other explicitly scheduled 1.0 work.
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
+
+## Changelog and installation
+
+- [Changelog](CHANGELOG.md)
+- [Linux installation](docs/en/linux-install.md)
 
 ## Reports and specifications
 
