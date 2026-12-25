@@ -937,6 +937,45 @@ mod tests {
         assert!(fs::read_dir(destination).unwrap().next().is_none());
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn publication_stays_in_pinned_parent_if_parent_path_is_replaced() {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempdir().unwrap();
+        let parent_path = temporary.path().join("destination-parent");
+        let moved_parent = temporary.path().join("original-parent");
+        let outside = temporary.path().join("outside");
+        fs::create_dir(&parent_path).unwrap();
+        fs::create_dir(&outside).unwrap();
+
+        let parent = open_directory_tree_without_following_symlinks(&parent_path).unwrap();
+        let staging_parent =
+            PathBuf::from(format!("/proc/self/fd/{}", parent.as_raw_fd()));
+        let staging = tempfile::Builder::new()
+            .prefix(".engcrate-export-")
+            .tempdir_in(staging_parent)
+            .unwrap();
+        fs::write(staging.path().join("note.md"), b"exported note").unwrap();
+        let staging_name = staging.path().file_name().unwrap().to_os_string();
+
+        fs::rename(&parent_path, &moved_parent).unwrap();
+        symlink(&outside, &parent_path).unwrap();
+
+        publish_staging_directory_at(
+            &parent,
+            &staging_name,
+            std::ffi::OsStr::new("export"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            fs::read(moved_parent.join("export/note.md")).unwrap(),
+            b"exported note"
+        );
+        assert!(!outside.join("export").exists());
+    }
+
     #[cfg(unix)]
     #[test]
     fn refuses_source_replaced_by_symlink_after_planning() {
