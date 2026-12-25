@@ -449,19 +449,19 @@ fn copy_relative_file_without_following_symlinks(
         return Err(std::io::Error::last_os_error());
     }
     let mut input = unsafe { fs::File::from_raw_fd(fd) };
-    let metadata = input.metadata()?;
-    if !metadata.is_file() {
+    let metadata_before = input.metadata()?;
+    if !metadata_before.is_file() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "source is not a regular file",
         ));
     }
-    if metadata.len() != expected_bytes {
+    if metadata_before.len() != expected_bytes {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             format!(
                 "source changed after export planning; expected {expected_bytes} bytes, found {}",
-                metadata.len()
+                metadata_before.len()
             ),
         ));
     }
@@ -470,7 +470,46 @@ fn copy_relative_file_without_following_symlinks(
         .write(true)
         .create_new(true)
         .open(target)?;
-    std::io::copy(&mut input, &mut output)
+    let copied = std::io::copy(&mut input, &mut output)?;
+    ensure_source_metadata_unchanged(&metadata_before, &input.metadata()?)?;
+    Ok(copied)
+}
+
+#[cfg(unix)]
+fn ensure_source_metadata_unchanged(
+    before: &fs::Metadata,
+    after: &fs::Metadata,
+) -> std::io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+
+    if before.dev() != after.dev()
+        || before.ino() != after.ino()
+        || before.len() != after.len()
+        || before.mtime() != after.mtime()
+        || before.mtime_nsec() != after.mtime_nsec()
+        || before.ctime() != after.ctime()
+        || before.ctime_nsec() != after.ctime_nsec()
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "source changed while being copied",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn ensure_source_metadata_unchanged(
+    before: &fs::Metadata,
+    after: &fs::Metadata,
+) -> std::io::Result<()> {
+    if before.len() != after.len() || before.modified()? != after.modified()? {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "source changed while being copied",
+        ));
+    }
+    Ok(())
 }
 
 /// Non-Unix fallback. The strict descriptor-relative traversal is currently
@@ -757,6 +796,23 @@ mod tests {
             .unwrap();
         assert_eq!(attachment.bytes, b"preserve these bytes".len() as u64);
         assert_eq!(attachment.destination, attachment.source);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn detects_same_size_source_rewrite_during_copy_window() {
+        let temporary = tempdir().unwrap();
+        let source = temporary.path().join("source.md");
+        fs::write(&source, b"original bytes").unwrap();
+
+        let before = fs::metadata(&source).unwrap();
+        fs::write(&source, b"rewritten data").unwrap();
+        let after = fs::metadata(&source).unwrap();
+
+        let error = ensure_source_metadata_unchanged(&before, &after).unwrap_err();
+
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("source changed while being copied"));
     }
 
     #[test]
