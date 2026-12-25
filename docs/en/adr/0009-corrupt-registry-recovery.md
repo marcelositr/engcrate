@@ -10,7 +10,7 @@ The registry is machine-local metadata used to discover and select Engcrate inst
 
 The registry is not the source of truth for instance contents. Each instance has its own marker and Markdown data. A corrupt registry may, however, contain the only recorded paths and labels for multiple instances.
 
-## Proposed decision
+## Decision
 
 1. Add an explicit command: `engcrate instance recover <PATH> [--label LABEL]`.
 2. Recovery is allowed only when a registry file exists but cannot be read, parsed, or validated. If the registry is absent, normal registration remains the correct operation. If the registry is valid, recovery must refuse and direct the user to `instance register`.
