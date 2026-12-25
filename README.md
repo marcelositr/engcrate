@@ -27,6 +27,10 @@ Additional commands integrated from Phase 3:
 - `search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]`
 - `index rebuild [--json]`
 
+Phase 4 MCP command:
+
+- `mcp` (local read-only stdio server)
+
 ### CI and platform proof
 
 GitHub Actions CI is **paused by Marcelo's explicit decision**. Workflows remain manual-only (`workflow_dispatch`); this branch does not authorize or trigger a workflow run.
