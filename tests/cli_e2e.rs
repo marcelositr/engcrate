@@ -1213,5 +1213,8 @@ fn instance_recover_accepts_semantically_invalid_registry() {
     assert_eq!(std::fs::read(backup_path).unwrap(), corrupt_bytes);
     let registry: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
-    assert_eq!(registry["active_instance_id"], registry["instances"][0]["instance_id"]);
+    assert_eq!(
+        registry["active_instance_id"],
+        registry["instances"][0]["instance_id"]
+    );
 }
