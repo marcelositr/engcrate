@@ -1763,6 +1763,126 @@ fn validate_rejects_unknown_future_document_schema_without_changing_bytes() {
 }
 
 #[test]
+fn content_writes_fail_closed_when_a_future_document_schema_exists() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let source = temporary.path().join("import-source");
+    let export = temporary.path().join("exported");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+    let project = run(
+        &bin,
+        &vault,
+        &config,
+        &["project", "new", "demo"],
+    );
+    assert!(
+        project.status.success(),
+        "{}",
+        String::from_utf8_lossy(&project.stderr)
+    );
+
+    let document_path = vault.join("inbox/future-schema.md");
+    let future_document = b"---\nschema_version: 99\ntype: capture\ntitle: Future schema\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nPreserve this document exactly.\n";
+    std::fs::write(&document_path, future_document).unwrap();
+
+    let capture = run(&bin, &vault, &config, &["capture", "Must not be written"]);
+    assert!(!capture.status.success());
+    assert!(String::from_utf8_lossy(&capture.stderr).contains("schema_version"));
+    assert!(!vault.join("inbox/must-not-be-written.md").exists());
+
+    let new_project = run(
+        &bin,
+        &vault,
+        &config,
+        &["project", "new", "must-not-exist"],
+    );
+    assert!(!new_project.status.success());
+    assert!(!vault.join("projects/must-not-exist").exists());
+
+    let new_note = run(
+        &bin,
+        &vault,
+        &config,
+        &["note", "new", "demo", "must-not-exist"],
+    );
+    assert!(!new_note.status.success());
+    assert!(!vault.join("projects/demo/notes/must-not-exist.md").exists());
+
+    let new_decision = run(
+        &bin,
+        &vault,
+        &config,
+        &["decision", "new", "demo", "must-not-exist"],
+    );
+    assert!(!new_decision.status.success());
+    assert!(!vault.join("projects/demo/decisions/must-not-exist.md").exists());
+
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(
+        source.join("imported.md"),
+        b"---\nschema_version: 1\ntype: reference\ntitle: Import candidate\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nImport candidate.\n",
+    )
+    .unwrap();
+    let dry_run = run(
+        &bin,
+        &vault,
+        &config,
+        &["import", source.to_str().unwrap()],
+    );
+    assert!(
+        dry_run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dry_run.stderr)
+    );
+    let applied_import = run(
+        &bin,
+        &vault,
+        &config,
+        &["import", source.to_str().unwrap(), "--apply"],
+    );
+    assert!(!applied_import.status.success());
+    assert!(String::from_utf8_lossy(&applied_import.stderr).contains("schema_version"));
+    assert!(!vault.join("reference/imported.md").exists());
+
+    let exported = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", export.to_str().unwrap(), "--apply"],
+    );
+    assert!(
+        exported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&exported.stderr)
+    );
+    assert_eq!(
+        std::fs::read(export.join("inbox/future-schema.md")).unwrap(),
+        future_document,
+        "read-only export must preserve future-format source bytes"
+    );
+    assert_eq!(
+        std::fs::read(&document_path).unwrap(),
+        future_document,
+        "blocked writes and export must not modify the future-format source"
+    );
+}
+
+#[test]
 fn capture_refuses_unknown_future_instance_format_without_writing() {
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
