@@ -130,12 +130,15 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 
 ## Riscos e limitações
 
-1. **Nota de reprodutibilidade das dependências:** No encerramento da Fase 1, `Cargo.lock` ainda não estava versionado naquele branch. A evidência local bem-sucedida usou o lockfile gerado no Chromebook. Essa lacuna histórica de reprodutibilidade foi resolvida em uma fase posterior com o versionamento do lockfile do aplicativo; a revisão de dependências da Fase 5 registra o inventário atual.
-2. **Acompanhamento não bloqueador de dependências (resolvido na Fase 5):** rastrear o uso de produção de `tempfile` e medir o footprint de `jsonschema`, conforme observação do Muçarelo. A Fase 5 concluiu ambas as revisões; consulte a [revisão de dependências](revisao-dependencias.md).
-2. **Risco multiplataforma assumido pelo responsável:** Windows e macOS não serão validados durante esta fase. Uma única matriz completa das três plataformas ocorrerá antes do beta, mediante pedido explícito. Ausência de CI não significa aprovação nesses sistemas.
-3. Persistem sem verificação multiplataforma as diferenças de escrita atômica, diretórios do registry, caminhos, symlinks e inicialização do editor. O risco foi aceito para a fase atual, e a matriz foi adiada para a etapa pré-beta.
-4. O desenvolvimento restante deve seguir os requisitos de portabilidade definidos no início deste relatório: APIs de caminho da biblioteca padrão, nenhuma suposição de separador ou permissão Unix, nenhum comportamento de shell presumido e adaptações específicas por sistema operacional estreitas e testadas.
-
+- **Nota de reprodutibilidade das dependências:** No encerramento da Fase 1, `Cargo.lock` ainda não estava versionado naquele branch. A evidência local bem-sucedida usou o lockfile gerado no Chromebook. Essa lacuna histórica de reprodutibilidade foi resolvida em uma fase posterior com o versionamento do lockfile do aplicativo; a revisão de dependências da Fase 5 registra o inventário atual.
+- **Acompanhamento não bloqueador de dependências (resolvido na Fase 5):** rastrear o uso de produção de `tempfile` e medir o footprint de `jsonschema`, conforme observação do Muçarelo. A Fase 5 concluiu ambas as revisões; consulte a [revisão de dependências](revisao-dependencias.md).
+- **Risco multiplataforma assumido pelo responsável:** Windows e macOS permanecem sem validação nesta fase. Uma matriz completa das três plataformas foi adiada para uma etapa futura e exige pedido explícito. A ausência de CI não representa aprovação nessas plataformas.
+- A base de desenvolvimento deve seguir os requisitos de portabilidade acima: APIs de caminho da biblioteca padrão, sem presumir separadores ou permissões Unix, sem presumir comportamento de shell e com adaptações específicas por plataforma estreitas.
+- O parser de links Markdown cobre links inline comuns e definições de referência, não toda a gramática CommonMark nem todas as extensões do Obsidian.
+- O validador concentra-se atualmente em schemas de frontmatter e links relativos. Allowlist de anexos e varredura de padrões de segredos não foram implementadas nesta fase.
+- O comportamento multiplataforma da persistência atômica, dos caminhos do registro, do tratamento de caminhos, de symlinks e da inicialização de processos do editor permanece sem verificação. Esse risco foi aceito para a fase; a prova multiplataforma foi adiada.
+- O parsing do comando do editor é intencionalmente um parser pequeno de aspas, não uma gramática completa de shell; expansões e operadores de shell não são suportados.
+- Busca de produto com FTS5, MCP, importação/exportação, upgrade, embeddings, escrita por agentes, sincronização, gerenciador de tarefas e telemetria permanecem fora do escopo.
 ## Pull request
 
 PR #2: https://github.com/marcelositr/engcrate/pull/2 — integrado à `main` em 23/12/2026; merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
