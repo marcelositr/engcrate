@@ -56,6 +56,7 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [Changelog](CHANGELOG.md)
 - [Linux installation](docs/en/linux-install.md)
 - [First use](docs/en/first-use.md)
+- [Git workflow for an instance](docs/en/git-workflow.md)
 - [Dependency review — English](docs/en/dependency-review.md)
 - [Revisão de dependências — português](docs/pt-BR/revisao-dependencias.md)
 
