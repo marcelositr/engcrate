@@ -44,6 +44,12 @@ Linux test and benchmark evidence for Phases 2 through 4 is recorded in the phas
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 
+## Normative product decisions
+
+- [The 24 approved product decisions](docs/en/decisions.md)
+- [As 24 decisões aprovadas — português](docs/pt-BR/decisoes.md)
+- [ADR 0010: attachment policy](docs/en/adr/0010-attachment-policy.md)
+
 ## Project policies
 
 - [Contributing](CONTRIBUTING.md)
