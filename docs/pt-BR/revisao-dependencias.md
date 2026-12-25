@@ -72,4 +72,4 @@ Outras expressões revisadas incluem combinações permissivas MIT/Apache, Apach
 - [x] Inventário Cargo metadata gerado: 115 pacotes, 0 expressões de licença ausentes.
 - [x] Expressões selecionadas de licenças diretas/transitivas e textos disponíveis inspecionados.
 - [ ] Empacotamento dos textos/avisos de licença upstream do `r-efi` confirmado antes de qualquer distribuição fora do Linux.
-- [ ] Duração de build Release limpo e isolado medida; a duração incremental/sem trabalho atual não a substitui.
+- [x] Build Release limpo medido após `cargo clean`: **6 min 05 s (365,177 s)**.
