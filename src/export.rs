@@ -236,14 +236,15 @@ fn open_directory_tree_without_following_symlinks(path: &Path) -> std::io::Resul
 
     let mut current = fs::File::open("/")?;
     for component in path.components() {
-        let Component::Normal(name) = component else {
-            if matches!(component, Component::RootDir) {
-                continue;
+        let name = match component {
+            Component::RootDir => continue,
+            Component::Normal(name) => name,
+            _ => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "source root contains a non-normal path component",
+                ));
             }
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "source root contains a non-normal path component",
-            ));
         };
         let name = CString::new(name.as_bytes()).map_err(|_| {
             std::io::Error::new(std::io::ErrorKind::InvalidInput, "source path contains NUL")
