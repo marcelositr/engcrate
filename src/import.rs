@@ -767,6 +767,15 @@ fn wikilinks(
     entries: &[Entry],
     targets: &HashMap<PathBuf, PathBuf>,
 ) -> (String, usize) {
+    transform_outside_code(body, |text| wikilinks_plain(text, current, entries, targets))
+}
+
+fn wikilinks_plain(
+    body: &str,
+    current: &Path,
+    entries: &[Entry],
+    targets: &HashMap<PathBuf, PathBuf>,
+) -> (String, usize) {
     let mut out = String::new();
     let mut at = 0;
     let mut unresolved = 0;
@@ -907,8 +916,19 @@ fn rewrite_attachment_links(
     current_target: &Path,
     map: &HashMap<PathBuf, PathBuf>,
 ) -> (String, usize) {
+    transform_outside_code(body, |text| {
+        rewrite_attachment_links_plain(text, current_source, current_target, map)
+    })
+}
+
+fn rewrite_attachment_links_plain(
+    body: &str,
+    current_source: &Path,
+    current_target: &Path,
+    map: &HashMap<PathBuf, PathBuf>,
+) -> (String, usize) {
     let (markdown_rewritten, mut unresolved) =
-        rewrite_markdown_attachment_links(body, current_source, current_target, map);
+        rewrite_markdown_attachment_links_plain(body, current_source, current_target, map);
     let body = markdown_rewritten.as_str();
     let mut text = String::new();
     let mut at = 0;
@@ -952,7 +972,7 @@ fn rewrite_attachment_links(
     text.push_str(&body[at..]);
     (text, unresolved)
 }
-fn rewrite_markdown_attachment_links(
+fn rewrite_markdown_attachment_links_plain(
     body: &str,
     current_source: &Path,
     current_target: &Path,
@@ -1006,6 +1026,138 @@ fn rewrite_markdown_attachment_links(
     (out, unresolved)
 }
 
+fn transform_outside_code<F>(body: &str, mut transform: F) -> (String, usize)
+where
+    F: FnMut(&str) -> (String, usize),
+{
+    let bytes = body.as_bytes();
+    let mut output = String::with_capacity(body.len());
+    let mut unresolved = 0;
+    let mut segment_start = 0;
+    let mut cursor = 0;
+
+    while cursor < bytes.len() {
+        if cursor == 0 || bytes[cursor - 1] == b'\n' {
+            if let Some((marker, length, line_end)) = markdown_fence(&body[cursor..]) {
+                let (converted, count) = transform(&body[segment_start..cursor]);
+                output.push_str(&converted);
+                unresolved += count;
+
+                let mut fence_end = cursor + line_end;
+                let mut search = fence_end;
+                let mut closed = false;
+                while search < bytes.len() {
+                    let next_line = search;
+                    let relative_end = body[next_line..]
+                        .find('\n')
+                        .map(|n| n + 1)
+                        .unwrap_or(bytes.len() - next_line);
+                    let line = &body[next_line..next_line + relative_end];
+                    if markdown_fence_close(line, marker, length) {
+                        fence_end = next_line + relative_end;
+                        closed = true;
+                        break;
+                    }
+                    search = next_line + relative_end;
+                    fence_end = search;
+                }
+                if !closed {
+                    fence_end = bytes.len();
+                }
+                output.push_str(&body[cursor..fence_end]);
+                cursor = fence_end;
+                segment_start = cursor;
+                continue;
+            }
+        }
+
+        if bytes[cursor] == b'`' {
+            let run = byte_run(bytes, cursor, b'`');
+            if let Some(end) = find_matching_backtick_run(bytes, cursor + run, run) {
+                let (converted, count) = transform(&body[segment_start..cursor]);
+                output.push_str(&converted);
+                unresolved += count;
+                output.push_str(&body[cursor..end]);
+                cursor = end;
+                segment_start = cursor;
+                continue;
+            }
+            cursor += run;
+        } else {
+            cursor += 1;
+        }
+    }
+
+    let (converted, count) = transform(&body[segment_start..]);
+    output.push_str(&converted);
+    unresolved += count;
+    (output, unresolved)
+}
+
+fn byte_run(bytes: &[u8], start: usize, byte: u8) -> usize {
+    let mut end = start;
+    while end < bytes.len() && bytes[end] == byte {
+        end += 1;
+    }
+    end - start
+}
+
+fn find_matching_backtick_run(bytes: &[u8], mut cursor: usize, run: usize) -> Option<usize> {
+    while cursor < bytes.len() {
+        if bytes[cursor] == b'`' {
+            let found = byte_run(bytes, cursor, b'`');
+            if found == run {
+                return Some(cursor + found);
+            }
+            cursor += found;
+        } else {
+            cursor += 1;
+        }
+    }
+    None
+}
+
+fn markdown_fence(line: &str) -> Option<(u8, usize, usize)> {
+    let bytes = line.as_bytes();
+    let mut cursor = 0;
+    while cursor < bytes.len() && bytes[cursor] == b' ' && cursor < 3 {
+        cursor += 1;
+    }
+    if cursor < bytes.len() && bytes[cursor] == b' ' {
+        return None;
+    }
+    let marker = *bytes.get(cursor)?;
+    if marker != b'`' && marker != b'~' {
+        return None;
+    }
+    let run = byte_run(bytes, cursor, marker);
+    if run < 3 {
+        return None;
+    }
+    let line_end = line.find('\n').map(|n| n + 1).unwrap_or(line.len());
+    Some((marker, run, line_end))
+}
+
+fn markdown_fence_close(line: &str, marker: u8, minimum: usize) -> bool {
+    let bytes = line.as_bytes();
+    let mut cursor = 0;
+    while cursor < bytes.len() && bytes[cursor] == b' ' && cursor < 3 {
+        cursor += 1;
+    }
+    if cursor < bytes.len() && bytes[cursor] == b' ' {
+        return false;
+    }
+    if bytes.get(cursor).copied() != Some(marker) {
+        return false;
+    }
+    let run = byte_run(bytes, cursor, marker);
+    if run < minimum {
+        return false;
+    }
+    bytes[cursor + run..]
+        .iter()
+        .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+}
 fn attachment_tree_bytes(root: &Path) -> Result<u64, String> {
     let meta = match fs::symlink_metadata(root) {
         Ok(m) => m,
@@ -1384,6 +1536,48 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn wikilinks_are_not_rewritten_inside_inline_or_fenced_code() {
+        let entries = vec![Entry {
+            relative: "Guide.md".into(),
+            bytes: vec![],
+            markdown: true,
+        }];
+        let mut targets = HashMap::new();
+        targets.insert(PathBuf::from("Guide.md"), PathBuf::from("reference/guide.md"));
+        targets.insert(PathBuf::from("current.md"), PathBuf::from("reference/current.md"));
+
+        let input = "Normal [[Guide]] and `[[Guide]]`.\n```md\n[[Guide]]\n```\n~~~text\n[[Guide]]\n~~~\n";
+        let (rewritten, unresolved) =
+            wikilinks(input, Path::new("current.md"), &entries, &targets);
+
+        assert_eq!(unresolved, 0);
+        assert!(rewritten.contains("Normal [Guide](guide.md) and `[[Guide]]`."));
+        assert!(rewritten.contains("```md\n[[Guide]]\n```"));
+        assert!(rewritten.contains("~~~text\n[[Guide]]\n~~~"));
+    }
+
+    #[test]
+    fn attachment_links_are_not_rewritten_inside_inline_or_fenced_code() {
+        let mut map = HashMap::new();
+        map.insert(
+            PathBuf::from("notes/assets/pixel.png"),
+            PathBuf::from("attachments/assets/pixel.png"),
+        );
+        let input = "![image](assets/pixel.png) ![[assets/pixel.png]]\n`![image](assets/pixel.png) ![[assets/pixel.png]]`\n```md\n![image](assets/pixel.png) ![[assets/pixel.png]]\n```\n~~~text\n![image](assets/pixel.png) ![[assets/pixel.png]]\n~~~\n";
+        let (rewritten, unresolved) = rewrite_attachment_links(
+            input,
+            Path::new("notes/current.md"),
+            Path::new("reference/current.md"),
+            &map,
+        );
+
+        assert_eq!(unresolved, 0);
+        assert!(rewritten.contains("![image](../attachments/assets/pixel.png)"));
+        assert!(rewritten.contains("`![image](assets/pixel.png) ![[assets/pixel.png]]`"));
+        assert!(rewritten.contains("```md\n![image](assets/pixel.png) ![[assets/pixel.png]]\n```"));
+        assert!(rewritten.contains("~~~text\n![image](assets/pixel.png) ![[assets/pixel.png]]\n~~~"));
+    }
     #[test]
     fn unresolved_embedded_attachment_is_reported_and_preserved() {
         let map = HashMap::new();
