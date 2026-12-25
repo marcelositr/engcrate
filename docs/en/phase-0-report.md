@@ -73,7 +73,7 @@ Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/act
 - [x] Registry schema, fixture and validator pass fresh Linux/macOS/Windows CI.
 - [x] FTS5 spike passes Linux/macOS/Windows CI.
 - [ ] At the Phase 0 baseline, Portuguese translation of the normative docs listed above was still pending. Translation was completed during Phase 5; final cross-review is tracked in the Phase 5 report.
-- [ ] Crates.io name reservation and manual .com.br check completed before beta.
+- [ ] Crates.io name reservation and manual .com.br check remain prerequisites for any future public distribution; they are not requirements for the current private Linux beta.
 
 ## Decisions and rationale
 - `rusqlite` + bundled SQLite selected only for the spike; production dependency remains unapproved.
@@ -83,7 +83,7 @@ Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/act
 ## Risks and exclusions
 - The spike does not prove search ranking/recall@10, 10k-note latency, or production index lifecycle.
 - Dependency license/maintenance must be rechecked before product adoption.
-- Registry name reservation and manual .com.br domain verification remain pre-beta.
+- Registry name reservation and manual .com.br domain verification remain future public-distribution prerequisites, outside the current private Linux beta.
 - No CLI, vault engine, MCP server, importer, exporter, task manager, AI integration, or product database code was written.
 - No personal notes, customer data, secrets or real project content are present.
 - The FTS5 spike remains explicitly disposable after the approved feasibility check. It must not be treated as product code or pulled into the core; removal can be handled as isolated cleanup.
