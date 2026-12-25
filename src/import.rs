@@ -37,6 +37,9 @@ pub fn import_path(source:&Path,instance:&Path,apply:bool)->Result<ImportReport,
  if !source.is_dir(){return Err("import source must be a directory".into())}
  let root=instance.canonicalize().map_err(|e|format!("{}: {e}",instance.display()))?;
  crate::load_marker(&root)?;
+ if source.starts_with(&root)||root.starts_with(&source){return Err("import source and destination instance trees must not overlap".into())}
+ let pending=root.join(".engcrate/tmp");
+ if let Ok(meta)=fs::symlink_metadata(&pending){if meta.file_type().is_symlink()||!meta.is_dir(){return Err(format!("{}: import staging path is not a regular directory",pending.display()))}for entry in fs::read_dir(&pending).map_err(|e|e.to_string())?{let entry=entry.map_err(|e|e.to_string())?;let journal=entry.path().join("journal.json");if let Ok(m)=fs::symlink_metadata(&journal){if m.is_file()&&!m.file_type().is_symlink(){return Err(format!("unfinished import transaction found at {}; run engcrate import recover <JOURNAL> before starting another import",journal.display()))}}}}
  let mut r=ImportReport{source:source.display().to_string(),destination_instance:root.display().to_string(),dry_run:!apply,applied:false,blocked:false,imported:0,converted:0,excluded:0,unresolved_links:0,unknown_frontmatter:0,attachment_bytes:0,warnings:Vec::new(),items:Vec::new()};
  let mut entries=Vec::new();scan(&source,&source,&mut entries,&mut r)?;
  let mut targets=HashMap::new();let mut attachment_targets=HashMap::new();let mut writes=Vec::new();let mut counts:HashMap<String,usize>=HashMap::new();
@@ -101,7 +104,9 @@ pub fn import_path(source:&Path,instance:&Path,apply:bool)->Result<ImportReport,
  for p in &collisions{r.warnings.push(format!("destination collision: {p}"))}
  let existing:Vec<_>=writes.iter().filter(|w|root.join(&w.target).exists()||fs::symlink_metadata(root.join(&w.target)).is_ok()).map(|w|w.target.display().to_string()).collect();
  for p in &existing{r.warnings.push(format!("destination exists; never overwritten: {p}"))}
- if !collisions.is_empty()||!existing.is_empty(){r.blocked=true;for w in &writes{r.items.push(ImportItem{source:w.source.clone(),destination:Some(w.target.display().to_string()),action:"blocked".into(),reason:Some("resolve collision explicitly".into())})}r.excluded+=writes.len();return Ok(r)}
+ let unsafe_paths:Vec<_>=writes.iter().filter_map(|w|check_path(&root,&w.target).err().map(|e|format!("{}: {e}",w.target.display()))).collect();
+ for p in &unsafe_paths{r.warnings.push(format!("unsafe destination path; application blocked: {p}"))}
+ if !collisions.is_empty()||!existing.is_empty()||!unsafe_paths.is_empty(){r.blocked=true;for w in &writes{r.items.push(ImportItem{source:w.source.clone(),destination:Some(w.target.display().to_string()),action:"blocked".into(),reason:Some("resolve collision explicitly".into())})}r.excluded+=writes.len();return Ok(r)}
  for w in &writes{if w.action=="convert"{r.converted+=1}else{r.imported+=1}r.items.push(ImportItem{source:w.source.clone(),destination:Some(w.target.display().to_string()),action:w.action.clone(),reason:None})}
  if apply{apply_transaction(&root,&writes)?;r.applied=true;r.warnings.push("transaction completed; source was not modified".into())}
  Ok(r)

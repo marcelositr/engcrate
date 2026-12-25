@@ -17,6 +17,13 @@ fn import(root:&Path,source:&Path,config:&Path,args:&[&str])->Output{
 }
 
 #[test]
+fn source_and_destination_trees_must_not_overlap(){
+ let(_t,root,_source,config)=setup();
+ let out=import(&root,&root,&config,&[]);
+ assert!(!out.status.success());
+ assert!(String::from_utf8_lossy(&out.stderr).contains("must not overlap"));
+}
+\n#[test]
 fn dry_run_is_default_and_generic_notes_land_in_reference(){
  let(_t,root,source,config)=setup();fs::create_dir_all(source.join("folder/sub")).unwrap();
  fs::write(source.join("folder/sub/design.md"),"# Design\n\nBody\n").unwrap();
