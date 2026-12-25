@@ -35,7 +35,7 @@ The owner ran the complete local suite on Linux:
 | Write-confinement E2E | 1 passed |
 | **Total** | **72 passed, 0 failed, 1 ignored** |
 | `cargo fmt --all -- --check` | Passed |
-| `cargo build --release --locked` | Passed; reported run completed in 55.09 s |
+| `cargo build --release --locked` | Passed; clean build after `cargo clean`: **6 min 05 s (365.177 s)** |
 | `git diff --check` | Passed |
 
 The clean installation test used a fresh temporary Cargo home and installed from the private branch. It completed in **7 min 52 s**, including **91 crates / 16.2 MiB** downloaded. This is an end-to-end installation duration, not an isolated clean-build measurement. The installed binary reported `Engcrate 0.2.0-beta.1`, content format 1, and index schema 2.
@@ -73,7 +73,6 @@ The Linux E2E suite includes a dangling-registry-symlink case and passed. A sepa
 - `jsonschema` remains a direct runtime dependency for Draft 2020-12 schema validation; its default features are disabled.
 - Cargo metadata reported 115 locked packages with declared license expressions and none missing the metadata field.
 - The Linux Release executable measured 13,454,224 bytes (about 12.83 MiB).
-- The isolated clean Release build duration was not measured; the recorded 55.09 s build must not be represented as a controlled clean-build benchmark.
 - The downloaded `r-efi` package directories lacked license text files despite their SPDX alternatives. This is not a blocker for the current Linux-only beta; upstream license-text and notice packaging must be verified before any future non-Linux binary distribution.
 
 ## Platform, privacy, and release status
