@@ -549,9 +549,16 @@ mod tests {
 
         assert!(error.contains("cannot inspect source during export publication"));
         assert!(!destination.exists());
-        assert!(fs::read_dir(temporary.path())
+        let staging_remains = fs::read_dir(temporary.path())
             .unwrap()
-            .all(|entry| !entry.unwrap().file_name().to_string_lossy().starts_with(".engcrate-export-")));
+            .any(|entry| {
+                entry
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".engcrate-export-")
+            });
+        assert!(!staging_remains);
     }
 
     #[test]
