@@ -1027,6 +1027,40 @@ fn print_validation(report: &ValidationReport, json_output: bool) {
     }
 }
 
+fn require_arg_count(
+    args: &[String],
+    minimum: usize,
+    maximum: usize,
+    usage: &str,
+) -> Result<(), String> {
+    if (minimum..=maximum).contains(&args.len()) {
+        Ok(())
+    } else {
+        Err(usage.to_string())
+    }
+}
+
+fn parse_instance_path_and_label<'a>(
+    args: &'a [String],
+    usage: &str,
+) -> Result<(&'a str, Option<String>), String> {
+    let path = args.get(2).ok_or_else(|| usage.to_string())?;
+    let label = match args.len() {
+        3 => None,
+        4 if args[3] == "--label" => {
+            return Err("--label requires a non-empty label value".to_string())
+        }
+        5 if args[3] == "--label" => {
+            if args[4].trim().is_empty() {
+                return Err("--label requires a non-empty label value".to_string());
+            }
+            Some(args[4].clone())
+        }
+        _ => return Err(usage.to_string()),
+    };
+    Ok((path, label))
+}
+
 fn main_result() -> Result<(), String> {
     let mut args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() || args[0] == "help" || args[0] == "--help" {
@@ -1069,6 +1103,7 @@ fn main_result() -> Result<(), String> {
 
     match args[0].as_str() {
         "init" => {
+            require_arg_count(&args, 1, 2, "usage: engcrate init [PATH]")?;
             let path = args
                 .get(1)
                 .map(|value| PathBuf::from(value.as_str()))
@@ -1085,46 +1120,14 @@ fn main_result() -> Result<(), String> {
         }
         "instance" => match args.get(1).map(String::as_str) {
             Some("register") => {
-                let path = args.get(2).ok_or_else(|| {
-                    "usage: engcrate instance register <PATH> [--label LABEL]".to_string()
-                })?;
-                if args.iter().any(|arg| arg == "--label")
-                    && !args.windows(2).any(|pair| pair[0] == "--label")
-                {
-                    return Err("--label requires a non-empty label value".to_string());
-                }
-                let label = args
-                    .windows(2)
-                    .find(|w| w[0] == "--label")
-                    .map(|w| w[1].clone());
+                let usage = "usage: engcrate instance register <PATH> [--label LABEL]";
+                let (path, label) = parse_instance_path_and_label(&args, usage)?;
                 let marker = register_instance(Path::new(path), label)?;
                 println!("Registered instance {}", marker.instance_id);
             }
             Some("recover") => {
-                let path = args.get(2).ok_or_else(|| {
-                    "usage: engcrate instance recover <PATH> [--label LABEL]".to_string()
-                })?;
-                if args.iter().any(|arg| arg == "--label")
-                    && !args.windows(2).any(|pair| pair[0] == "--label")
-                {
-                    return Err("--label requires a non-empty label value".to_string());
-                }
-                let label = args
-                    .windows(2)
-                    .find(|window| window[0] == "--label")
-                    .map(|window| window[1].clone());
-                if label
-                    .as_deref()
-                    .is_some_and(|value| value.trim().is_empty())
-                {
-                    return Err("--label requires a non-empty label value".to_string());
-                }
-                let expected_len = if label.is_some() { 5 } else { 3 };
-                if args.len() != expected_len {
-                    return Err(
-                        "usage: engcrate instance recover <PATH> [--label LABEL]".to_string()
-                    );
-                }
+                let usage = "usage: engcrate instance recover <PATH> [--label LABEL]";
+                let (path, label) = parse_instance_path_and_label(&args, usage)?;
                 let (marker, backup_path) = recover_instance_registry(Path::new(path), label)?;
                 println!("Recovered instance {}", marker.instance_id);
                 println!("Preserved corrupt registry: {}", backup_path.display());
@@ -1133,6 +1136,7 @@ fn main_result() -> Result<(), String> {
                 );
             }
             Some("list") => {
+                require_arg_count(&args, 2, 2, "usage: engcrate instance list [--json]")?;
                 let registry = match load_registry() {
                     Ok(registry) => registry,
                     Err(error) => {
@@ -1176,6 +1180,7 @@ fn main_result() -> Result<(), String> {
                 }
             }
             Some("use") => {
+                require_arg_count(&args, 3, 3, "usage: engcrate instance use <UUID>")?;
                 let id = args
                     .get(2)
                     .ok_or_else(|| "usage: engcrate instance use <UUID>".to_string())?;
@@ -1193,6 +1198,7 @@ fn main_result() -> Result<(), String> {
                 );
             }
             Some("current") => {
+                require_arg_count(&args, 2, 2, "usage: engcrate instance current [--json]")?;
                 let cwd = env::current_dir()
                     .map_err(|e| format!("cannot read current directory: {e}"))?;
                 let resolved = match resolve_instance(explicit_instance.as_deref(), &cwd) {
@@ -1230,6 +1236,7 @@ fn main_result() -> Result<(), String> {
             _ => return Err("usage: engcrate instance register|list|use|current".to_string()),
         },
         "today" => {
+            require_arg_count(&args, 1, 1, "usage: engcrate today [--json]")?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
@@ -1613,6 +1620,7 @@ fn main_result() -> Result<(), String> {
             return Err(error);
         }
         "doctor" => {
+            require_arg_count(&args, 1, 1, "usage: engcrate doctor [--json]")?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let report = doctor_report(explicit_instance.as_deref(), &cwd);
@@ -1626,6 +1634,7 @@ fn main_result() -> Result<(), String> {
             }
         }
         "version" => {
+            require_arg_count(&args, 1, 1, "usage: engcrate version [--json]")?;
             let report = version_report();
             if json_output {
                 println!(
@@ -1652,6 +1661,7 @@ fn main_result() -> Result<(), String> {
             );
         }
         "project" if args.get(1).map(String::as_str) == Some("new") => {
+            require_arg_count(&args, 3, 3, "usage: engcrate project new <slug>")?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
@@ -1665,6 +1675,7 @@ fn main_result() -> Result<(), String> {
             );
         }
         "project" if args.get(1).map(String::as_str) == Some("status") => {
+            require_arg_count(&args, 3, 3, "usage: engcrate project status <slug> [--json]")?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let slug = args
@@ -1725,6 +1736,12 @@ fn main_result() -> Result<(), String> {
             }
         }
         "note" if args.get(1).map(String::as_str) == Some("new") => {
+            require_arg_count(
+                &args,
+                4,
+                4,
+                "usage: engcrate note new <project> <slug>; provide the body through stdin or VISUAL/EDITOR",
+            )?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
@@ -1734,9 +1751,6 @@ fn main_result() -> Result<(), String> {
             let slug = args
                 .get(3)
                 .ok_or_else(|| "usage: engcrate note new <project> <slug>".to_string())?;
-            if args.len() > 4 {
-                return Err("usage: engcrate note new <project> <slug>; provide the body through stdin or VISUAL/EDITOR".to_string());
-            }
             let path = command_note_new(&instance.root, project, slug)?;
             println!(
                 "Created project note: {}",
@@ -1744,6 +1758,7 @@ fn main_result() -> Result<(), String> {
             );
         }
         "decision" if args.get(1).map(String::as_str) == Some("new") => {
+            require_arg_count(&args, 4, 4, "usage: engcrate decision new <project> <slug>")?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
@@ -1769,6 +1784,7 @@ fn main_result() -> Result<(), String> {
             mcp::run_stdio(&instance.root)?;
         }
         "validate" => {
+            require_arg_count(&args, 1, 1, "usage: engcrate validate [--strict] [--json]")?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let instance = match resolve_instance(explicit_instance.as_deref(), &cwd) {
