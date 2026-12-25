@@ -591,7 +591,12 @@ fn create_registry_backup_at(
 fn preserve_registry_backup(registry_path: &Path, contents: &[u8]) -> Result<PathBuf, String> {
     let parent = registry_path
         .parent()
-        .ok_or_else(|| format!("{}: registry path has no parent directory", registry_path.display()))?;
+        .ok_or_else(|| {
+            format!(
+                "{}: registry path has no parent directory",
+                registry_path.display()
+            )
+        })?;
     let filename = registry_path
         .file_name()
         .and_then(|name| name.to_str())
