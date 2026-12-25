@@ -35,7 +35,7 @@ O dono executou a suíte local completa no Linux:
 | Write-confinement E2E | 1 aprovado |
 | **Total** | **72 aprovados, 0 falhas, 1 ignorado** |
 | `cargo fmt --all -- --check` | Aprovado |
-| `cargo build --release --locked` | Aprovado; execução registrada em 55,09 s |
+| `cargo build --release --locked` | Aprovado; build limpo após `cargo clean`: **6 min 05 s (365,177 s)** |
 | `git diff --check` | Aprovado |
 
 O teste de instalação limpa usou um Cargo home temporário vazio e instalou a partir da branch Git privada. Terminou em **7 min 52 s**, incluindo o download de **91 crates / 16,2 MiB**. Esse é o tempo total de instalação, não uma medição isolada de build limpo. O binário instalado informou `Engcrate 0.2.0-beta.1`, formato de conteúdo 1 e schema do índice 2.
@@ -73,7 +73,6 @@ A suíte E2E Linux contém um caso de symlink quebrado no registro e passou. Um 
 - `jsonschema` permanece como dependência direta de runtime para validação Draft 2020-12; seus recursos padrão estão desabilitados.
 - O Cargo metadata informou 115 pacotes no lockfile com expressões de licença declaradas e nenhum sem o campo de metadados.
 - O executável Linux Release mediu 13.454.224 bytes (aproximadamente 12,83 MiB).
-- A duração de um build Release limpo e isolado não foi medida; os 55,09 s registrados não devem ser apresentados como benchmark controlado de build limpo.
 - Os diretórios baixados de `r-efi` não continham textos de licença, apesar das alternativas SPDX declaradas. Isso não bloqueia o beta atual, exclusivo Linux; os textos e avisos de licença upstream devem ser verificados antes de qualquer futura distribuição de binários fora do Linux.
 
 ## Plataformas, privacidade e estado de release
