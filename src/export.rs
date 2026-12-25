@@ -688,7 +688,7 @@ mod tests {
         let temporary = tempdir().unwrap();
         let root = temporary.path().join("instance");
         instance(&root);
-        let filename = std::ffi::OsStr::from_bytes(b"invalid-\\xff.md");
+        let filename = std::ffi::OsStr::from_bytes(b"invalid-\xff.md");
         fs::write(root.join("inbox").join(filename), b"content").unwrap();
 
         let error = plan_export(&root, &temporary.path().join("export")).unwrap_err();
