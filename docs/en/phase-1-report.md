@@ -1,6 +1,6 @@
 # Phase 1 report
 
-**Status: APPROVED BY MUÇARELO; PHASE 1 CLOSED.** The audit approved the implementation at code head `d0aa701` together with the user's real Linux proof. All commits added after the audited code head update documentation only; none changes product code. Windows/macOS validation remains deferred to the pre-beta matrix. PR #2 has not been merged.
+**Status: APPROVED BY MUÇARELO; PHASE 1 CLOSED.** The audit approved the implementation at code head `d0aa701` together with the user's real Linux proof. All commits added after the audited code head update documentation only; none changes product code. Windows/macOS validation was initially scheduled for a pre-beta matrix and was later deferred by ADR 0008. PR #2 was subsequently merged into `main` on 2026-12-23 with merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
 
 **Platform-validation decision (owner-directed, 2026-12-23):** Windows and macOS proof is intentionally deferred until the end of the development cycle, before beta, when one complete Linux/macOS/Windows matrix will be run after an explicit request. The Phase 1 audit evidence now includes source review, the authored tests, and the user's real local Linux proof recorded below. The absence of a current CI run is **not** approval on Windows, macOS, or all three platforms. Windows/macOS remain unverified; this is a risk explicitly accepted by the repository owner, not a portability claim.
 
@@ -143,9 +143,9 @@ The direct dependency licenses are MIT-compatible. The transitive license/securi
 
 ## Pull request
 
-Draft PR #2: https://github.com/marcelositr/engcrate/pull/2
+PR #2: https://github.com/marcelositr/engcrate/pull/2 — merged into `main` on 2026-12-23; merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
 
-Muçarelo approved Phase 1 against implementation head `d0aa701` using source review and the user's real Linux proof. Phase 1 is closed. Keep PR #2 unmerged unless the repository owner explicitly authorizes the merge. Windows/macOS evidence is explicitly deferred to one complete matrix run before beta. Phase 2 has not started and requires the owner's explicit authorization.
+Muçarelo approved Phase 1 against implementation head `d0aa701` using source review and the user's real Linux proof. Phase 1 is closed. The original pre-beta Windows/macOS matrix schedule was superseded by ADR 0008. Phase 2 subsequently proceeded as a separately authorized phase.
 
 ## Superseding platform decision (2026-12-24)
 
