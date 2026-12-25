@@ -13,7 +13,7 @@ The registry is not the source of truth for instance contents. Each instance has
 ## Decision
 
 1. Add an explicit command: `engcrate instance recover <PATH> [--label LABEL]`.
-2. Recovery is allowed only when a registry file exists but cannot be read, parsed, or validated. If the registry is absent, normal registration remains the correct operation. If the registry is valid, recovery must refuse and direct the user to `instance register`.
+2. Recovery is allowed only when a registry file exists and its bytes are readable, but UTF-8 decoding, JSON parsing, schema validation or semantic validation fails. If the file cannot be read at the filesystem level, recovery must fail without changing it; the user must restore read access and retry. If the registry is absent, normal registration remains the correct operation. If the registry is valid, recovery must refuse and direct the user to `instance register`.
 3. Before changing registry state, canonicalize the supplied path and fully validate the existing Engcrate instance marker, including its supported format version and UUID. An invalid, missing, or inaccessible instance must cause a failure with no registry modification.
 4. Preserve the corrupt registry byte-for-byte in a uniquely named backup beside the registry file. Backup creation must be exclusive and must never overwrite an existing file. The backup must be completely written and synchronized before replacing the registry.
 5. After the backup is safely preserved, atomically replace the registry with a schema-valid version-1 registry containing the supplied instance as its sole entry and selecting it as the active instance. The optional label is applied only to this entry.
