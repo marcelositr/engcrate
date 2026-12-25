@@ -1751,7 +1751,11 @@ fn capture_refuses_unknown_future_instance_format_without_writing() {
 
     let capture = run(&bin, &vault, &config, &["capture", "Must not be written"]);
     assert!(!capture.status.success());
-    assert!(String::from_utf8_lossy(&capture.stderr).contains("format_version"));
+    assert!(
+        String::from_utf8_lossy(&capture.stderr).contains(&marker_path.display().to_string()),
+        "capture failed for an unexpected reason: {}",
+        String::from_utf8_lossy(&capture.stderr)
+    );
     assert_eq!(std::fs::read(&marker_path).unwrap(), future_marker);
     assert_eq!(
         std::fs::read_dir(vault.join("inbox"))
