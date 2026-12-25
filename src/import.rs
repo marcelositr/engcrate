@@ -994,10 +994,25 @@ fn rewrite_markdown_attachment_links_plain(
         };
         let end = start + 2 + j;
         let inside = &body[start + 2..end];
-        let mut pieces = inside.splitn(2, char::is_whitespace);
-        let raw = pieces.next().unwrap_or("");
-        let suffix = pieces.next().unwrap_or("");
-        let clean = raw.trim_matches('<').trim_matches('>');
+        let trimmed = inside.trim_start();
+        let (raw, suffix, angle_wrapped) = if let Some(after_open) = trimmed.strip_prefix('<') {
+            if let Some(close) = after_open.find('>') {
+                (&trimmed[..close + 2], after_open[close + 1..].trim_start(), true)
+            } else {
+                let mut pieces = inside.splitn(2, char::is_whitespace);
+                (pieces.next().unwrap_or(""), pieces.next().unwrap_or(""), false)
+            }
+        } else {
+            let mut pieces = inside.splitn(2, char::is_whitespace);
+            (pieces.next().unwrap_or(""), pieces.next().unwrap_or(""), false)
+        };
+        let clean = if angle_wrapped {
+            raw.strip_prefix('<')
+                .and_then(|value| value.strip_suffix('>'))
+                .unwrap_or(raw)
+        } else {
+            raw
+        };
         if clean.is_empty()
             || clean.starts_with('#')
             || clean.starts_with('/')
@@ -1012,8 +1027,14 @@ fn rewrite_markdown_attachment_links_plain(
             let found =
                 normalize_source_link(current_source, file).and_then(|p| map.get(&p).cloned());
             if let Some(destination) = found {
+                if angle_wrapped {
+                    out.push('<');
+                }
                 out.push_str(&relative_link(current_target, &destination));
                 out.push_str(suffix_url);
+                if angle_wrapped {
+                    out.push('>');
+                }
                 if !suffix.is_empty() {
                     out.push(' ');
                     out.push_str(suffix)
@@ -1559,6 +1580,28 @@ mod tests {
         assert!(rewritten.contains("Normal [Guide](guide.md) and `[[Guide]]`."));
         assert!(rewritten.contains("```md\n[[Guide]]\n```"));
         assert!(rewritten.contains("~~~text\n[[Guide]]\n~~~"));
+    }
+
+    #[test]
+    fn angle_bracket_attachment_links_preserve_spaces_query_and_fragment() {
+        let mut map = HashMap::new();
+        map.insert(
+            PathBuf::from("notes/assets/my image.png"),
+            PathBuf::from("attachments/assets/my image.png"),
+        );
+        let input = "[image](<assets/my image.png?download=1#preview>)";
+        let (rewritten, unresolved) = rewrite_attachment_links(
+            input,
+            Path::new("notes/current.md"),
+            Path::new("reference/current.md"),
+            &map,
+        );
+
+        assert_eq!(unresolved, 0);
+        assert_eq!(
+            rewritten,
+            "[image](<../attachments/assets/my image.png?download=1#preview>)"
+        );
     }
 
     #[test]
