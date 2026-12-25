@@ -12,6 +12,7 @@ use uuid::Uuid;
 pub mod knowledge;
 pub mod mcp;
 pub mod search;
+pub mod import;
 
 pub const DOCUMENT_SCHEMA: &str = include_str!("../schemas/document.schema.json");
 pub const INSTANCE_SCHEMA: &str = include_str!("../schemas/instance.schema.json");

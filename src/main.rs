@@ -14,7 +14,7 @@ fn fail(message: impl AsRef<str>) -> ! {
 
 fn usage() {
     println!(
-        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance recover <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  import <SOURCE> [--apply] [--json]\n  import recover <JOURNAL>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance recover <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -1081,7 +1081,7 @@ fn main_result() -> Result<(), String> {
     }
     let accepts_json = matches!(
         command_name.as_str(),
-        "today" | "search" | "index" | "validate" | "doctor" | "version"
+        "today" | "search" | "index" | "import" | "validate" | "doctor" | "version"
     ) || (command_name == "project"
         && args.get(1).map(String::as_str) == Some("status"))
         || (command_name == "instance"
@@ -1787,6 +1787,34 @@ fn main_result() -> Result<(), String> {
                 .map_err(|error| format!("cannot read current directory: {error}"))?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
             mcp::run_stdio(&instance.root)?;
+        }
+        "import" => {
+            if args.get(1).map(String::as_str) == Some("recover") {
+                require_arg_count(&args, 3, 3, "usage: engcrate import recover <JOURNAL>")?;
+                let cwd = env::current_dir().map_err(|error| error.to_string())?;
+                let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+                import::recover_import(&instance.root, Path::new(&args[2]))?;
+                println!("Import rollback completed; unchanged files owned by the journal were removed.");
+                return Ok(());
+            }
+            if args.len() < 2 || args.len() > 4 {
+                return Err("usage: engcrate import <SOURCE> [--apply] [--json]".to_string());
+            }
+            let mut apply = false;
+            for option in args.iter().skip(2) {
+                match option.as_str() {
+                    "--apply" if !apply => apply = true,
+                    _ => return Err("usage: engcrate import <SOURCE> [--apply] [--json]".to_string()),
+                }
+            }
+            let cwd = env::current_dir().map_err(|error| error.to_string())?;
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let report = import::import_path(Path::new(&args[1]), &instance.root, apply)?;
+            if json_output {
+                println!("{}", serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?);
+            } else {
+                import::print_report(&report);
+            }
         }
         "validate" => {
             require_arg_count(&args, 1, 1, "usage: engcrate validate [--strict] [--json]")?;
