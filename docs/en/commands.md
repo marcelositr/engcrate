@@ -10,6 +10,7 @@ This document records the implemented CLI command syntax and stable human/JSON o
 - `search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]`: search title, Markdown body, tags and project metadata using the local FTS5 index. Query terms are treated as literal tokens joined with OR; punctuation and FTS/SQL operators are not executable syntax. Matching ignores letter case and diacritics. The default result limit is 10; the maximum is 100. Results use BM25 ranking with title weight 8, body weight 1, tags weight 3 and project weight 2.
 - `index rebuild [--json]`: explicitly discard the current derived search contents and rebuild the index from valid Markdown files. This never deletes or rewrites Markdown.
 - `instance register <PATH> [--label LABEL]`: verify an existing marker and register the instance.
+- `instance recover <PATH> [--label LABEL]`: validate the supplied instance, preserve an invalid existing registry byte-for-byte in a unique backup, then atomically replace it with a version-1 registry containing only that instance as the active instance. Refuses a missing or valid registry. Other instances must be registered again individually.
 - `instance list [--json]`: list registered instances and identify the configured default.
 - `instance use <UUID>`: set the default active instance.
 - `instance current [--json]`: print the instance resolved for this invocation.
@@ -18,7 +19,7 @@ This document records the implemented CLI command syntax and stable human/JSON o
 - `decision new <project> <slug>`: create a proposed decision record in an existing project's `decisions/` directory.
 - `note new <project> <slug>`: create a `project-note` in the project's `notes/` directory. Supply the Markdown body through stdin, or configure `VISUAL` / `EDITOR`. The first non-empty body line becomes the title; the slug becomes the filename. Creation never overwrites an existing note.
 - `validate [--strict] [--json]`: validate managed document schemas, required fields, type/location consistency, kebab-case paths, relative links, reserved paths, attachment location/names and heuristic secret patterns. Secret findings include only path, line and category, never the matched value. Missing relative targets and possible secrets are warnings; `--strict` promotes warnings to errors. Validation does not write to the instance.
-- `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction.
+- `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction. A corrupt registry diagnostic points to `instance recover <PATH>`.
 - `version [--json]`: report product version, content-format version and the independent internal `index_schema_version` (currently `2`).
 
 - `mcp`: start the local read-only MCP server over stdio. The process resolves one active instance at startup and exposes only the eight documented read tools. See [MCP server contract](mcp.md).
