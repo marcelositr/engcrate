@@ -159,6 +159,10 @@ fn collect_directory(root: &Path, directory: &Path, files: &mut Vec<PathBuf>) ->
 
     for entry in entries {
         let path = entry.path();
+        let name = entry.file_name();
+        if name == ".git" || name == ".obsidian" {
+            continue;
+        }
         let metadata = fs::symlink_metadata(&path)
             .map_err(|error| format!("{}: cannot inspect export entry: {error}", path.display()))?;
         if metadata.file_type().is_symlink() {
