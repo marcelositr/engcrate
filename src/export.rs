@@ -172,10 +172,7 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
         })?;
 
     #[cfg(target_os = "linux")]
-    let staging_parent = PathBuf::from(format!(
-        "/proc/self/fd/{}",
-        parent_directory.as_raw_fd()
-    ));
+    let staging_parent = PathBuf::from(format!("/proc/self/fd/{}", parent_directory.as_raw_fd()));
     #[cfg(not(target_os = "linux"))]
     let staging_parent = parent.to_path_buf();
 
@@ -243,17 +240,14 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
         let destination_name = destination
             .file_name()
             .ok_or_else(|| "destination has no filename".to_string())?;
-        publish_staging_directory_at(
-            &parent_directory,
-            staging_name,
-            destination_name,
-        )
-        .map_err(|error| {
-            format!(
-                "{}: cannot publish complete export directory: {error}",
-                destination.display()
-            )
-        })?;
+        publish_staging_directory_at(&parent_directory, staging_name, destination_name).map_err(
+            |error| {
+                format!(
+                    "{}: cannot publish complete export directory: {error}",
+                    destination.display()
+                )
+            },
+        )?;
         // The TempDir guard now points at a name that was moved by renameat.
         // Its drop is harmless and remains anchored to the retained parent fd.
     }
@@ -290,7 +284,10 @@ fn publish_staging_directory_at(
     use std::os::unix::ffi::OsStrExt;
 
     let staging_name = CString::new(staging_name.as_bytes()).map_err(|_| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, "staging name contains NUL")
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "staging name contains NUL",
+        )
     })?;
     let destination_name = CString::new(destination_name.as_bytes()).map_err(|_| {
         std::io::Error::new(
@@ -950,8 +947,7 @@ mod tests {
         fs::create_dir(&outside).unwrap();
 
         let parent = open_directory_tree_without_following_symlinks(&parent_path).unwrap();
-        let staging_parent =
-            PathBuf::from(format!("/proc/self/fd/{}", parent.as_raw_fd()));
+        let staging_parent = PathBuf::from(format!("/proc/self/fd/{}", parent.as_raw_fd()));
         let staging = tempfile::Builder::new()
             .prefix(".engcrate-export-")
             .tempdir_in(staging_parent)
@@ -962,12 +958,8 @@ mod tests {
         fs::rename(&parent_path, &moved_parent).unwrap();
         symlink(&outside, &parent_path).unwrap();
 
-        publish_staging_directory_at(
-            &parent,
-            &staging_name,
-            std::ffi::OsStr::new("export"),
-        )
-        .unwrap();
+        publish_staging_directory_at(&parent, &staging_name, std::ffi::OsStr::new("export"))
+            .unwrap();
 
         assert_eq!(
             fs::read(moved_parent.join("export/note.md")).unwrap(),
