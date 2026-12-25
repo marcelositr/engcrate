@@ -30,6 +30,14 @@ Pré-requisitos de uma eventual distribuição pública: reservar `engcrate` no 
 - [Primeiro uso](primeiro-uso.md)
 - [Revisão de dependências](revisao-dependencias.md)
 
+## Relatórios das fases
+
+- [Relatório da Fase 0](fase-0.md)
+- [Relatório da Fase 1](fase-1.md)
+- [Relatório da Fase 2](fase-2.md)
+- [Relatório da Fase 3](fase-3.md)
+- [Relatório da Fase 4](fase-4.md)
+
 ## Estado das fases
 
 As Fases 0 a 4 estão aprovadas e integradas à `main`. A Fase 3 entrou pelo PR #5, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Resultados e limitações estão no [relatório da Fase 3](fase-3.md). A Fase 4 entrou pelo PR #6, merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. O servidor MCP local via stdio expõe exatamente oito ferramentas somente leitura. Consulte o [contrato MCP em português](mcp.md), a [versão em inglês](../en/mcp.md) e o [relatório da Fase 4](fase-4.md). A CI continua pausada por decisão do Marcelo.
@@ -49,4 +57,4 @@ A documentação normativa possui equivalentes em português:
 
 A ADR 0009 foi aprovada em 2026-12-25 e implementada na Fase 5. A recuperação do registro corrompido passou nos testes unitários e E2E locais Linux; o primeiro uso guiado também validou o fluxo de CLI e MCP.
 
-A revisão cruzada final de consistência técnica permanece como atividade da Fase 5.
+A revisão cruzada final de consistência técnica está sendo executada na Fase 5; seu fechamento será registrado após a verificação dos documentos normativos, relatórios e ADRs.
