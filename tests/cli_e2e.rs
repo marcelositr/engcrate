@@ -526,6 +526,8 @@ fn doctor_rejects_registry_symlink_even_when_target_is_valid() {
     let action = report["registry"]["suggested_action"].as_str().unwrap();
     assert!(action.contains("regular non-symlink file"));
     assert!(action.contains("bytes are readable"));
+    assert!(action.contains("Do not run engcrate instance recover"));
+    assert!(action.contains("symlink or directory"));
 }
 
 #[test]
