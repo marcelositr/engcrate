@@ -1629,8 +1629,12 @@ pub fn ensure_supported_content_format(root: &Path) -> Result<(), String> {
     }
 
     for path in files {
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("{}: cannot inspect Markdown before writing: {error}", path.display()))?;
+        let metadata = fs::symlink_metadata(&path).map_err(|error| {
+            format!(
+                "{}: cannot inspect Markdown before writing: {error}",
+                path.display()
+            )
+        })?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(format!(
                 "{}: Markdown changed to a non-regular file during the content-format check; refusing to write",
@@ -1638,12 +1642,19 @@ pub fn ensure_supported_content_format(root: &Path) -> Result<(), String> {
             ));
         }
 
-        let text = fs::read_to_string(&path)
-            .map_err(|error| format!("{}: cannot read Markdown before writing: {error}", path.display()))?;
+        let text = fs::read_to_string(&path).map_err(|error| {
+            format!(
+                "{}: cannot read Markdown before writing: {error}",
+                path.display()
+            )
+        })?;
         let parsed = parse_frontmatter(&text, &path).map_err(|error| {
             format!("{error}; refusing to write until the managed Markdown can be inspected safely")
         })?;
-        let version = parsed.metadata.get("schema_version").and_then(Value::as_u64);
+        let version = parsed
+            .metadata
+            .get("schema_version")
+            .and_then(Value::as_u64);
         if version != Some(CURRENT_DOCUMENT_SCHEMA_VERSION) {
             return Err(format!(
                 "{}: unsupported or missing content schema_version {:?}; this Engcrate build supports schema version {}; writing is blocked to preserve the document. Use a compatible Engcrate version or a future explicit migration.",
