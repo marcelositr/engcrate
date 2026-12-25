@@ -767,7 +767,9 @@ fn wikilinks(
     entries: &[Entry],
     targets: &HashMap<PathBuf, PathBuf>,
 ) -> (String, usize) {
-    transform_outside_code(body, |text| wikilinks_plain(text, current, entries, targets))
+    transform_outside_code(body, |text| {
+        wikilinks_plain(text, current, entries, targets)
+    })
 }
 
 fn wikilinks_plain(
@@ -807,14 +809,12 @@ fn wikilinks_plain(
                 link.push_str(&slugify(h))
             }
             out.push('[');
-            out.push_str(
-                label.unwrap_or_else(|| {
-                    Path::new(name)
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or("note")
-                }),
-            );
+            out.push_str(label.unwrap_or_else(|| {
+                Path::new(name)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("note")
+            }));
             out.push_str("](");
             out.push_str(&link);
             out.push(')')
@@ -1010,10 +1010,18 @@ fn rewrite_markdown_inline_attachment_links_plain(
         let trimmed = inside.trim_start();
         let (raw, suffix, angle_wrapped) = if let Some(after_open) = trimmed.strip_prefix('<') {
             if let Some(close) = after_open.find('>') {
-                (&trimmed[..close + 2], after_open[close + 1..].trim_start(), true)
+                (
+                    &trimmed[..close + 2],
+                    after_open[close + 1..].trim_start(),
+                    true,
+                )
             } else {
                 let mut pieces = inside.splitn(2, char::is_whitespace);
-                (pieces.next().unwrap_or(""), pieces.next().unwrap_or(""), false)
+                (
+                    pieces.next().unwrap_or(""),
+                    pieces.next().unwrap_or(""),
+                    false,
+                )
             }
         } else {
             let mut pieces = inside.splitn(2, char::is_whitespace);
@@ -1082,7 +1090,11 @@ fn rewrite_markdown_reference_definitions(
                 let label = &candidate[1..close];
                 let after_colon = &candidate[close + 2..];
                 if label.trim().is_empty()
-                    || !after_colon.chars().next().map(char::is_whitespace).unwrap_or(false)
+                    || !after_colon
+                        .chars()
+                        .next()
+                        .map(char::is_whitespace)
+                        .unwrap_or(false)
                 {
                     return None;
                 }
@@ -1096,9 +1108,18 @@ fn rewrite_markdown_reference_definitions(
                         let end = destination_and_title
                             .find(char::is_whitespace)
                             .unwrap_or(destination_and_title.len());
-                        (&destination_and_title[..end], &destination_and_title[end..], false)
+                        (
+                            &destination_and_title[..end],
+                            &destination_and_title[end..],
+                            false,
+                        )
                     };
-                Some((indentation + close + 2 + leading, destination, suffix, angle_wrapped))
+                Some((
+                    indentation + close + 2 + leading,
+                    destination,
+                    suffix,
+                    angle_wrapped,
+                ))
             })
         } else {
             None
@@ -1668,12 +1689,18 @@ mod tests {
             markdown: true,
         }];
         let mut targets = HashMap::new();
-        targets.insert(PathBuf::from("Guide.md"), PathBuf::from("reference/guide.md"));
-        targets.insert(PathBuf::from("current.md"), PathBuf::from("reference/current.md"));
+        targets.insert(
+            PathBuf::from("Guide.md"),
+            PathBuf::from("reference/guide.md"),
+        );
+        targets.insert(
+            PathBuf::from("current.md"),
+            PathBuf::from("reference/current.md"),
+        );
 
-        let input = "Normal [[Guide]] and `[[Guide]]`.\n```md\n[[Guide]]\n```\n~~~text\n[[Guide]]\n~~~\n";
-        let (rewritten, unresolved) =
-            wikilinks(input, Path::new("current.md"), &entries, &targets);
+        let input =
+            "Normal [[Guide]] and `[[Guide]]`.\n```md\n[[Guide]]\n```\n~~~text\n[[Guide]]\n~~~\n";
+        let (rewritten, unresolved) = wikilinks(input, Path::new("current.md"), &entries, &targets);
 
         assert_eq!(unresolved, 0);
         assert!(rewritten.contains("Normal [Guide](guide.md) and `[[Guide]]`."));
@@ -1776,7 +1803,9 @@ mod tests {
         assert!(rewritten.contains("![image](../attachments/assets/pixel.png)"));
         assert!(rewritten.contains("`![image](assets/pixel.png) ![[assets/pixel.png]]`"));
         assert!(rewritten.contains("```md\n![image](assets/pixel.png) ![[assets/pixel.png]]\n```"));
-        assert!(rewritten.contains("~~~text\n![image](assets/pixel.png) ![[assets/pixel.png]]\n~~~"));
+        assert!(
+            rewritten.contains("~~~text\n![image](assets/pixel.png) ![[assets/pixel.png]]\n~~~")
+        );
     }
     #[test]
     fn unresolved_embedded_attachment_is_reported_and_preserved() {
