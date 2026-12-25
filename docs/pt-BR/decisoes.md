@@ -10,4 +10,4 @@
 - [ADR 0008: beta privado somente Linux](adr/0008-beta-privado-linux.md)
 - [ADR 0009: recuperação de registro corrompido (proposta)](adr/0009-recuperacao-registro-corrompido.md)
 
-As ADRs 0001 a 0008 preservam as decisões e o contexto histórico de suas fases. A ADR 0009 está proposta e ainda não autoriza implementação. Decisões posteriores prevalecem quando houver conflito explícito com um registro histórico.
+As ADRs 0001 a 0008 preservam as decisões e o contexto histórico de suas fases. A ADR 0009 foi aprovada em 2026-12-25 e sua implementação está em andamento na Fase 5. Decisões posteriores prevalecem quando houver conflito explícito com um registro histórico.
