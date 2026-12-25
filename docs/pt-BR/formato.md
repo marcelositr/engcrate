@@ -1,6 +1,6 @@
 # Contrato do formato de conteúdo
 
-Cada documento Markdown gerenciado começa com frontmatter YAML delimitado por três hífens, uma linha em branco e depois Markdown comum. UTF-8 é obrigatório; LF é canônico e CRLF é tolerado. Campos comuns obrigatórios: schema_version igual a 1, type, title não vazio, created_at e updated_at em RFC3339. Opcionais: UUID estável e único em id, slug de projeto em project, tags em kebab-case, status definido pelo tipo e proveniência em source. O schema estrito rejeita chaves desconhecidas; uma prévia de importação pode avisar, mas nunca descartá-las silenciosamente.
+Cada documento Markdown gerenciado começa com frontmatter YAML delimitado por três hífens, uma linha em branco e depois Markdown comum. UTF-8 é obrigatório; LF é canônico e CRLF é tolerado. Campos comuns obrigatórios: schema_version igual a 1, type, title não vazio, created_at e updated_at em RFC3339. Opcionais: UUID estável e único em id, slug de projeto em project, tags em kebab-case, status definido pelo tipo e proveniência em source. O schema estrito rejeita chaves desconhecidas. Uma futura prévia de importação, quando implementada, poderá avisar sobre chaves desconhecidas, mas nunca deverá descartá-las silenciosamente.
 
 ## Documento de captura automática
 
