@@ -29,7 +29,7 @@ The following Portuguese documents were available at the Phase 0 baseline: `docs
 - `docs/en/adr/0001-*.md` through `0006-*.md`
 - `docs/en/phase-0-report.md`
 
-This list records the historical Phase 0 gap. The listed normative documents were translated during Phase 5; the current translation inventory and cross-review status are maintained in the Portuguese documentation index and the Phase 5 report. Do not use this historical paragraph to describe the current documentation state.
+This list records the historical Phase 0 gap. The listed normative documents were translated during Phase 5; the current translation inventory is maintained in the Portuguese documentation index; the technical EN/PT-BR cross-review was completed during Phase 5 and is recorded in the Phase 5 report. Do not use this historical paragraph to describe the current documentation state.
 
 ## Spike and validation procedure
 From `fts5-spike/`: `cargo run`, then `cargo test`. The executable creates an in-memory FTS5 table, inserts fictitious Portuguese/English text, verifies that `cafe` matches `Café`, and verifies an English term. Workflow `.github/workflows/phase-0-fts5.yml` runs on ubuntu-latest, macos-latest and windows-latest and uploads per-platform test-output artifacts.
@@ -72,7 +72,7 @@ Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/act
 - [x] Fictitious examples cover all eight document types.
 - [x] Registry schema, fixture and validator pass fresh Linux/macOS/Windows CI.
 - [x] FTS5 spike passes Linux/macOS/Windows CI.
-- [ ] At the Phase 0 baseline, Portuguese translation of the normative docs listed above was still pending. Translation was completed during Phase 5; final cross-review is being completed and will be recorded in the Phase 5 report.
+- [ ] At the Phase 0 baseline, Portuguese translation of the normative docs listed above was still pending. Translation was completed during Phase 5; technical cross-review was completed during Phase 5 and is recorded in the Phase 5 report.
 - [ ] Crates.io name reservation and manual .com.br check remain prerequisites for any future public distribution; they are not requirements for the current private Linux beta.
 
 ## Decisions and rationale
