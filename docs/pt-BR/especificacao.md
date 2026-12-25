@@ -105,6 +105,7 @@ Comandos previstos:
 | `capture` | Capturar somente o texto; gerar frontmatter e nome automaticamente |
 | `today` | Mostrar capturas recentes e contexto útil |
 | `instance register` | Registrar instância existente |
+| `instance recover` | Recuperar registro local corrompido usando uma instância válida |
 | `instance list` | Listar instâncias registradas |
 | `instance use` | Selecionar instância padrão |
 | `instance current` | Mostrar instância resolvida |
@@ -120,7 +121,7 @@ Comandos previstos:
 
 Comandos planejados, ainda indisponíveis no beta atual: `import`, `export` e `upgrade`.
 
-Qualquer comando aceita `--instance <caminho-ou-UUID>`.  A variável `ENGCRATE_INSTANCE` também pode selecionar por caminho ou UUID. Precedência completa: argumento explícito, variável de ambiente, marcador ancestral mais próximo, instância padrão do registro. Seleção explícita inválida falha sem fallback. Comandos de leitura/validação oferecem saída humana e `--json` estável. Erros informam arquivo, linha quando aplicável, causa e correção.
+Qualquer comando aceita `--instance <caminho-ou-UUID>`. A variável `ENGCRATE_INSTANCE` também pode selecionar por caminho ou UUID. Precedência completa: argumento explícito, variável de ambiente, marcador ancestral mais próximo, instância padrão do registro. Seleção explícita inválida falha sem fallback. Comandos de leitura/validação oferecem saída humana e `--json` estável. Erros informam arquivo, linha quando aplicável, causa e correção.
 
 ## 9. Busca e índice
 Busca textual em português/inglês, sem diferenciar acentos, baseada em SQLite FTS5. Pesquisa corpo das notas e tags/coleções. Sem embeddings ou banco vetorial. O índice é derivado e pode ser reconstruído a partir do Markdown. Corpus de avaliação versionado, meta de recall@10 >= 0,90 e latência documentada para 10 mil notas. A implementação de busca do produto está fora da Fase 0.
