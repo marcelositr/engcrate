@@ -46,7 +46,7 @@ Follow [ADR 0010](adr/0010-attachment-policy.md): JPEG, PNG, GIF, WebP, PDF and 
 
 ## Transaction guarantees and limits
 
-Staging and the journal support controlled rollback and recovery. Installation is performed file by file with no-clobber semantics. A multi-file tree update is not globally atomic across Linux, macOS and Windows; the implementation must not claim otherwise. Recovery removes only files whose content still equals the staged payload and leaves changed or unrecognized files untouched.
+Staging and the journal support controlled rollback and recovery. Installation is performed file by file with no-clobber semantics. A multi-file tree update is not globally atomic across Linux, macOS and Windows; the implementation must not claim otherwise. The journal records a destination as installed only after its no-clobber write succeeds. Recovery considers only destinations in that installed list and removes a file only when its content still equals the staged payload; changed or unrecognized files are left untouched. If the process or machine stops after a destination is installed but before that installation is recorded in the journal, recovery cannot prove ownership and deliberately leaves that destination untouched for manual inspection. It must never infer that every planned write was installed.
 
 ## Explicit non-goals
 
