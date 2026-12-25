@@ -1,6 +1,6 @@
 # Threat model
 
-Scope: current CLI, vault files, derived index and local stdio MCP. Import/export and content migration are planned but not implemented in the current beta; their threat scenarios and controls are future design requirements.
+Scope: current CLI, vault files, derived index, local stdio MCP, and the Phase 6 import/export implementation on `phase-6-1.0`. Content migration/upgrade remains future work; its threat scenarios and controls are requirements for that later implementation.
 
 ## Assets and boundaries
 Assets: Markdown and attachments, private project context, instance root, filesystem integrity, SQLite index and release artifacts. Boundaries: user-supplied Markdown vs generated .engcrate state; CLI vs filesystem paths; MCP client vs returned note text; source/dependencies vs CI artifacts.
