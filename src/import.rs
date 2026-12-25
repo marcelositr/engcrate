@@ -423,4 +423,125 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 #[test]fn journal_recovery_removes_only_transaction_payloads(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import-recovery");fs::create_dir_all(&stage).unwrap();fs::create_dir_all(root.join("reference")).unwrap();let marker=crate::InstanceMarker{format_version:1,instance_id:Uuid::new_v4().to_string(),created_at:now_rfc3339().unwrap(),preferred_language:None};fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join(".engcrate/instance.json"),serde_json::to_vec(&marker).unwrap()).unwrap();fs::write(stage.join("payload"),b"transaction bytes").unwrap();fs::write(root.join("reference/note.md"),b"transaction bytes").unwrap();let journal=Journal{version:1,stage_dir:".engcrate/tmp/import-recovery".into(),writes:vec![JournalWrite{destination:"reference/note.md".into(),staged:"payload".into()}],installed:vec!["reference/note.md".into()]};let jp=stage.join("journal.json");fs::write(&jp,serde_json::to_vec(&journal).unwrap()).unwrap();recover_import(root,&jp).unwrap();assert!(!root.join("reference/note.md").exists());assert!(!stage.exists());}
 #[test]fn recovery_rejects_journal_destinations_outside_instance(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import-recovery");fs::create_dir_all(&stage).unwrap();let marker=crate::InstanceMarker{format_version:1,instance_id:Uuid::new_v4().to_string(),created_at:now_rfc3339().unwrap(),preferred_language:None};fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join(".engcrate/instance.json"),serde_json::to_vec(&marker).unwrap()).unwrap();fs::write(stage.join("payload"),b"transaction bytes").unwrap();let journal=Journal{version:1,stage_dir:".engcrate/tmp/import-recovery".into(),writes:vec![JournalWrite{destination:"../../outside".into(),staged:"payload".into()}],installed:Vec::new()};let jp=stage.join("journal.json");fs::write(&jp,serde_json::to_vec(&journal).unwrap()).unwrap();assert!(recover_import(root,&jp).is_err());}
 #[test]fn rollback_does_not_delete_changed_file(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import");fs::create_dir_all(&stage).unwrap();fs::write(stage.join("payload"),b"original").unwrap();fs::write(root.join("note"),b"user edit").unwrap();let j=Journal{version:1,stage_dir:".engcrate/tmp/import".into(),writes:vec![JournalWrite{destination:"note".into(),staged:"payload".into()}],installed:vec!["note".into()]};assert!(rollback(root,&stage,&j).is_err());assert_eq!(fs::read(root.join("note")).unwrap(),b"user edit");}
+
+#[test]
+fn recovery_leaves_matching_files_not_recorded_as_installed() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let stage = root.join(".engcrate/tmp/import-uninstalled");
+    fs::create_dir_all(&stage).unwrap();
+    fs::create_dir_all(root.join(".engcrate")).unwrap();
+    fs::create_dir_all(root.join("reference")).unwrap();
+    let marker = crate::InstanceMarker {
+        format_version: 1,
+        instance_id: Uuid::new_v4().to_string(),
+        created_at: now_rfc3339().unwrap(),
+        preferred_language: None,
+    };
+    fs::write(
+        root.join(".engcrate/instance.json"),
+        serde_json::to_vec(&marker).unwrap(),
+    )
+    .unwrap();
+    fs::write(stage.join("payload"), b"same bytes").unwrap();
+    fs::write(root.join("reference/user.md"), b"same bytes").unwrap();
+    let journal = Journal {
+        version: 1,
+        stage_dir: ".engcrate/tmp/import-uninstalled".into(),
+        writes: vec![JournalWrite {
+            destination: "reference/user.md".into(),
+            staged: "payload".into(),
+        }],
+        installed: Vec::new(),
+    };
+    let journal_path = stage.join("journal.json");
+    fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+
+    recover_import(root, &journal_path).unwrap();
+
+    assert_eq!(fs::read(root.join("reference/user.md")).unwrap(), b"same bytes");
+    assert!(!stage.exists());
+}
+
+#[test]
+fn recovery_rejects_journal_outside_its_staging_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("instance");
+    let stage = root.join(".engcrate/tmp/import-external");
+    fs::create_dir_all(&stage).unwrap();
+    fs::create_dir_all(root.join(".engcrate")).unwrap();
+    fs::create_dir_all(root.join("reference")).unwrap();
+    let marker = crate::InstanceMarker {
+        format_version: 1,
+        instance_id: Uuid::new_v4().to_string(),
+        created_at: now_rfc3339().unwrap(),
+        preferred_language: None,
+    };
+    fs::write(
+        root.join(".engcrate/instance.json"),
+        serde_json::to_vec(&marker).unwrap(),
+    )
+    .unwrap();
+    fs::write(stage.join("payload"), b"transaction bytes").unwrap();
+    fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
+    let journal = Journal {
+        version: 1,
+        stage_dir: ".engcrate/tmp/import-external".into(),
+        writes: vec![JournalWrite {
+            destination: "reference/user.md".into(),
+            staged: "payload".into(),
+        }],
+        installed: vec!["reference/user.md".into()],
+    };
+    let journal_path = stage.join("journal.json");
+    fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+    let external_journal = temp.path().join("external-journal.json");
+    fs::copy(&journal_path, &external_journal).unwrap();
+
+    assert!(recover_import(&root, &external_journal).is_err());
+    assert_eq!(fs::read(root.join("reference/user.md")).unwrap(), b"transaction bytes");
+}
+
+#[cfg(unix)]
+#[test]
+fn recovery_rejects_symlinked_staged_payload() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let stage = root.join(".engcrate/tmp/import-symlink");
+    fs::create_dir_all(&stage).unwrap();
+    fs::create_dir_all(root.join(".engcrate")).unwrap();
+    fs::create_dir_all(root.join("reference")).unwrap();
+    let marker = crate::InstanceMarker {
+        format_version: 1,
+        instance_id: Uuid::new_v4().to_string(),
+        created_at: now_rfc3339().unwrap(),
+        preferred_language: None,
+    };
+    fs::write(
+        root.join(".engcrate/instance.json"),
+        serde_json::to_vec(&marker).unwrap(),
+    )
+    .unwrap();
+    let external_payload = temp.path().join("external-payload");
+    fs::write(&external_payload, b"transaction bytes").unwrap();
+    symlink(&external_payload, stage.join("payload")).unwrap();
+    fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
+    let journal = Journal {
+        version: 1,
+        stage_dir: ".engcrate/tmp/import-symlink".into(),
+        writes: vec![JournalWrite {
+            destination: "reference/user.md".into(),
+            staged: "payload".into(),
+        }],
+        installed: vec!["reference/user.md".into()],
+    };
+    let journal_path = stage.join("journal.json");
+    fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+
+    assert!(recover_import(root, &journal_path).is_err());
+    assert_eq!(fs::read(root.join("reference/user.md")).unwrap(), b"transaction bytes");
+}
+
 }
