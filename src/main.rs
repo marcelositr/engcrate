@@ -30,11 +30,18 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(parent)
-        .map_err(|e| format!("{}: cannot create destination parent: {e}", parent.display()))?;
-    let parent = parent
-        .canonicalize()
-        .map_err(|e| format!("{}: cannot resolve destination parent: {e}", parent.display()))?;
+    fs::create_dir_all(parent).map_err(|e| {
+        format!(
+            "{}: cannot create destination parent: {e}",
+            parent.display()
+        )
+    })?;
+    let parent = parent.canonicalize().map_err(|e| {
+        format!(
+            "{}: cannot resolve destination parent: {e}",
+            parent.display()
+        )
+    })?;
     let destination = parent.join(file_name);
 
     let destination_exists = match fs::symlink_metadata(&destination) {
@@ -52,12 +59,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         }
         Ok(_) => {
             if fs::read_dir(&destination)
-                .map_err(|e| {
-                    format!(
-                        "{}: cannot inspect destination: {e}",
-                        destination.display()
-                    )
-                })?
+                .map_err(|e| format!("{}: cannot inspect destination: {e}", destination.display()))?
                 .next()
                 .is_some()
             {
