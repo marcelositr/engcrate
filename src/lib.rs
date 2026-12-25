@@ -1927,7 +1927,7 @@ mod registry_recovery_backup_tests {
         let temporary = tempfile::tempdir().unwrap();
         let registry = temporary.path().join("instances.json");
         let backup = temporary.path().join("instances.json.corrupt-test.bak");
-        let original = b"\\xff{ malformed registry bytes \\x00";
+        let original = b"\xff{ malformed registry bytes \x00";
         fs::write(&registry, b"current registry").unwrap();
 
         create_registry_backup_at(&registry, original, &backup).unwrap();
