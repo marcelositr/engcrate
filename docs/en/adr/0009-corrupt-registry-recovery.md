@@ -1,6 +1,6 @@
 # ADR 0009: Explicit recovery of a corrupt instance registry
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
 - Decision owner: Marcelo
 
@@ -30,6 +30,6 @@ The registry is not the source of truth for instance contents. Each instance has
 - Other instances are not deleted, but they are no longer registered until the user registers them again.
 - The command is a local registry operation; it does not introduce network access, automatic Git operations, or changes to the read-only MCP contract.
 
-## Open for approval
+## Approval
 
-This ADR defines the proposed user-facing command and recovery guarantees. No implementation is authorized until the decision owner accepts this ADR.
+Accepted by the decision owner on 2026-12-25. Implementation is authorized within the scope and guarantees defined above.
