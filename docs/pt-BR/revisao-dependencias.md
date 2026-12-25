@@ -19,10 +19,11 @@ A Fase 5 não introduz nova dependência de runtime.
 ## Revisão de uso do tempfile
 
 A CLI de produção importa `tempfile::Builder` em `src/main.rs`. Ele cria:
-- um arquivo Markdown temporário para o editor configurado durante a captura interativa; e
-- um diretório temporário ao lado do diretório projects para publicar uma árvore completa de projeto com rename no mesmo filesystem.
+- um arquivo Markdown temporário para o editor configurado durante a captura interativa;
+- um diretório temporário ao lado do diretório projects para publicar uma árvore completa de projeto com rename no mesmo filesystem; e
+- um diretório temporário ao lado do destino da instância para publicar a instância completa com rename no mesmo filesystem.
 
-Ambas são operações de runtime. Portanto, a dependência permanece em `[dependencies]`. O código existente de escrita atômica e a proteção contra sobrescrita continuam sendo controles separados; esta revisão não afirma que tempfile, sozinho, torna atômica toda operação do sistema de arquivos.
+Os três são operações de runtime. Portanto, a dependência permanece em `[dependencies]`. O código existente de escrita atômica e a proteção contra sobrescrita continuam sendo controles separados; esta revisão não afirma que tempfile, sozinho, torna atômica toda operação do sistema de arquivos.
 
 ## Footprint do jsonschema
 
@@ -63,7 +64,7 @@ Outras expressões revisadas incluem combinações permissivas MIT/Apache, Apach
 
 ## Aceitação
 
-- [x] Uso de `tempfile` em produção rastreado a dois fluxos de runtime; manter como dependência de produção.
+- [x] Uso de `tempfile` em produção rastreado a três fluxos de runtime; manter como dependência de produção.
 - [x] Finalidade de runtime do `jsonschema` e recursos padrão desabilitados documentados.
 - [x] Cargo.lock versionado e versão do pacote alinhada a `0.2.0-beta.1`.
 - [x] Árvores Linux de dependências normais e de recursos inspecionadas.
