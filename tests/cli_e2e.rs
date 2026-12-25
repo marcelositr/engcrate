@@ -377,9 +377,8 @@ fn instance_register_rejects_blank_labels_and_extra_arguments() {
         ],
     );
     assert!(!extra_argument.status.success());
-    assert!(String::from_utf8_lossy(&extra_argument.stderr).contains(
-        "usage: engcrate instance register <PATH> [--label LABEL]"
-    ));
+    assert!(String::from_utf8_lossy(&extra_argument.stderr)
+        .contains("usage: engcrate instance register <PATH> [--label LABEL]"));
     assert_eq!(std::fs::read(&registry_path).unwrap(), original_registry);
 }
 
@@ -420,7 +419,13 @@ fn cli_rejects_ignored_extra_arguments_before_side_effects() {
         vec!["instance", "current", "unexpected"],
         vec!["project", "new", "must-not-exist", "unexpected"],
         vec!["project", "status", "orbit-ledger", "unexpected"],
-        vec!["decision", "new", "orbit-ledger", "must-not-exist", "unexpected"],
+        vec![
+            "decision",
+            "new",
+            "orbit-ledger",
+            "must-not-exist",
+            "unexpected",
+        ],
         vec!["validate", "unexpected"],
     ];
     for args in cases {
