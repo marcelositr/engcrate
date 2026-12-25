@@ -10,7 +10,7 @@ Status: runtime dependency decisions and Linux footprint measurements recorded. 
 | serde / serde_json | Typed metadata, registry and JSON command/MCP contracts. | Keep. |
 | serde_yaml_ng | YAML frontmatter parsing. | Keep. |
 | rusqlite 0.40.2 with bundled SQLite | Derived FTS5 search index. | Keep under ADR 0007; exact version is pinned. |
-| tempfile | Secure editor scratch file for interactive capture and same-filesystem staging directory for atomic project creation. | Keep as a production dependency. It is used by runtime code, not only tests. |
+| tempfile | Secure editor scratch file for interactive capture, plus same-filesystem staging directories for atomic project creation and instance initialization. | Keep as a production dependency. It is used by three runtime flows, not only tests. |
 | time | UTC RFC3339 timestamps. | Keep. |
 | uuid | Stable instance/document identifiers. | Keep. |
 
