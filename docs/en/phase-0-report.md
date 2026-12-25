@@ -90,3 +90,7 @@ Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/act
 
 ## CI execution history
 The workflow warning about `actions/upload-artifact@v5` was corrected to `@v6`. The updated workflow was exercised by run #23; the three platform jobs completed successfully.
+
+## Subsequent decisions
+
+This report preserves the historical Phase 0 state. Later decisions about dependencies, MCP and the Linux beta supersede historical descriptions where they conflict. ADR 0008 defines the current sequence: private Linux beta first, owner-approved real-world use, then a separate future decision about making the repository public and performing cross-platform validation.
