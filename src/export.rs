@@ -205,6 +205,10 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
         }
     }
 
+    // Recheck immediately before publication so a destination populated
+    // during staging is never intentionally replaced.
+    resolve_destination(destination)?;
+
     let staging_path = staging.keep();
     if let Err(error) = fs::rename(&staging_path, destination) {
         let cleanup = fs::remove_dir_all(&staging_path);
