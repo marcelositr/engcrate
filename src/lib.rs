@@ -993,7 +993,7 @@ fn markdown_targets(text: &str) -> Vec<(String, usize)> {
 
     for range in &ranges {
         let segment = &text[range.clone()];
-        let first_line = text[..range.start].bytes().filter(|byte| *byte == b'\\n').count() + 1;
+        let first_line = text[..range.start].bytes().filter(|byte| *byte == b'\n').count() + 1;
         for (line_index, line) in segment.lines().enumerate() {
             let line_number = first_line + line_index;
             let mut rest = line;
@@ -1020,25 +1020,25 @@ fn markdown_targets(text: &str) -> Vec<(String, usize)> {
         }
     }
 
-    for (line_index, line) in text.split_inclusive('\\n').enumerate() {
-        let line_start = text[..].lines().take(line_index).map(|line| line.len() + 1).sum::<usize>();
-        let line_end = line_start + line.trim_end_matches('\\n').len();
-        if !ranges.iter().any(|range| range.start <= line_start && range.end >= line_end) {
-            continue;
-        }
-        if let Some((_, destination)) = line.split_once("]: ") {
-            let destination = destination.trim();
-            if destination.starts_with('<') {
-                if let Some(end) = destination[1..].find('>') {
-                    targets.push((destination[1..end + 1].to_string(), line_index + 1));
+    let mut line_start = 0;
+    for (line_index, line) in text.split_inclusive('\n').enumerate() {
+        let line_end = line_start + line.trim_end_matches('\n').len();
+        if ranges.iter().any(|range| range.start <= line_start && range.end >= line_end) {
+            if let Some((_, destination)) = line.split_once("]: ") {
+                let destination = destination.trim();
+                if destination.starts_with('<') {
+                    if let Some(end) = destination[1..].find('>') {
+                        targets.push((destination[1..end + 1].to_string(), line_index + 1));
+                    }
+                } else {
+                    targets.push((
+                        destination.split_whitespace().next().unwrap_or("").to_string(),
+                        line_index + 1,
+                    ));
                 }
-            } else {
-                targets.push((
-                    destination.split_whitespace().next().unwrap_or("").to_string(),
-                    line_index + 1,
-                ));
             }
         }
+        line_start += line.len();
     }
     targets
 }
@@ -1829,10 +1829,16 @@ mod tests {
 
     #[test]
     fn markdown_target_scanner_ignores_inline_and_fenced_code() {
-        let input = "Code `[inline-fake](missing-inline.pdf)` and [real](docs/real.md)\\n\\
-```md\\n[block-fake](missing-block.pdf)\\n[block-ref]: missing-block-ref.pdf\\n```\\n\\
-~~~text\\n[tilde-fake](missing-tilde.pdf)\\n~~~\\n\\
-[real-ref]: docs/reference.md\\n";
+        let input = r#"Code `[inline-fake](missing-inline.pdf)` and [real](docs/real.md)
+```md
+[block-fake](missing-block.pdf)
+[block-ref]: missing-block-ref.pdf
+```
+~~~text
+[tilde-fake](missing-tilde.pdf)
+~~~
+[real-ref]: docs/reference.md
+"#;
 
         assert_eq!(
             markdown_targets(input),
