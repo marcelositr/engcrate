@@ -72,7 +72,7 @@ engcrate doctor
 
 A primeira busca cria ou atualiza o índice FTS5 derivado em `.engcrate/`. Markdown continua sendo a fonte da verdade. O índice pode ser reconstruído e não substitui notas nem histórico Git.
 
-Se o `doctor` informar que o registro local de instâncias está corrompido, valide um diretório de instância existente e execute `engcrate instance recover /caminho/absoluto/para/Engcrate`. O comando preserva o registro corrompido em um backup com nome exclusivo e define essa instância como a única registrada e ativa. Registre novamente as outras instâncias, uma a uma, com `engcrate instance register <CAMINHO>`. A recuperação recusa um registro ausente ou já válido.
+Se o `doctor` informar que o registro local de instâncias está corrompido, valide um diretório de instância existente e execute `engcrate instance recover /caminho/absoluto/para/Engcrate`. O comando preserva o registro corrompido em um backup com nome exclusivo e define essa instância como a única registrada e ativa. Registre novamente as outras instâncias, uma a uma, com `engcrate instance register <CAMINHO>`. A recuperação recusa um registro ausente ou já válido. Se as permissões do sistema de arquivos impedirem a leitura dos bytes do registro, restaure o acesso de leitura antes; o comando não altera o arquivo.
 
 ## 7. Conecte um cliente MCP
 
