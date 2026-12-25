@@ -152,7 +152,11 @@ fn recent_captures_sorts_by_absolute_rfc3339_time() {
     for (name, title, timestamp) in [
         ("offset-later", "Offset later", "2026-12-25T09:00:00-02:00"),
         ("utc-middle", "UTC middle", "2026-12-25T10:00:00Z"),
-        ("offset-earlier", "Offset earlier", "2026-12-25T12:00:00+03:00"),
+        (
+            "offset-earlier",
+            "Offset earlier",
+            "2026-12-25T12:00:00+03:00",
+        ),
     ] {
         let note = format!(
             "---\nschema_version: 1\ntype: capture\ntitle: \"{title}\"\ncreated_at: \"{timestamp}\"\nupdated_at: \"{timestamp}\"\n---\n\n{title}\n"
