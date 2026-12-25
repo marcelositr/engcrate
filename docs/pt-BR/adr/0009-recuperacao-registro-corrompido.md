@@ -1,6 +1,6 @@
 # ADR 0009: recuperação explícita de registro de instâncias corrompido
 
-- Estado: Proposta
+- Estado: Aprovada
 - Data: 2026-12-25
 - Responsável pela decisão: Marcelo
 
@@ -30,6 +30,6 @@ O registro não é a fonte da verdade do conteúdo das instâncias. Cada instân
 - As outras instâncias não são apagadas, mas deixam de estar registradas até que o usuário as registre novamente.
 - O comando é uma operação local no registro; não introduz acesso à rede, operações automáticas de Git nem alterações ao contrato MCP somente leitura.
 
-## Pendente de aprovação
+## Aprovação
 
-Esta ADR define o comando visível ao usuário e as garantias da recuperação proposta. Nenhuma implementação está autorizada até que o responsável pela decisão aceite esta ADR.
+Aprovada pelo responsável pela decisão em 2026-12-25. A implementação está autorizada dentro do escopo e das garantias definidos acima.
