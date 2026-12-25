@@ -50,7 +50,7 @@ Read/validation commands provide human output by default. Errors identify the re
 
 Managed Markdown is collected from `inbox/`, `projects/`, `reference/` and `archive/`. Root `README.md`, `AGENTS.md` and editable templates are not managed notes. The validator checks frontmatter against the Phase 0 Draft 2020-12 schema, the expected type for known directories, project identity, stable names, relative-link containment and reserved internal paths. It rejects Obsidian wikilinks as non-canonical syntax.
 
-Non-Markdown links must resolve under `attachments/`. Attachment file and directory names must be portable lowercase ASCII kebab-case (with a lowercase extension); escaping or broken symlinks are errors, and in-root symlinks are not traversed. The Phase 0 contract says attachment type allowlists and maximum sizes require an ADR before defaults are chosen. Phase 2 therefore does not invent an allowlist or size threshold; those remain an explicit pre-beta decision.
+Non-Markdown links must resolve under `attachments/`. Attachment file and directory names must be portable lowercase ASCII kebab-case (with a lowercase extension); escaping or broken symlinks are errors, and in-root symlinks are not traversed. The Phase 0 contract requires an ADR before choosing attachment type allowlists and maximum sizes. Phase 2 did not invent an allowlist or size threshold. These controls remain undefined and outside the current private Linux beta; an ADR is required before implementing attachment support in a later phase.
 
 Secret scanning is heuristic. It recognizes common credential assignments, selected token prefixes and private-key markers. Findings are warnings unless strict mode is enabled. The diagnostic never prints matched bytes.
 
