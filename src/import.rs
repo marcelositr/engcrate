@@ -59,7 +59,9 @@ pub fn import_path(source:&Path,instance:&Path,apply:bool)->Result<ImportReport,
   let kind=classify(&e.relative,&meta,project.is_some());
   let target=destination(&e.relative,&kind,project.as_deref())?;
   let mut all_link_targets=targets.clone();all_link_targets.extend(attachment_targets.iter().map(|(source,target)|(source.clone(),target.clone())));
-  let attachments_rewritten=rewrite_attachment_links(&body,&e.relative,&target,&all_link_targets);
+  let (attachments_rewritten,unresolved_markdown)=rewrite_attachment_links(&body,&e.relative,&target,&all_link_targets);
+  r.unresolved_links+=unresolved_markdown;
+  if unresolved_markdown>0{r.warnings.push(format!("{}: {unresolved_markdown} relative Markdown link(s) unresolved and preserved",e.relative.display()))}
   let (converted,unresolved)=wikilinks(&attachments_rewritten,&e.relative,&entries,&targets);
   r.unresolved_links+=unresolved;
   if unresolved>0{r.warnings.push(format!("{}: {unresolved} unresolved/ambiguous wikilinks preserved",e.relative.display()))}
@@ -133,24 +135,26 @@ fn normalize_source_link(current:&Path,raw:&str)->Option<PathBuf>{
  for c in Path::new(raw).components(){match c{Component::Normal(v)=>parts.push(v.to_os_string()),Component::CurDir=>{},Component::ParentDir=>{parts.pop()?;},_=>return None}}
  Some(parts.iter().collect())
 }
-fn rewrite_attachment_links(body:&str,current_source:&Path,current_target:&Path,map:&HashMap<PathBuf,PathBuf>)->String{
+fn rewrite_attachment_links(body:&str,current_source:&Path,current_target:&Path,map:&HashMap<PathBuf,PathBuf>)->(String,usize){
+ let (markdown_rewritten,unresolved)=rewrite_markdown_attachment_links(body,current_source,current_target,map);
+ let body=markdown_rewritten.as_str();
  let mut text=String::new();let mut at=0;
  while let Some(i)=body[at..].find("![["){
   let start=at+i;text.push_str(&body[at..start]);
-  let Some(j)=body[start+3..].find("]]")else{text.push_str(&body[start..]);return rewrite_markdown_attachment_links(&text,current_source,current_target,map)};
+  let Some(j)=body[start+3..].find("]]")else{text.push_str(&body[start..]);return(text,unresolved)};
   let end=start+3+j;let mut split=body[start+3..end].splitn(2,'|');let raw=split.next().unwrap_or("").trim();let label=split.next().map(str::trim);
   let mut no_heading=raw.split('#');let path=no_heading.next().unwrap_or("").trim();
   let found=normalize_source_link(current_source,path).and_then(|p|map.get(&p).cloned());
   if let Some(destination)=found{let link=relative_link(current_target,&destination);let image=destination.extension().and_then(|s|s.to_str()).map(|s|["jpg","png","gif","webp"].contains(&s)).unwrap_or(false);text.push_str(if image{"!["}else{"["});text.push_str(label.unwrap_or_else(||destination.file_stem().and_then(|s|s.to_str()).unwrap_or("attachment")));text.push_str("](");text.push_str(&link);text.push(')')}else{text.push_str(&body[start..end+2])}
   at=end+2;
  }
- text.push_str(&body[at..]);rewrite_markdown_attachment_links(&text,current_source,current_target,map)
+ text.push_str(&body[at..]);(text,unresolved)
 }
-fn rewrite_markdown_attachment_links(body:&str,current_source:&Path,current_target:&Path,map:&HashMap<PathBuf,PathBuf>)->String{
- let mut out=String::new();let mut at=0;
+fn rewrite_markdown_attachment_links(body:&str,current_source:&Path,current_target:&Path,map:&HashMap<PathBuf,PathBuf>)->(String,usize){
+ let mut out=String::new();let mut at=0;let mut unresolved=0;
  while let Some(i)=body[at..].find("]("){
   let start=at+i;out.push_str(&body[at..start+2]);
-  let Some(j)=body[start+2..].find(')')else{out.push_str(&body[start+2..]);return out};
+  let Some(j)=body[start+2..].find(')')else{out.push_str(&body[start+2..]);return(out,unresolved)};
   let end=start+2+j;let inside=&body[start+2..end];let mut pieces=inside.splitn(2,char::is_whitespace);let raw=pieces.next().unwrap_or("");let suffix=pieces.next().unwrap_or("");
   let clean=raw.trim_matches('<').trim_matches('>');
   if clean.is_empty()||clean.starts_with('#')||clean.starts_with('/')||clean.contains("://")||clean.starts_with("mailto:"){out.push_str(inside)}
@@ -158,11 +162,11 @@ fn rewrite_markdown_attachment_links(body:&str,current_source:&Path,current_targ
    let path_end=clean.find(|c|c=='?'||c=='#').unwrap_or(clean.len());let file=&clean[..path_end];let suffix_url=&clean[path_end..];
    let found=normalize_source_link(current_source,file).and_then(|p|map.get(&p).cloned());
    if let Some(destination)=found{out.push_str(&relative_link(current_target,&destination));out.push_str(suffix_url);if !suffix.is_empty(){out.push(' ');out.push_str(suffix)}}
-   else{out.push_str(inside)}
+   else{unresolved+=1;out.push_str(inside)}
   }
   out.push(')');at=end+1;
  }
- out.push_str(&body[at..]);out
+ out.push_str(&body[at..]);(out,unresolved)
 }
 
 fn attachment_tree_bytes(root:&Path)->Result<u64,String>{let meta=match fs::symlink_metadata(root){Ok(m)=>m,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>return Ok(0),Err(e)=>return Err(e.to_string())};if meta.file_type().is_symlink(){return Err(format!("{}: attachments directory must not be a symlink",root.display()))}if !meta.is_dir(){return Err(format!("{}: attachments path is not a directory",root.display()))}let mut total=0u64;let mut stack=vec![root.to_path_buf()];while let Some(dir)=stack.pop(){for entry in fs::read_dir(&dir).map_err(|e|format!("{}: {e}",dir.display()))?{let entry=entry.map_err(|e|e.to_string())?;let path=entry.path();let m=fs::symlink_metadata(&path).map_err(|e|e.to_string())?;if m.file_type().is_symlink(){continue}if m.is_dir(){stack.push(path)}else if m.is_file(){total=total.saturating_add(m.len())}}}Ok(total)}

@@ -62,7 +62,8 @@ fn wikilinks_resolve_after_full_inventory_and_unknown_frontmatter_is_preserved()
  let out=import(&root,&source,&config,&["--apply"]);
  assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
  let a=fs::read_to_string(root.join("reference/a.md")).unwrap();
- assert!(a.contains("[Beta](b.md)"));\n assert!(a.contains("[plain link](b.md)"));
+ assert!(a.contains("[Beta](b.md)"));
+ assert!(a.contains("[plain link](b.md)"));
  assert!(a.contains("custom_field: keep-this-value"));
  assert!(String::from_utf8_lossy(&out.stdout).contains("Unknown frontmatter: 1"));
 }
@@ -78,10 +79,11 @@ fn markdown_extension_is_normalized_to_md(){
 \n#[test]
 fn unresolved_wikilink_is_preserved_and_reported(){
  let(_t,root,source,config)=setup();
- fs::write(source.join("A.md"),"See [[Missing note]].\n").unwrap();
+ fs::write(source.join("A.md"),"See [[Missing note]] and [missing](missing.md).\n").unwrap();
  let out=import(&root,&source,&config,&[]);
  assert!(out.status.success());
  assert!(String::from_utf8_lossy(&out.stdout).contains("unresolved"));
+ assert!(String::from_utf8_lossy(&out.stdout).contains("relative Markdown link(s) unresolved"));
 }
 
 #[test]
@@ -153,6 +155,7 @@ fn attachment_references_are_rewritten_to_portable_relative_links(){
  let note=fs::read_to_string(root.join("reference/note.md")).unwrap();
  assert!(note.contains("../attachments/assets/pixel.png"));
  assert!(!note.contains("assets/pixel.dat"));
+ assert!(String::from_utf8_lossy(&out.stdout).contains("Unresolved links: 0"));
 }
 
 #[test]
