@@ -49,7 +49,8 @@ A contenção de caminhos da instância continua obrigatória. Caminhos de anexo
 - Anexos permitidos dentro do limite por arquivo podem ser copiados para a árvore dedicada de anexos.
 - Candidatos proibidos, malformados, grandes demais ou ilegíveis são excluídos e listados no relatório de importação com o motivo.
 - Um aviso de tamanho agregado deve constar no relatório quando o total projetado ou resultante ultrapassar 100 MiB. O aviso não altera a decisão de importar.
-- A exportação inclui anexos armazenados válidos e preserva links relativos portáveis. A exportação não modifica a instância de origem.
+- A exportação copia byte a byte todos os arquivos regulares já armazenados em `attachments/`. Ela não reaplica a allowlist de importação nem o limite de 10 MiB por arquivo da importação, e não descarta formatos desconhecidos ou legados. Isso preserva dados pertencentes ao usuário que já existiam na instância, inclusive arquivos criados antes desta política. O limite agregado de 100 MiB continua sendo apenas um aviso; a exportação informa o total armazenado medido e nunca bloqueia somente porque esse limite foi ultrapassado.
+- A exportação preserva links relativos portáveis e não modifica a instância de origem.
 
 ## Justificativa
 
