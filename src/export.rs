@@ -238,3 +238,177 @@ fn collect_directory(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use tempfile::tempdir;
+
+    fn instance(root: &Path) {
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&json!({
+                "format_version": 1,
+                "instance_id": "123e4567-e89b-12d3-a456-426614174000",
+                "created_at": "2026-01-01T00:00:00Z"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        for directory in ["inbox", "projects", "reference", "archive", "attachments"] {
+            fs::create_dir_all(root.join(directory)).unwrap();
+        }
+    }
+
+    #[test]
+    fn empty_instance_has_an_empty_export_inventory() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        instance(&root);
+
+        let report = plan_export(&root, &temporary.path().join("export")).unwrap();
+
+        assert!(report.dry_run);
+        assert_eq!(report.files, 0);
+        assert_eq!(report.total_bytes, 0);
+        assert!(report.items.is_empty());
+        assert!(!temporary.path().join("export").exists());
+    }
+
+    #[test]
+    fn inventory_preserves_all_selected_files_and_excludes_private_metadata() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        instance(&root);
+        let files = [
+            ("README.md", b"readme".as_slice()),
+            ("AGENTS.md", b"agents".as_slice()),
+            ("inbox/capture.md", b"capture".as_slice()),
+            ("projects/demo/state.md", b"state".as_slice()),
+            ("reference/manual.md", b"reference".as_slice()),
+            ("archive/old.md", b"archive".as_slice()),
+            ("attachments/unknown.bin", b"preserve these bytes".as_slice()),
+            ("templates/example.md", b"template".as_slice()),
+            (".engcrate/private.json", b"private".as_slice()),
+            ("inbox/.git/config", b"git metadata".as_slice()),
+            ("reference/.obsidian/workspace.json", b"obsidian metadata".as_slice()),
+        ];
+        for (relative, bytes) in files {
+            let path = root.join(relative);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, bytes).unwrap();
+        }
+
+        let report = plan_export(&root, &temporary.path().join("export")).unwrap();
+        let paths: Vec<_> = report.items.iter().map(|item| item.source.as_str()).collect();
+
+        assert_eq!(
+            paths,
+            vec![
+                "AGENTS.md",
+                "README.md",
+                "archive/old.md",
+                "attachments/unknown.bin",
+                "inbox/capture.md",
+                "projects/demo/state.md",
+                "reference/manual.md",
+            ]
+        );
+        assert_eq!(report.files, 7);
+        assert_eq!(
+            report.total_bytes,
+            b"readme".len()
+                + b"agents".len()
+                + b"capture".len()
+                + b"state".len()
+                + b"reference".len()
+                + b"archive".len()
+                + b"preserve these bytes".len()
+        );
+        let attachment = report
+            .items
+            .iter()
+            .find(|item| item.source == "attachments/unknown.bin")
+            .unwrap();
+        assert_eq!(attachment.bytes, b"preserve these bytes".len() as u64);
+        assert_eq!(attachment.destination, attachment.source);
+    }
+
+    #[test]
+    fn refuses_source_and_destination_overlap() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        instance(&root);
+
+        let error = plan_export(&root, &root.join("export")).unwrap_err();
+
+        assert!(error.contains("must not overlap"));
+    }
+
+    #[test]
+    fn refuses_non_empty_destination_without_changing_it() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::create_dir(&destination).unwrap();
+        fs::write(destination.join("owned.txt"), b"user data").unwrap();
+
+        let error = plan_export(&root, &destination).unwrap_err();
+
+        assert!(error.contains("not empty"));
+        assert_eq!(fs::read(destination.join("owned.txt")).unwrap(), b"user data");
+    }
+
+    #[test]
+    fn accepts_an_existing_empty_destination_without_writing_to_it() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::create_dir(&destination).unwrap();
+
+        let report = plan_export(&root, &destination).unwrap();
+
+        assert!(report.dry_run);
+        assert!(fs::read_dir(destination).unwrap().next().is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlinks_inside_exported_directories() {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let outside = temporary.path().join("outside.txt");
+        instance(&root);
+        fs::write(&outside, b"outside").unwrap();
+        symlink(&outside, root.join("inbox/escape.txt")).unwrap();
+
+        let error = plan_export(&root, &temporary.path().join("export")).unwrap_err();
+
+        assert!(error.contains("symlinks are not followed"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlink_destination() {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let outside = temporary.path().join("outside");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::create_dir(&outside).unwrap();
+        symlink(&outside, &destination).unwrap();
+
+        let error = plan_export(&root, &destination).unwrap_err();
+
+        assert!(error.contains("destination must not be a symlink"));
+        assert!(fs::read_dir(outside).unwrap().next().is_none());
+    }
+}
