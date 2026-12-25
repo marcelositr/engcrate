@@ -769,7 +769,7 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                 Vec::new(),
                 Vec::new(),
             )
-        },
+        }
     };
 
     let resolution = resolve_instance(explicit_instance, cwd);
