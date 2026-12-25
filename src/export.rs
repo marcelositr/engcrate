@@ -512,8 +512,8 @@ fn ensure_source_metadata_unchanged(
     Ok(())
 }
 
-/// Non-Unix fallback. The strict descriptor-relative traversal is currently
-/// guaranteed only on Unix; other platforms retain final-component protection.
+/// Non-Unix fallback. Path-based source opening does not provide the
+/// descriptor-relative symlink and directory-race protections used on Unix.
 #[cfg(not(unix))]
 fn copy_source_file_without_following_symlinks(
     source: &Path,
@@ -521,8 +521,8 @@ fn copy_source_file_without_following_symlinks(
     expected_bytes: u64,
 ) -> std::io::Result<u64> {
     let mut input = fs::OpenOptions::new().read(true).open(source)?;
-    let metadata = input.metadata()?;
-    if !metadata.is_file() || metadata.len() != expected_bytes {
+    let metadata_before = input.metadata()?;
+    if !metadata_before.is_file() || metadata_before.len() != expected_bytes {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             "source is not a regular file or changed after export planning",
@@ -532,7 +532,9 @@ fn copy_source_file_without_following_symlinks(
         .write(true)
         .create_new(true)
         .open(target)?;
-    std::io::copy(&mut input, &mut output)
+    let copied = std::io::copy(&mut input, &mut output)?;
+    ensure_source_metadata_unchanged(&metadata_before, &input.metadata()?)?;
+    Ok(copied)
 }
 
 fn resolve_destination(path: &Path) -> Result<PathBuf, String> {
