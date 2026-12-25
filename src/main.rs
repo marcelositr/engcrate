@@ -750,7 +750,9 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
             )
         }
         Err(error) => {
-            let action = if error.contains("cannot read registry")
+            let action = if error.contains("registry must be a regular file") {
+                "Restore the registry path as an existing regular non-symlink file. Do not run engcrate instance recover when the registry path is a symlink or directory; recovery is only for an existing regular registry file whose bytes are readable but fail UTF-8, JSON, schema or semantic validation. If the registry is missing, use engcrate instance register <PATH>."
+            } else if error.contains("cannot read registry")
                 || error.contains("cannot inspect registry")
             {
                 "Restore filesystem access to the registry path and ensure it is an existing regular non-symlink file. Recovery is valid only when the file bytes are readable but fail UTF-8, JSON, schema or semantic validation; then run engcrate instance recover <PATH>. If the registry is missing, use engcrate instance register <PATH>."
