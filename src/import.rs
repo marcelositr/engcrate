@@ -808,8 +808,12 @@ fn wikilinks_plain(
             }
             out.push('[');
             out.push_str(
-                label
-                    .unwrap_or_else(|| dest.file_stem().and_then(|s| s.to_str()).unwrap_or("note")),
+                label.unwrap_or_else(|| {
+                    Path::new(name)
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("note")
+                }),
             );
             out.push_str("](");
             out.push_str(&link);
