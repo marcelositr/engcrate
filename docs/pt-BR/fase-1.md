@@ -1,6 +1,6 @@
 # Fase 1 — template e núcleo
 
-**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. Todos os commits adicionados depois do head de código auditado alteram somente a documentação; nenhum modifica o código do produto. A validação Windows/macOS permanece adiada para a matriz pré-beta. O PR #2 não foi mergeado.
+**Estado: APROVADA PELO MUÇARELO; FASE 1 ENCERRADA.** A auditoria aprovou a implementação no head de código `d0aa701` junto com a prova real do usuário no Linux. Todos os commits adicionados depois do head de código auditado alteram somente a documentação; nenhum modifica o código do produto. A validação Windows/macOS foi inicialmente programada para uma matriz pré-beta e posteriormente adiada pela ADR 0008. O PR #2 foi integrado à `main` em 23/12/2026 pelo merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
 
 **Decisão sobre validação multiplataforma (decisão do responsável, 23/12/2026):** a prova de Windows e macOS foi adiada intencionalmente até o fim do ciclo de desenvolvimento, antes do beta, quando será executada uma única matriz completa Linux/macOS/Windows, somente após pedido explícito. A auditoria da Fase 1 será baseada na revisão do código, nos testes escritos e na prova real de execução local em Linux feita pelo usuário, registrada abaixo. A ausência de uma execução de CI **não** representa aprovação em Windows, macOS ou nas três plataformas. Windows/macOS continuam sem validação; esse risco foi assumido expressamente pelo responsável, sem alegação de compatibilidade comprovada.
 
@@ -125,9 +125,9 @@ Nenhuma dependência do spike FTS5 foi reutilizada. As licenças diretas são co
 3. Persistem sem verificação multiplataforma as diferenças de escrita atômica, diretórios do registry, caminhos, symlinks e inicialização do editor. O risco foi aceito para a fase atual, e a matriz foi adiada para a etapa pré-beta.
 4. O desenvolvimento restante deve seguir os requisitos de portabilidade definidos no início deste relatório: APIs de caminho da biblioteca padrão, nenhuma suposição de separador ou permissão Unix, nenhum comportamento de shell presumido e adaptações específicas por sistema operacional estreitas e testadas.
 
-PR #2 permanece em rascunho: https://github.com/marcelositr/engcrate/pull/2
+PR #2: https://github.com/marcelositr/engcrate/pull/2 — integrado à `main` em 23/12/2026; merge commit `b2e61736f7a91c6536bb2050d90cd39673acd499`.
 
-O Muçarelo aprovou a Fase 1 no head de implementação `d0aa701`, com base na revisão do código e na prova real do usuário no Linux. A Fase 1 está encerrada. Manter o PR #2 sem merge até que o responsável pelo repositório autorize explicitamente. A evidência de Windows/macOS fica adiada para uma única matriz completa antes do beta. A Fase 2 não foi iniciada e depende de autorização explícita do responsável.
+O Muçarelo aprovou a Fase 1 no head de implementação `d0aa701`, com base na revisão do código e na prova real do usuário no Linux. A Fase 1 está encerrada. O cronograma original da matriz Windows/macOS pré-beta foi substituído pela ADR 0008. A Fase 2 prosseguiu posteriormente como etapa autorizada separadamente.
 
 ## Decisão de plataformas vigente (2026-12-24)
 
