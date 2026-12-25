@@ -2,6 +2,14 @@
 
 As mudanças relevantes do produto são registradas aqui. O versionamento SemVer do produto é independente das versões do formato Markdown e do schema interno do índice de busca.
 
+## [Não lançado] — candidato da Fase 6 (ainda não integrado à main)
+
+- Importação de Markdown e vault Obsidian com planejamento dry-run, aplicação explícita, recuperação conservadora, proteção contra colisões e tratamento de anexos.
+- Exportação independente de Markdown e anexos com planejamento dry-run, publicação explícita e regras que impedem sobrescrita do destino.
+- Bloqueio seguro de criação nativa de conteúdo quando documentos gerenciados usam versões de schema desconhecidas ou não suportadas.
+- Documentação ampliada de compatibilidade, separando versões do produto, instância, documento, registro e índice.
+- Testes hostis finais, auditoria e preparação da versão continuam em andamento. Não existe comando de upgrade/migração porque nenhum formato de conteúdo mais novo foi definido.
+
 ## [0.2.0-beta.1] - 2026-12-25
 
 Primeiro candidato ao beta privado Linux.
