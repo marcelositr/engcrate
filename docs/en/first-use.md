@@ -99,7 +99,7 @@ The server provides exactly eight read-only tools: `search_notes`, `read_note`, 
 
 ## 8. Use Git manually
 
-The instance is a normal directory intended to be versioned with Git. Review changes and commit/push them yourself. Engcrate never commits or pushes automatically.
+The instance is a normal directory intended to live in its own private Git repository, separate from the Engcrate product repository. Create an empty private repository on your chosen Git host, then initialize Git in the instance directory and configure that private repository as its remote. Review changes and commit/push them yourself. Engcrate never commits or pushes automatically. Do not put the instance inside the product checkout.
 
 Before sharing or pushing, inspect the diff and confirm that the remote is appropriate for private project knowledge. Do not store credentials or unrelated personal secrets in the instance.
 
