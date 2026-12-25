@@ -23,7 +23,8 @@ fn source_and_destination_trees_must_not_overlap(){
  assert!(!out.status.success());
  assert!(String::from_utf8_lossy(&out.stderr).contains("must not overlap"));
 }
-\n#[test]
+
+#[test]
 fn dry_run_is_default_and_generic_notes_land_in_reference(){
  let(_t,root,source,config)=setup();fs::create_dir_all(source.join("folder/sub")).unwrap();
  fs::write(source.join("folder/sub/design.md"),"# Design\n\nBody\n").unwrap();
@@ -76,7 +77,8 @@ fn markdown_extension_is_normalized_to_md(){
  assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
  assert!(root.join("reference/overview.md").is_file());
 }
-\n#[test]
+
+#[test]
 fn unresolved_wikilink_is_preserved_and_reported(){
  let(_t,root,source,config)=setup();
  fs::write(source.join("A.md"),"See [[Missing note]] and [missing](missing.md).\n").unwrap();
@@ -208,7 +210,8 @@ fn escaping_destination_symlink_blocks_import(){
  assert!(String::from_utf8_lossy(&out.stdout).contains("unsafe destination path"));
  assert!(fs::read_dir(&outside).unwrap().next().is_none());
 }
-\n#[cfg(unix)]
+
+#[cfg(unix)]
 #[test]
 fn escaping_source_symlink_is_never_followed(){
  use std::os::unix::fs::symlink;
