@@ -1722,7 +1722,6 @@ fn export_cli_rejects_non_empty_destination_and_unknown_options() {
 }
 
 #[test]
-#[test]
 fn validate_rejects_unknown_future_document_schema_without_changing_bytes() {
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
@@ -1763,6 +1762,7 @@ fn validate_rejects_unknown_future_document_schema_without_changing_bytes() {
     );
 }
 
+#[test]
 fn capture_refuses_unknown_future_instance_format_without_writing() {
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
