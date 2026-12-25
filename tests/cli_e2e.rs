@@ -210,6 +210,57 @@ fn init_refuses_non_empty_destination() {
 }
 
 #[test]
+fn init_publishes_into_an_existing_empty_directory() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    std::fs::create_dir(&vault).unwrap();
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+
+    let output = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(vault.join(".engcrate/instance.json").is_file());
+    assert!(vault.join("README.md").is_file());
+    assert!(vault.join("templates/postmortem.md").is_file());
+}
+
+#[test]
+fn init_leaves_a_complete_instance_when_registry_registration_fails() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    std::fs::create_dir_all(config.join("engcrate/instances.json")).unwrap();
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+
+    let output = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("instance was fully created but could not be registered"));
+    assert!(stderr.contains("engcrate instance register <PATH>"));
+    assert!(vault.join(".engcrate/instance.json").is_file());
+    assert!(vault.join("README.md").is_file());
+    assert!(vault.join("AGENTS.md").is_file());
+    assert!(vault.join("templates/capture.md").is_file());
+    assert!(vault.join("templates/postmortem.md").is_file());
+}
+
+#[test]
 fn instance_commands_register_list_use_and_show_current() {
     let temp = tempdir().unwrap();
     let vault = temp.path().join("knowledge");
