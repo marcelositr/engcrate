@@ -49,6 +49,6 @@ A documentação normativa possui equivalentes em português:
 - [ADRs 0001 a 0009](decisoes.md)
 - [Relatório da Fase 0](fase-0.md)
 
-A ADR 0009 está em estado de proposta. A recuperação do registro corrompido não deve ser implementada até a aprovação explícita do contrato pelo responsável pela decisão.
+A ADR 0009 foi aprovada em 2026-12-25; a implementação da recuperação do registro corrompido está em andamento na Fase 5.
 
 A revisão cruzada final de consistência técnica permanece como atividade da Fase 5.
