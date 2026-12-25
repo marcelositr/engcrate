@@ -563,6 +563,12 @@ pub fn load_registry() -> Result<Registry, String> {
                 path.display()
             ));
         }
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+            return Err(format!(
+                "{}: registry must be a regular file, not a symlink or directory",
+                path.display()
+            ));
+        }
         Ok(_) => {}
     }
     let bytes = fs::read(&path)
