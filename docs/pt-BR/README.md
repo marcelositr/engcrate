@@ -20,6 +20,7 @@ Pendências pré-beta: reservar `engcrate` no crates.io; verificar manualmente `
 
 - [Histórico de versões](../../CHANGELOG.pt-BR.md)
 - [Instalação Linux](instalacao-linux.md)
+- [Primeiro uso](primeiro-uso.md)
 
 ## Estado das fases
 
