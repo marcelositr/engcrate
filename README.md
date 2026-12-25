@@ -13,7 +13,7 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 Phase 1 and 2 commands available in `main`:
 
 - `init`, `capture`
-- `instance register`, `instance list`, `instance use`, `instance current`
+- `instance register`, `instance recover`, `instance list`, `instance use`, `instance current`
 - `project new`, `project status`
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
