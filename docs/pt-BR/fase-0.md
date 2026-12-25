@@ -78,7 +78,7 @@ Matriz anterior bem-sucedida: execução #13. Falhas anteriores permanecem no hi
 - [x] Exemplos fictícios cobrem os oito tipos de documento.
 - [x] Schema do registro, fixture e validador passaram na CI Linux/macOS/Windows da época.
 - [x] Spike FTS5 passou na CI Linux/macOS/Windows da época.
-- [ ] Tradução portuguesa dos documentos normativos ainda não estava concluída na Fase 0. A tradução e a revisão cruzada técnica posteriores foram concluídas na Fase 5, conforme registrado no relatório dessa fase.
+- [x] Tradução portuguesa dos documentos normativos ainda não estava concluída na Fase 0. A tradução e a revisão cruzada técnica posteriores foram concluídas na Fase 5, conforme registrado no relatório dessa fase.
 - [ ] Reserva do nome no crates.io e verificação manual do domínio .com.br são pré-requisitos de eventual distribuição pública futura; não são exigências do beta privado Linux atual.
 
 ## Decisões e justificativas
