@@ -1784,12 +1784,7 @@ fn content_writes_fail_closed_when_a_future_document_schema_exists() {
         "{}",
         String::from_utf8_lossy(&initialized.stderr)
     );
-    let project = run(
-        &bin,
-        &vault,
-        &config,
-        &["project", "new", "demo"],
-    );
+    let project = run(&bin, &vault, &config, &["project", "new", "demo"]);
     assert!(
         project.status.success(),
         "{}",
@@ -1805,12 +1800,7 @@ fn content_writes_fail_closed_when_a_future_document_schema_exists() {
     assert!(String::from_utf8_lossy(&capture.stderr).contains("schema_version"));
     assert!(!vault.join("inbox/must-not-be-written.md").exists());
 
-    let new_project = run(
-        &bin,
-        &vault,
-        &config,
-        &["project", "new", "must-not-exist"],
-    );
+    let new_project = run(&bin, &vault, &config, &["project", "new", "must-not-exist"]);
     assert!(!new_project.status.success());
     assert!(!vault.join("projects/must-not-exist").exists());
 
@@ -1830,7 +1820,9 @@ fn content_writes_fail_closed_when_a_future_document_schema_exists() {
         &["decision", "new", "demo", "must-not-exist"],
     );
     assert!(!new_decision.status.success());
-    assert!(!vault.join("projects/demo/decisions/must-not-exist.md").exists());
+    assert!(!vault
+        .join("projects/demo/decisions/must-not-exist.md")
+        .exists());
 
     std::fs::create_dir(&source).unwrap();
     std::fs::write(
@@ -1838,12 +1830,7 @@ fn content_writes_fail_closed_when_a_future_document_schema_exists() {
         b"---\nschema_version: 1\ntype: reference\ntitle: Import candidate\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nImport candidate.\n",
     )
     .unwrap();
-    let dry_run = run(
-        &bin,
-        &vault,
-        &config,
-        &["import", source.to_str().unwrap()],
-    );
+    let dry_run = run(&bin, &vault, &config, &["import", source.to_str().unwrap()]);
     assert!(
         dry_run.status.success(),
         "{}",
