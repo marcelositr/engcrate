@@ -10,7 +10,7 @@ Estado: decisões sobre dependências de runtime e medições do footprint Linux
 | serde / serde_json | Metadados tipados, registro e contratos JSON da CLI/MCP. | Manter. |
 | serde_yaml_ng | Parsing do frontmatter YAML. | Manter. |
 | rusqlite 0.40.2 com SQLite incorporada | Índice de busca FTS5 derivado. | Manter conforme ADR 0007; versão exata fixada. |
-| tempfile | Arquivo temporário seguro para editor na captura interativa e diretório de staging no mesmo filesystem para criação atômica de projetos. | Manter como dependência de produção. É usado por código em runtime, não somente por testes. |
+| tempfile | Arquivo temporário seguro para o editor na captura interativa, além de diretórios de staging no mesmo filesystem para criação atômica de projetos e inicialização de instâncias. | Manter como dependência de produção. É usado por três fluxos de runtime, não somente por testes. |
 | time | Timestamps UTC RFC3339. | Manter. |
 | uuid | Identificadores estáveis de instâncias/documentos. | Manter. |
 
