@@ -1025,7 +1025,11 @@ fn rewrite_markdown_inline_attachment_links_plain(
             }
         } else {
             let mut pieces = inside.splitn(2, char::is_whitespace);
-            (pieces.next().unwrap_or(""), pieces.next().unwrap_or(""), false)
+            (
+                pieces.next().unwrap_or(""),
+                pieces.next().unwrap_or(""),
+                false,
+            )
         };
         let clean = if angle_wrapped {
             raw.strip_prefix('<')
