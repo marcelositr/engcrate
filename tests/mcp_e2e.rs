@@ -461,7 +461,7 @@ fn internal_file_symlinks_do_not_duplicate_mcp_list_results() {
         root,
         &[
             call(1, "recent_captures", json!({"limit":10})),
-            call(2, "list_decisions", json!({"project":"demo","limit":10})),
+            call(2, "list_decisions", json!({"project":"demo"})),
         ],
     );
 
