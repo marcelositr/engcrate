@@ -19,8 +19,8 @@ Capture is an unclassified, under-one-minute flow. The user types only the note 
 ### Instance metadata and selection
 Each root contains `.engcrate/instance.json`; the marker's location defines the root and the marker carries UUID identity without an absolute path. The machine-local registry lives outside the vault and Git. Platform paths, registry schema, instance registration/list/use/current commands, and deterministic discovery precedence are normative in `docs/en/specification.md` and `docs/en/commands.md`. The schema and fictitious registry fixture are validated by the Phase 0 validator.
 
-## Portuguese documentation coverage
-The following Portuguese documents are available: `docs/pt-BR/README.md`, `especificacao.md`, `decisoes.md` and `fase-0.md`. They provide an overview and a specification summary, not a full translation. These normative documents remain English-only and must be translated and reviewed before beta:
+## Portuguese documentation coverage at Phase 0
+The following Portuguese documents were available at the Phase 0 baseline: `docs/pt-BR/README.md`, `especificacao.md`, `decisoes.md` and `fase-0.md`. They provide an overview and a specification summary, not a full translation. These normative documents remain English-only and must be translated and reviewed before beta:
 - `docs/en/format.md`
 - `docs/en/commands.md`
 - `docs/en/mcp-contract.md`
@@ -29,7 +29,7 @@ The following Portuguese documents are available: `docs/pt-BR/README.md`, `espec
 - `docs/en/adr/0001-*.md` through `0006-*.md`
 - `docs/en/phase-0-report.md`
 
-Do not describe the Portuguese material as equivalent or complete until that work is finished and reviewed.
+This list records the historical Phase 0 gap. The listed normative documents were translated during Phase 5; the current translation inventory and cross-review status are maintained in the Portuguese documentation index and the Phase 5 report. Do not use this historical paragraph to describe the current documentation state.
 
 ## Spike and validation procedure
 From `fts5-spike/`: `cargo run`, then `cargo test`. The executable creates an in-memory FTS5 table, inserts fictitious Portuguese/English text, verifies that `cafe` matches `Café`, and verifies an English term. Workflow `.github/workflows/phase-0-fts5.yml` runs on ubuntu-latest, macos-latest and windows-latest and uploads per-platform test-output artifacts.
@@ -72,7 +72,7 @@ Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/act
 - [x] Fictitious examples cover all eight document types.
 - [x] Registry schema, fixture and validator pass fresh Linux/macOS/Windows CI.
 - [x] FTS5 spike passes Linux/macOS/Windows CI.
-- [ ] Portuguese translation of all normative docs listed above completed and reviewed.
+- [ ] At the Phase 0 baseline, Portuguese translation of the normative docs listed above was still pending. Translation was completed during Phase 5; final cross-review is tracked in the Phase 5 report.
 - [ ] Crates.io name reservation and manual .com.br check completed before beta.
 
 ## Decisions and rationale
