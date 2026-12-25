@@ -35,7 +35,7 @@ Referências upstream:
 
 O spike descartável original da Fase 0 usou rusqlite 0.32 com bundled-full. A execução GitHub Actions #23 passou no smoke FTS5 em Linux, macOS e Windows, incluindo a correspondência portuguesa cafe/Café e uma consulta inglesa deployment. Isso demonstra a viabilidade do desenho FTS5 e da abordagem com binding Rust nas três plataformas-alvo; não demonstra que a versão exata de produção 0.40.2 já tenha sido compilada nas três.
 
-A Fase 3, portanto, não reutiliza o spike como código de produto nem trata sua escolha de dependência como pré-aprovada. A versão de produção é justificada separadamente acima. A compilação exata 0.40.2 foi comprovada localmente no Linux para essa fase; a validação Windows/macOS dessa versão exata permanece adiada para a matriz pré-beta. O spike multiplataforma anterior não elimina essa prova pendente.
+A Fase 3, portanto, não reutiliza o spike como código de produto nem trata sua escolha de dependência como pré-aprovada. A versão de produção é justificada separadamente acima. A compilação exata 0.40.2 foi comprovada localmente no Linux para a Fase 3. A validação Windows/macOS dessa versão está adiada conforme a ADR 0008, até depois de o responsável aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. O spike multiplataforma anterior não elimina essa prova pendente.
 
 ## Custo e evidências
 
