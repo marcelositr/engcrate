@@ -20,25 +20,73 @@ fn usage() {
 }
 
 fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
-    if path.exists() && !path.is_dir() {
-        return Err(format!(
-            "{}: destination is not a directory; choose a directory path",
+    let file_name = path.file_name().ok_or_else(|| {
+        format!(
+            "{}: destination must name a new instance directory",
             path.display()
-        ));
-    }
-    if path.exists()
-        && fs::read_dir(path)
-            .map_err(|e| format!("{}: cannot inspect destination: {e}", path.display()))?
-            .next()
-            .is_some()
-    {
-        return Err(format!("{}: destination is not empty; choose an empty directory to avoid overwriting user files", path.display()));
-    }
-    fs::create_dir_all(path)
-        .map_err(|e| format!("{}: cannot create instance directory: {e}", path.display()))?;
-    let root = path
+        )
+    })?;
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)
+        .map_err(|e| format!("{}: cannot create destination parent: {e}", parent.display()))?;
+    let parent = parent
         .canonicalize()
-        .map_err(|e| format!("{}: cannot resolve instance directory: {e}", path.display()))?;
+        .map_err(|e| format!("{}: cannot resolve destination parent: {e}", parent.display()))?;
+    let destination = parent.join(file_name);
+
+    let destination_exists = match fs::symlink_metadata(&destination) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            return Err(format!(
+                "{}: destination must not be a symlink; choose a real directory path",
+                destination.display()
+            ));
+        }
+        Ok(metadata) if !metadata.is_dir() => {
+            return Err(format!(
+                "{}: destination is not a directory; choose a directory path",
+                destination.display()
+            ));
+        }
+        Ok(_) => {
+            if fs::read_dir(&destination)
+                .map_err(|e| {
+                    format!(
+                        "{}: cannot inspect destination: {e}",
+                        destination.display()
+                    )
+                })?
+                .next()
+                .is_some()
+            {
+                return Err(format!("{}: destination is not empty; choose an empty directory to avoid overwriting user files", destination.display()));
+            }
+            true
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect destination: {error}",
+                destination.display()
+            ));
+        }
+    };
+
+    // Build the complete instance beside its destination, then publish it with
+    // one same-filesystem rename so failures cannot leave a partial instance.
+    let staging = Builder::new()
+        .prefix(".engcrate-init-")
+        .tempdir_in(&parent)
+        .map_err(|e| {
+            format!(
+                "{}: cannot create temporary instance directory: {e}",
+                parent.display()
+            )
+        })?;
+    let root = staging.path();
+
     for dir in [
         "inbox",
         "projects",
@@ -63,7 +111,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         .map_err(|e| e.join("\n"))?;
     let marker_bytes = serde_json::to_vec_pretty(&marker_value)
         .map_err(|e| format!("cannot serialize marker: {e}"))?;
-    atomic_write(&marker_path(&root), &marker_bytes, false)?;
+    atomic_write(&marker_path(root), &marker_bytes, false)?;
     atomic_write(
         &root.join("README.md"),
         include_bytes!("../instance-template/README.md"),
@@ -107,7 +155,31 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
     for (name, body) in template_files() {
         atomic_write(&root.join("templates").join(name), body.as_bytes(), false)?;
     }
-    register_instance(&root, None)?;
+
+    if destination_exists {
+        fs::remove_dir(&destination).map_err(|e| {
+            format!(
+                "{}: cannot prepare empty destination for atomic publication: {e}",
+                destination.display()
+            )
+        })?;
+    }
+    if let Err(error) = fs::rename(root, &destination) {
+        if destination_exists {
+            let _ = fs::create_dir(&destination);
+        }
+        return Err(format!(
+            "{}: cannot publish complete instance directory: {error}",
+            destination.display()
+        ));
+    }
+
+    register_instance(&destination, None).map_err(|error| {
+        format!(
+            "{}: instance was fully created but could not be registered: {error}; register it with engcrate instance register <PATH>",
+            destination.display()
+        )
+    })?;
     Ok(marker)
 }
 
