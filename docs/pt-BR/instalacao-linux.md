@@ -16,7 +16,7 @@ Instale a toolchain Rust pela distribuição oficial do rustup e confira se `car
 Configure primeiro a autenticação Git para o repositório privado. O Cargo usa o Git para obter o código, portanto as credenciais precisam funcionar normalmente pelo cliente Git da máquina.
 
 ```sh
-cargo install --git https://github.com/marcelositr/engcrate.git --branch phase-5-private-beta-linux --locked
+cargo install --git https://github.com/marcelositr/engcrate.git --branch main --locked
 ```
 
 O Cargo instala o executável `engcrate` no diretório de binários configurado, normalmente `~/.cargo/bin`. Esse diretório precisa estar no `PATH`.
