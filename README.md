@@ -48,6 +48,7 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [Changelog](CHANGELOG.md)
 - [Linux installation](docs/en/linux-install.md)
 - [First use](docs/en/first-use.md)
+- [Dependency review](docs/en/dependency-review.md)
 
 ## Reports and specifications
 
