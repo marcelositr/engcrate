@@ -1865,6 +1865,22 @@ mod tests {
     }
 
     #[test]
+    fn document_validation_rejects_whitespace_only_titles() {
+        let parsed = ParsedDocument {
+            metadata: json!({
+                "schema_version": 1,
+                "type": "capture",
+                "title": "   ",
+                "created_at": "2026-01-01T00:00:00Z",
+                "updated_at": "2026-01-01T00:00:00Z"
+            }),
+            body: String::new(),
+        };
+
+        assert!(!validate_document(&parsed, Path::new("inbox/blank-title.md")).is_empty());
+    }
+
+    #[test]
     fn rejects_backslash_separators_as_nonportable_markdown_links() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("root");
