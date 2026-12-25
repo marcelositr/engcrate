@@ -34,7 +34,7 @@ Na conclusão da Fase 0, os documentos em português eram somente visão geral e
 - docs/en/adr/0001-*.md até 0006-*.md
 - docs/en/phase-0-report.md
 
-Essa lista é histórica. A tradução foi executada na Fase 5; o inventário atual está no índice de documentação em português. A revisão cruzada final está em andamento e seu resultado será registrado no relatório da Fase 5.
+Essa lista é histórica. A tradução foi executada na Fase 5; o inventário atual está no índice de documentação em português. A revisão cruzada técnica EN/PT-BR foi concluída na Fase 5; o resultado está registrado no relatório da Fase 5.
 
 ## Procedimento do spike e validação
 
@@ -78,7 +78,7 @@ Matriz anterior bem-sucedida: execução #13. Falhas anteriores permanecem no hi
 - [x] Exemplos fictícios cobrem os oito tipos de documento.
 - [x] Schema do registro, fixture e validador passaram na CI Linux/macOS/Windows da época.
 - [x] Spike FTS5 passou na CI Linux/macOS/Windows da época.
-- [ ] Tradução portuguesa dos documentos normativos ainda não estava concluída na Fase 0. A tradução posterior ocorreu na Fase 5 e sua revisão cruzada final permanece registrada como atividade dessa fase.
+- [ ] Tradução portuguesa dos documentos normativos ainda não estava concluída na Fase 0. A tradução e a revisão cruzada técnica posteriores foram concluídas na Fase 5, conforme registrado no relatório dessa fase.
 - [ ] Reserva do nome no crates.io e verificação manual do domínio .com.br são pré-requisitos de eventual distribuição pública futura; não são exigências do beta privado Linux atual.
 
 ## Decisões e justificativas
