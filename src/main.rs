@@ -1833,15 +1833,14 @@ fn main_result() -> Result<(), String> {
                     "--apply" if !apply => apply = true,
                     _ => {
                         return Err(
-                            "usage: engcrate export <DESTINATION> [--apply] [--json]".to_string(),
+                            "usage: engcrate export <DESTINATION> [--apply] [--json]".to_string()
                         )
                     }
                 }
             }
             let cwd = env::current_dir().map_err(|error| error.to_string())?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
-            let report =
-                export::export_path(&instance.root, Path::new(&args[1]), apply)?;
+            let report = export::export_path(&instance.root, Path::new(&args[1]), apply)?;
             if json_output {
                 println!(
                     "{}",
@@ -1850,7 +1849,11 @@ fn main_result() -> Result<(), String> {
             } else {
                 println!(
                     "{} export: {} file(s), {} byte(s)",
-                    if report.dry_run { "Dry-run" } else { "Completed" },
+                    if report.dry_run {
+                        "Dry-run"
+                    } else {
+                        "Completed"
+                    },
                     report.files,
                     report.total_bytes
                 );

@@ -1546,7 +1546,6 @@ fn instance_recover_accepts_semantically_invalid_registry() {
     );
 }
 
-
 #[test]
 fn export_cli_defaults_to_dry_run_and_apply_publishes_exact_files() {
     let temporary = tempdir().unwrap();
@@ -1590,7 +1589,10 @@ fn export_cli_defaults_to_dry_run_and_apply_publishes_exact_files() {
     assert_eq!(report["applied"], false);
     assert_eq!(report["files"], 9);
     assert!(!destination.exists());
-    assert_eq!(std::fs::read(vault.join("inbox/exported.md")).unwrap(), note_bytes);
+    assert_eq!(
+        std::fs::read(vault.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
     assert_eq!(
         std::fs::read(vault.join("attachments/payload.bin")).unwrap(),
         attachment_bytes
