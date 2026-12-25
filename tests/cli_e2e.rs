@@ -1722,6 +1722,47 @@ fn export_cli_rejects_non_empty_destination_and_unknown_options() {
 }
 
 #[test]
+#[test]
+fn validate_rejects_unknown_future_document_schema_without_changing_bytes() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let document_path = vault.join("inbox/future-schema.md");
+    let future_document = b"---\nschema_version: 99\ntype: capture\ntitle: Future schema\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\n---\n\nPreserve this document exactly.\n";
+    std::fs::write(&document_path, future_document).unwrap();
+
+    let validation = run(&bin, &vault, &config, &["validate", "--json"]);
+    assert!(!validation.status.success());
+    let stdout = String::from_utf8_lossy(&validation.stdout);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["valid"], false);
+    assert!(
+        stdout.contains(&document_path.display().to_string()),
+        "validation did not report the future-schema document: {stdout}"
+    );
+    assert_eq!(
+        std::fs::read(&document_path).unwrap(),
+        future_document,
+        "validation must not rewrite an unknown future document"
+    );
+}
+
 fn capture_refuses_unknown_future_instance_format_without_writing() {
     let temporary = tempdir().unwrap();
     let vault = temporary.path().join("knowledge");
