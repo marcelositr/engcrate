@@ -34,7 +34,7 @@ Na conclusão da Fase 0, os documentos em português eram somente visão geral e
 - docs/en/adr/0001-*.md até 0006-*.md
 - docs/en/phase-0-report.md
 
-Essa lista é histórica. A tradução e a revisão correspondentes foram executadas na Fase 5; o estado atual deve ser consultado no índice de documentação em português e no relatório da Fase 5.
+Essa lista é histórica. A tradução foi executada na Fase 5; o inventário atual está no índice de documentação em português. A revisão cruzada final está em andamento e seu resultado será registrado no relatório da Fase 5.
 
 ## Procedimento do spike e validação
 
