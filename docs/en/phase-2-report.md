@@ -88,7 +88,7 @@ Search, the product FTS5 index and `index rebuild` (Phase 3); MCP (Phase 4); imp
 
 GitHub Actions CI remains paused by Marcelo's decision. The repository workflows are manual-only (`workflow_dispatch`); no workflow was dispatched for this work or its integration.
 
-**Phase 2 is closed. Phase 3 has not started and requires Marcelo's separate explicit authorization.**
+**At Phase 2 closure, Phase 3 had not started and required Marcelo's separate explicit authorization. Phase 3 subsequently proceeded under that separate authorization and was merged through PR #5.**
 
 ## Superseding platform decision (2026-12-24)
 
