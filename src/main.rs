@@ -681,7 +681,11 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
         .unwrap_or_default();
     let registry_exists = registry_path_result
         .as_ref()
-        .map(|path| path.exists())
+        .map(|path| match fs::symlink_metadata(path) {
+            Ok(_) => true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(_) => true,
+        })
         .unwrap_or(false);
 
     let (
