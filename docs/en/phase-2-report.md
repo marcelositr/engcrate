@@ -68,9 +68,9 @@ No installed-binary smoke test or installation proof is claimed in this report. 
 
 - `today` treats a project as active when it has a regular, valid `state.md` under `projects/<slug>/`; archived projects are excluded. Captures are read directly from files and no undocumented result cap is added.
 - Project notes use automatic frontmatter and title derivation; an existing note is never overwritten.
-- No attachment extension allowlist or maximum size was invented. The Phase 0 contract requires an ADR before those defaults are chosen; this remains a pre-beta decision.
+- No attachment extension allowlist or maximum size was invented. The Phase 0 contract requires an ADR before those defaults are chosen; this remains undefined and outside the current private Linux beta; an ADR is required before implementing attachment support in a later phase.
 - No new runtime dependency was added in Phase 2. `Cargo.lock` is committed to record the resolved dependency graph; `Cargo.toml` is unchanged.
-- The existing `tempfile` production dependency and the footprint of `jsonschema` remain review items before beta.
+- The `tempfile` production use and `jsonschema` footprint were reviewed during Phase 5; see [the dependency review](dependency-review.md).
 
 ## Risks and deferred proof
 
@@ -78,7 +78,7 @@ No installed-binary smoke test or installation proof is claimed in this report. 
 - The Markdown link parser supports the project's common inline and reference-style forms, not the entire CommonMark grammar.
 - The write-confinement checks close the pre-existing symlink paths covered by the tests, but a residual TOCTOU race remains as described above.
 - The symlink-specific write-confinement test uses Unix filesystem behavior. Local proof is Linux-only.
-- Windows and macOS validation is explicitly **deferred until before beta**, when one complete Linux/macOS/Windows matrix can be run after Marcelo authorizes it. The current approval is not cross-platform approval.
+- Windows and macOS validation was initially scheduled before beta, then superseded by ADR 0008: proof is deferred until after the owner approves real-world Linux use and later decides to make the repository public. The current approval is not cross-platform approval.
 
 ## Explicitly out of scope
 
