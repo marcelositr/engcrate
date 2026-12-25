@@ -1749,12 +1749,7 @@ fn capture_refuses_unknown_future_instance_format_without_writing() {
     let future_marker = serde_json::to_vec_pretty(&marker).unwrap();
     std::fs::write(&marker_path, &future_marker).unwrap();
 
-    let capture = run(
-        &bin,
-        &vault,
-        &config,
-        &["capture", "Must not be written"],
-    );
+    let capture = run(&bin, &vault, &config, &["capture", "Must not be written"]);
     assert!(!capture.status.success());
     assert!(String::from_utf8_lossy(&capture.stderr).contains("format_version"));
     assert_eq!(std::fs::read(&marker_path).unwrap(), future_marker);
