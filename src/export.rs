@@ -289,11 +289,17 @@ mod tests {
             ("projects/demo/state.md", b"state".as_slice()),
             ("reference/manual.md", b"reference".as_slice()),
             ("archive/old.md", b"archive".as_slice()),
-            ("attachments/unknown.bin", b"preserve these bytes".as_slice()),
+            (
+                "attachments/unknown.bin",
+                b"preserve these bytes".as_slice(),
+            ),
             ("templates/example.md", b"template".as_slice()),
             (".engcrate/private.json", b"private".as_slice()),
             ("inbox/.git/config", b"git metadata".as_slice()),
-            ("reference/.obsidian/workspace.json", b"obsidian metadata".as_slice()),
+            (
+                "reference/.obsidian/workspace.json",
+                b"obsidian metadata".as_slice(),
+            ),
         ];
         for (relative, bytes) in files {
             let path = root.join(relative);
@@ -302,7 +308,11 @@ mod tests {
         }
 
         let report = plan_export(&root, &temporary.path().join("export")).unwrap();
-        let paths: Vec<_> = report.items.iter().map(|item| item.source.as_str()).collect();
+        let paths: Vec<_> = report
+            .items
+            .iter()
+            .map(|item| item.source.as_str())
+            .collect();
 
         assert_eq!(
             paths,
@@ -363,7 +373,10 @@ mod tests {
         let error = plan_export(&root, &destination).unwrap_err();
 
         assert!(error.contains("not empty"));
-        assert_eq!(fs::read(destination.join("owned.txt")).unwrap(), b"user data");
+        assert_eq!(
+            fs::read(destination.join("owned.txt")).unwrap(),
+            b"user data"
+        );
     }
 
     #[test]
