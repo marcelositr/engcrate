@@ -1675,7 +1675,12 @@ fn main_result() -> Result<(), String> {
             );
         }
         "project" if args.get(1).map(String::as_str) == Some("status") => {
-            require_arg_count(&args, 3, 3, "usage: engcrate project status <slug> [--json]")?;
+            require_arg_count(
+                &args,
+                3,
+                3,
+                "usage: engcrate project status <slug> [--json]",
+            )?;
             let cwd =
                 env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
             let slug = args
