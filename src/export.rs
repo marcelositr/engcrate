@@ -151,8 +151,13 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
     })?;
 
     #[cfg(unix)]
-    let source_directory = open_directory_tree_without_following_symlinks(source_root)
-        .map_err(|error| format!("{}: cannot safely open export source: {error}", source_root.display()))?;
+    let source_directory =
+        open_directory_tree_without_following_symlinks(source_root).map_err(|error| {
+            format!(
+                "{}: cannot safely open export source: {error}",
+                source_root.display()
+            )
+        })?;
 
     let staging = tempfile::Builder::new()
         .prefix(".engcrate-export-")
@@ -298,7 +303,10 @@ fn copy_relative_file_without_following_symlinks(
     }
 
     let filename = CString::new(filename.as_bytes()).map_err(|_| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, "source filename contains NUL")
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "source filename contains NUL",
+        )
     })?;
     let fd = unsafe {
         libc::openat(
@@ -849,7 +857,10 @@ mod tests {
         let error = publish_export(&report).unwrap_err();
 
         assert!(error.contains("cannot safely copy source into export staging"));
-        assert_eq!(fs::read(outside.join("note.md")).unwrap(), b"external secret");
+        assert_eq!(
+            fs::read(outside.join("note.md")).unwrap(),
+            b"external secret"
+        );
         assert_eq!(
             fs::read(root.join("inbox-original/note.md")).unwrap(),
             b"original note"
