@@ -60,7 +60,7 @@ engcrate project status example-project
 engcrate decision new example-project local-cache
 ```
 
-Write the decision body in the editor that opens. The command creates a proposed decision and refuses to overwrite an existing file. A decision should record context, the choice and its consequences; later changes create a linked decision rather than rewriting history.
+The command creates a proposed decision with Context, Decision and Consequences sections; it does not open an editor. Edit the generated Markdown file afterward. The command refuses to overwrite an existing file. Later changes create a linked decision rather than rewriting history.
 
 ## 6. Search and validate
 
