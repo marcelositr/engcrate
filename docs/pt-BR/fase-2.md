@@ -88,7 +88,7 @@ Busca, índice FTS5 de produto e `index rebuild` (Fase 3); MCP (Fase 4); importa
 
 A CI do GitHub Actions continua pausada por decisão do Marcelo. Os workflows do repositório permanecem exclusivamente manuais (`workflow_dispatch`); nenhum workflow foi disparado durante este trabalho ou sua integração.
 
-**A Fase 2 está encerrada. A Fase 3 não começou e depende de autorização explícita e separada do Marcelo.**
+**No encerramento da Fase 2, a Fase 3 ainda não havia começado e dependia de autorização explícita e separada do Marcelo. A Fase 3 prosseguiu posteriormente sob essa autorização e foi integrada pelo PR #5.**
 
 ## Decisão de plataformas vigente (2026-12-24)
 
