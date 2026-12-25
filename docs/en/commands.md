@@ -4,7 +4,7 @@ This document records the implemented CLI command syntax and stable human/JSON o
 
 ## Implemented commands
 
-- `init [PATH]`: initialize an empty instance, create `.engcrate/instance.json`, and register it. Refuses a non-empty destination. Does not silently change the active default.
+- `init [PATH]`: initialize an empty instance, copy the complete instance template (README, AGENTS.md, `.gitignore`, directory placeholders and eight official type templates), create `.engcrate/instance.json`, and register it. Refuses a non-empty destination. Does not silently change the active default.
 - `capture [TEXT]`: capture only the supplied Markdown body to `inbox/`. If TEXT is omitted, read the body from stdin or the configured editor (`VISUAL`, then `EDITOR`). Never prompt for classification or metadata. Generate frontmatter, title from the first non-empty body line, UUID, UTC RFC3339 timestamps and filename automatically.
 - `today [--json]`: read the active instance without consulting the search index. Show all valid captures in `inbox/`, sorted by frontmatter `created_at` descending, and active projects in `projects/`. A project is considered active for this view when it has a regular `state.md` file in its project directory. The command does not modify files.
 - `search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]`: search title, Markdown body, tags and project metadata using the local FTS5 index. Query terms are treated as literal tokens joined with OR; punctuation and FTS/SQL operators are not executable syntax. Matching ignores letter case and diacritics. The default result limit is 10; the maximum is 100. Results use BM25 ranking with title weight 8, body weight 1, tags weight 3 and project weight 2.
