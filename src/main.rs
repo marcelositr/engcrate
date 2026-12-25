@@ -1035,6 +1035,12 @@ fn main_result() -> Result<(), String> {
                     .windows(2)
                     .find(|window| window[0] == "--label")
                     .map(|window| window[1].clone());
+                if label
+                    .as_deref()
+                    .is_some_and(|value| value.trim().is_empty())
+                {
+                    return Err("--label requires a non-empty label value".to_string());
+                }
                 let expected_len = if label.is_some() { 5 } else { 3 };
                 if args.len() != expected_len {
                     return Err(
