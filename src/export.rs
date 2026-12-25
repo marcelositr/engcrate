@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -87,9 +87,10 @@ pub fn plan_export(source: &Path, destination: &Path) -> Result<ExportReport, St
         }
         let bytes = metadata.len();
         total_bytes = total_bytes.saturating_add(bytes);
+        let portable_path = portable_relative_path(&relative)?;
         items.push(ExportItem {
-            source: relative.to_string_lossy().replace('\\', "/"),
-            destination: relative.to_string_lossy().replace('\\', "/"),
+            source: portable_path.clone(),
+            destination: portable_path,
             bytes,
         });
     }
@@ -271,6 +272,35 @@ fn resolve_destination(path: &Path) -> Result<PathBuf, String> {
             destination.display()
         )),
     }
+}
+
+fn portable_relative_path(path: &Path) -> Result<String, String> {
+    let mut components = Vec::new();
+    for component in path.components() {
+        let Component::Normal(name) = component else {
+            return Err(format!(
+                "{}: export path contains a non-normal component",
+                path.display()
+            ));
+        };
+        let name = name.to_str().ok_or_else(|| {
+            format!(
+                "{}: export path contains a non-UTF-8 filename",
+                path.display()
+            )
+        })?;
+        if name.contains('\\') {
+            return Err(format!(
+                "{}: export path contains a backslash and is not portable",
+                path.display()
+            ));
+        }
+        components.push(name);
+    }
+    if components.is_empty() {
+        return Err("export path must not be empty".to_string());
+    }
+    Ok(components.join("/"))
 }
 
 fn collect_file(root: &Path, path: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
@@ -631,6 +661,40 @@ mod tests {
 
         assert!(report.dry_run);
         assert!(fs::read_dir(destination).unwrap().next().is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_backslash_filenames_that_could_escape_the_source_tree() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let outside = temporary.path().join("outside");
+        instance(&root);
+        fs::write(&outside, b"external secret").unwrap();
+        fs::write(root.join("inbox/..\\..\\outside"), b"attacker file").unwrap();
+
+        let error = plan_export(&root, &temporary.path().join("export")).unwrap_err();
+
+        assert!(error.contains("backslash"));
+        assert_eq!(fs::read(&outside).unwrap(), b"external secret");
+        assert!(!temporary.path().join("export").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_non_utf8_filenames_without_lossy_conversion() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        instance(&root);
+        let filename = std::ffi::OsStr::from_bytes(b"invalid-\\xff.md");
+        fs::write(root.join("inbox").join(filename), b"content").unwrap();
+
+        let error = plan_export(&root, &temporary.path().join("export")).unwrap_err();
+
+        assert!(error.contains("non-UTF-8 filename"));
+        assert!(!temporary.path().join("export").exists());
     }
 
     #[cfg(unix)]
