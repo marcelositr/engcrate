@@ -1628,6 +1628,55 @@ fn export_cli_defaults_to_dry_run_and_apply_publishes_exact_files() {
         std::fs::read(vault.join("attachments/payload.bin")).unwrap(),
         attachment_bytes
     );
+
+    let repeated = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply"],
+    );
+    assert!(!repeated.status.success());
+    assert_eq!(
+        std::fs::read(destination.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
+    assert_eq!(
+        std::fs::read(destination.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+}
+
+#[test]
+fn export_cli_rejects_missing_destination_parent_without_creating_it() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let missing_parent = temporary.path().join("not-created");
+    let destination = missing_parent.join("exported");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let output = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply"],
+    );
+    assert!(!output.status.success());
+    assert!(!missing_parent.exists());
 }
 
 #[test]
