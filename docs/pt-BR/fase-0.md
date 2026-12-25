@@ -79,7 +79,7 @@ Matriz anterior bem-sucedida: execução #13. Falhas anteriores permanecem no hi
 - [x] Schema do registro, fixture e validador passaram na CI Linux/macOS/Windows da época.
 - [x] Spike FTS5 passou na CI Linux/macOS/Windows da época.
 - [ ] Tradução portuguesa dos documentos normativos ainda não estava concluída na Fase 0. A tradução posterior ocorreu na Fase 5 e sua revisão cruzada final permanece registrada como atividade dessa fase.
-- [ ] Reserva do nome crates.io e verificação manual do domínio .com.br concluídas antes do beta.
+- [ ] Reserva do nome no crates.io e verificação manual do domínio .com.br são pré-requisitos de eventual distribuição pública futura; não são exigências do beta privado Linux atual.
 
 ## Decisões e justificativas
 
@@ -91,7 +91,7 @@ Matriz anterior bem-sucedida: execução #13. Falhas anteriores permanecem no hi
 
 - O spike não comprova ranking/recall@10 da busca, latência com 10 mil notas nem ciclo de vida do índice de produção.
 - Licença/manutenção de dependências precisariam ser reavaliadas antes da adoção no produto.
-- Reserva do nome no registro de crates e verificação manual do domínio .com.br permaneciam pendentes antes do beta.
+- Reserva do nome no registro de crates e verificação manual do domínio .com.br permanecem pré-requisitos de eventual distribuição pública futura, fora do beta privado Linux atual.
 - Nenhum código de CLI, motor do vault, servidor MCP, importador, exportador, gerenciador de tarefas, integração de IA ou banco de dados do produto foi escrito.
 - Não há notas pessoais, dados de clientes, segredos ou conteúdo real de projetos.
 - O spike FTS5 permanece explicitamente descartável após a aceitação da viabilidade. Não deve ser tratado como código do produto nem incorporado ao núcleo; sua remoção pode ser tratada como limpeza isolada.
