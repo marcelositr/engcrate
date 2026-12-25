@@ -492,31 +492,27 @@ pub fn registry_path() -> Result<PathBuf, String> {
     }
 }
 
-pub fn load_registry() -> Result<Registry, String> {
-    let path = registry_path()?;
-    if !path.exists() {
-        return Ok(Registry {
-            registry_version: 1,
-            active_instance_id: None,
-            instances: Vec::new(),
-        });
-    }
-    let text = fs::read_to_string(&path)
-        .map_err(|e| format!("{}: cannot read registry: {e}", path.display()))?;
-    let value: Value = serde_json::from_str(&text).map_err(|e| {
+fn parse_registry_bytes(bytes: &[u8], path: &Path) -> Result<Registry, String> {
+    let text = std::str::from_utf8(bytes).map_err(|error| {
         format!(
-            "{}: invalid registry JSON: {e}; recover with engcrate instance recover <PATH> after validating an instance",
+            "{}: registry is not valid UTF-8: {error}; recover with engcrate instance recover <PATH> after validating an instance",
             path.display()
         )
     })?;
-    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(|e| {
+    let value: Value = serde_json::from_str(text).map_err(|error| {
+        format!(
+            "{}: invalid registry JSON: {error}; recover with engcrate instance recover <PATH> after validating an instance",
+            path.display()
+        )
+    })?;
+    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string()).map_err(|errors| {
         format!(
             "{}; recover with engcrate instance recover <PATH> after validating an instance",
-            e.join("\n")
+            errors.join("\n")
         )
     })?;
     let registry: Registry = serde_json::from_value(value)
-        .map_err(|e| format!("{}: invalid registry structure: {e}", path.display()))?;
+        .map_err(|error| format!("{}: invalid registry structure: {error}", path.display()))?;
     let mut ids = std::collections::HashSet::new();
     let mut paths = std::collections::HashSet::new();
     for entry in &registry.instances {
@@ -547,6 +543,20 @@ pub fn load_registry() -> Result<Registry, String> {
         }
     }
     Ok(registry)
+}
+
+pub fn load_registry() -> Result<Registry, String> {
+    let path = registry_path()?;
+    if !path.exists() {
+        return Ok(Registry {
+            registry_version: 1,
+            active_instance_id: None,
+            instances: Vec::new(),
+        });
+    }
+    let bytes = fs::read(&path)
+        .map_err(|error| format!("{}: cannot read registry: {error}", path.display()))?;
+    parse_registry_bytes(&bytes, &path)
 }
 
 pub fn save_registry(registry: &Registry) -> Result<(), String> {
@@ -634,19 +644,18 @@ pub fn recover_instance_registry(
         ));
     }
 
-    if load_registry().is_ok() {
-        return Err(format!(
-            "{}: registry is valid; use engcrate instance register <PATH> instead of recovery",
-            registry_file.display()
-        ));
-    }
-
     let original_bytes = fs::read(&registry_file).map_err(|error| {
         format!(
             "{}: cannot read corrupt registry: {error}",
             registry_file.display()
         )
     })?;
+    if parse_registry_bytes(&original_bytes, &registry_file).is_ok() {
+        return Err(format!(
+            "{}: registry is valid; use engcrate instance register <PATH> instead of recovery",
+            registry_file.display()
+        ));
+    }
 
     let recovered = Registry {
         registry_version: 1,
