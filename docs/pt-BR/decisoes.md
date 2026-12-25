@@ -8,6 +8,6 @@
 - [ADR 0006: uma instância ativa por execução](adr/0006-uma-instancia-ativa-por-execucao.md)
 - [ADR 0007: rusqlite com SQLite incorporada](adr/0007-rusqlite-com-sqlite-incorporada.md)
 - [ADR 0008: beta privado somente Linux](adr/0008-beta-privado-linux.md)
-- [ADR 0009: recuperação de registro corrompido (proposta)](adr/0009-recuperacao-registro-corrompido.md)
+- [ADR 0009: recuperação de registro corrompido (aprovada)](adr/0009-recuperacao-registro-corrompido.md)
 
 As ADRs 0001 a 0008 preservam as decisões e o contexto histórico de suas fases. A ADR 0009 foi aprovada em 2026-12-25 e sua implementação está em andamento na Fase 5. Decisões posteriores prevalecem quando houver conflito explícito com um registro histórico.
