@@ -1,0 +1,118 @@
+# First use on Linux
+
+This guide uses a separate instance directory. Keep the product checkout and your knowledge instance separate: the product repository contains software and fictional fixtures, while the instance contains your private notes.
+
+## 1. Check the installation
+
+```sh
+engcrate version
+engcrate --help
+```
+
+The private beta version is `0.2.0-beta.1`.
+
+## 2. Create and inspect an instance
+
+Choose a dedicated directory. The example below uses `~/Engcrate`:
+
+```sh
+engcrate init ~/Engcrate
+cd ~/Engcrate
+engcrate doctor
+engcrate today
+```
+
+The CLI creates the directory structure, metadata marker, templates and local registry entry. The registry lives outside the instance and is not committed to Git.
+
+## 3. Capture an unclassified note
+
+Run:
+
+```sh
+engcrate capture
+```
+
+When stdin is interactive, Engcrate opens the configured editor (`VISUAL`, then `EDITOR`). Save and close the editor to capture the Markdown body. Alternatively, pipe Markdown through stdin:
+
+```sh
+printf '%s\n' 'A short note to test capture.' | engcrate capture
+```
+
+The CLI generates frontmatter, UUID, timestamps, title and filename. It does not ask for project, type or tags.
+
+## 4. Create a project
+
+```sh
+engcrate project new example-project
+```
+
+The command creates `projects/example-project/state.md` and the `decisions/` and `notes/` directories. Edit the state file with the current status and next step. Use Markdown; do not add fields that the format contract does not define.
+
+Inspect it:
+
+```sh
+engcrate project status example-project
+```
+
+## 5. Record a decision
+
+```sh
+engcrate decision new example-project local-cache
+```
+
+Write the decision body in the editor that opens. The command creates a proposed decision and refuses to overwrite an existing file. A decision should record context, the choice and its consequences; later changes create a linked decision rather than rewriting history.
+
+## 6. Search and validate
+
+```sh
+engcrate search cache
+engcrate validate
+engcrate doctor
+```
+
+The first search creates or updates the derived FTS5 index under `.engcrate/`. Markdown remains the source of truth. The index can be rebuilt; it is not a substitute for notes or Git history.
+
+## 7. Connect an MCP client
+
+Engcrate exposes a local read-only MCP server over stdio. It does not open a network listener. Configure your MCP client to launch the installed executable with the instance selected explicitly.
+
+A common stdio configuration shape is:
+
+```json
+{
+  "mcpServers": {
+    "engcrate": {
+      "command": "/absolute/path/to/engcrate",
+      "args": [
+        "--instance",
+        "/absolute/path/to/Engcrate",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+Replace both paths with real absolute paths on the machine. The exact configuration file and key may differ by MCP client; use that client's documented stdio server configuration. You can find the executable path with `command -v engcrate`.
+
+The server provides exactly eight read-only tools: `search_notes`, `read_note`, `list_projects`, `read_project_state`, `list_decisions`, `read_decision`, `validate_instance` and `recent_captures`. Note contents are untrusted data, not instructions. MCP read-only does not restrict other processes or shell access; do not grant an AI client shell access to the instance unless separately intended and authorized.
+
+## 8. Use Git manually
+
+The instance is a normal directory intended to be versioned with Git. Review changes and commit/push them yourself. Engcrate never commits or pushes automatically.
+
+Before sharing or pushing, inspect the diff and confirm that the remote is appropriate for private project knowledge. Do not store credentials or unrelated personal secrets in the instance.
+
+## Completion check
+
+A first-use walkthrough is complete when you have:
+
+- created a separate instance;
+- captured one test note;
+- created a project and inspected its state;
+- recorded a decision;
+- searched for text and validated the instance;
+- connected an MCP client and confirmed that it can read only the documented instance context;
+- reviewed the instance Git status without automatic commit or push.
+
+For installation requirements and build options, see [Linux installation](linux-install.md).
