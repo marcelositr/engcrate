@@ -745,16 +745,27 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                 problems,
             )
         }
-        Err(error) => (
-            false,
-            0,
-            None,
-            json!(error),
-            json!("Run engcrate instance recover <PATH> with a valid instance; the corrupt registry will be preserved as a backup."),
-            "invalid",
-            Vec::new(),
-            Vec::new(),
-        ),
+        Err(error) => {
+            let action = if error.contains("cannot read registry")
+                || error.contains("cannot inspect registry")
+            {
+                "Restore filesystem access to the registry path and ensure it is an existing regular non-symlink file. Recovery is valid only when the file bytes are readable but fail UTF-8, JSON, schema or semantic validation; then run engcrate instance recover <PATH>. If the registry is missing, use engcrate instance register <PATH>."
+            } else if error.contains("neither XDG_CONFIG_HOME nor HOME is set") {
+                "Set XDG_CONFIG_HOME or HOME so Engcrate can locate its machine-local registry, then run engcrate doctor again."
+            } else {
+                "Validate an existing instance, then run engcrate instance recover <PATH> to preserve the invalid registry as a backup. If the registry is missing, use engcrate instance register <PATH>."
+            };
+            (
+                false,
+                0,
+                None,
+                json!(error),
+                json!(action),
+                "invalid",
+                Vec::new(),
+                Vec::new(),
+            )
+        },
     };
 
     let resolution = resolve_instance(explicit_instance, cwd);
