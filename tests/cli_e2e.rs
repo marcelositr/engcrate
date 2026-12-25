@@ -822,6 +822,61 @@ fn validate_rejects_project_directory_without_state_file() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("missing state.md"));
 }
 
+#[test]
+fn today_sorts_captures_by_absolute_rfc3339_time() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
+
+    for (name, title, timestamp) in [
+        ("offset-later", "Offset later", "2026-12-25T09:00:00-02:00"),
+        ("utc-middle", "UTC middle", "2026-12-25T10:00:00Z"),
+        ("offset-earlier", "Offset earlier", "2026-12-25T12:00:00+03:00"),
+    ] {
+        let note = format!(
+            "---\nschema_version: 1\ntype: capture\ntitle: \"{title}\"\ncreated_at: \"{timestamp}\"\nupdated_at: \"{timestamp}\"\n---\n\n{title}\n"
+        );
+        std::fs::write(vault.join("inbox").join(format!("{name}.md")), note).unwrap();
+    }
+
+    let output = run(&bin, &vault, &config, &["today", "--json"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let paths: Vec<&str> = report["captures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|capture| capture["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "inbox/offset-later.md",
+            "inbox/utc-middle.md",
+            "inbox/offset-earlier.md"
+        ]
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn today_does_not_follow_a_symlinked_inbox_outside_the_instance() {
