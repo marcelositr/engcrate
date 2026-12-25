@@ -35,7 +35,7 @@ Upstream references:
 
 The original disposable Phase 0 spike used `rusqlite = 0.32` with `bundled-full`. GitHub Actions run #23 passed the FTS5 smoke test on Linux, macOS and Windows, including the Portuguese `cafe` / `Café` match and an English `deployment` query. This is evidence that the FTS5 design and Rust binding approach are feasible across the three target platforms; it is not evidence that the exact production pin 0.40.2 has already been built on all three.
 
-Phase 3 therefore does not reuse the spike as product code or treat its dependency choice as pre-approved. The production pin is justified separately above. The exact 0.40.2 build is being proven locally on Linux for this phase; Windows/macOS validation of this exact pin remains a pre-beta matrix item. The earlier cross-platform spike does not waive that remaining proof.
+Phase 3 therefore does not reuse the spike as product code or treat its dependency choice as pre-approved. The production pin is justified separately above. The exact 0.40.2 build was proven locally on Linux for Phase 3. Windows/macOS validation of this exact pin is deferred under ADR 0008 until after the owner approves real-world Linux use and later decides to make the repository public. The earlier cross-platform spike does not waive that remaining proof.
 
 ## Cost and proof
 
