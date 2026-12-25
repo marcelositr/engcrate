@@ -165,7 +165,7 @@ A documentação normativa listada na Fase 0 foi traduzida para pt-BR durante a 
 - [Contrato MCP](contrato-mcp.md), equivalente a docs/en/mcp-contract.md.
 - [Compatibilidade e migração](compatibilidade.md), equivalente a docs/en/compatibility.md.
 - [Modelo de ameaças](modelo-de-ameacas.md), equivalente a docs/en/threat-model.md.
-- ADRs 0001 a 0007 em adr/.
+- ADRs 0001 a 0009 em adr/.
 - [Relatório da Fase 0](fase-0.md), equivalente a docs/en/phase-0-report.md.
 
-Os documentos novos da Fase 5 também possuem versões nos dois idiomas: instalação Linux, primeiro uso, changelog e políticas de comunidade. A equivalência técnica ainda precisa passar por revisão cruzada final; a existência de uma tradução não substitui essa revisão.
+Os documentos novos da Fase 5 também possuem versões nos dois idiomas: instalação Linux, primeiro uso, changelog e políticas de comunidade. A equivalência técnica passou por revisão cruzada EN/PT-BR concluída na Fase 5; a existência de uma tradução, por si só, não substitui essa revisão.
