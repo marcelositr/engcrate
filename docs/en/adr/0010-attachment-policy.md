@@ -49,7 +49,8 @@ Existing instance path confinement remains mandatory. Attachment paths must rema
 - Allowed attachments within the per-file limit may be copied into the dedicated attachment tree.
 - Disallowed, malformed, oversized or unreadable candidates are excluded and listed in the import report with a reason.
 - An aggregate-size warning is included in the report when the projected or resulting total exceeds 100 MiB. It does not change the import decision.
-- Export includes valid stored attachments and preserves portable relative links. Export does not modify the source instance.
+- Export is a byte-preserving operation for every regular file already stored under `attachments/`. It does not reapply the import allowlist or the 10 MiB per-file import limit, and it does not discard unknown or legacy formats. This preserves user-owned data already present in an instance, including files created before this policy. The 100 MiB aggregate threshold remains a warning only; export reports the measured stored attachment total and never blocks solely because it exceeds that threshold.
+- Export preserves portable relative links and does not modify the source instance.
 
 ## Rationale
 
