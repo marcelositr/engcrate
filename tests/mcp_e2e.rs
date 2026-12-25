@@ -441,6 +441,46 @@ fn escaping_symlinks_are_rejected_or_skipped_by_each_path_based_tool() {
 
 #[cfg(unix)]
 #[test]
+fn internal_file_symlinks_do_not_duplicate_mcp_list_results() {
+    use std::os::unix::fs::symlink;
+
+    let temp = fixture();
+    let root = temp.path();
+    symlink(
+        root.join("inbox/capture.md"),
+        root.join("inbox/capture-alias.md"),
+    )
+    .unwrap();
+    symlink(
+        root.join("projects/demo/decisions/readonly-mcp.md"),
+        root.join("projects/demo/decisions/decision-alias.md"),
+    )
+    .unwrap();
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "recent_captures", json!({"limit":10})),
+            call(2, "list_decisions", json!({"project":"demo","limit":10})),
+        ],
+    );
+
+    assert!(!tool_is_error(&responses[0]));
+    let captures = tool_data(&responses[0])["captures"].as_array().unwrap();
+    assert_eq!(captures.len(), 1);
+    assert_eq!(captures[0]["path"], "inbox/capture.md");
+
+    assert!(!tool_is_error(&responses[1]));
+    let decisions = tool_data(&responses[1])["decisions"].as_array().unwrap();
+    assert_eq!(decisions.len(), 1);
+    assert_eq!(
+        decisions[0]["path"],
+        "projects/demo/decisions/readonly-mcp.md"
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn rejects_in_instance_symlinks_for_structural_directories() {
     use std::os::unix::fs::symlink;
 
