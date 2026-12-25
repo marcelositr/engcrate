@@ -64,6 +64,8 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [CLI command contract — English](docs/en/commands.md)
 - [Comandos implementados — pt-BR](docs/pt-BR/comandos.md)
 - [ADR 0007: bundled rusqlite dependency](docs/en/adr/0007-rusqlite-bundled.md)
+- [ADR 0008: Linux-first private beta](docs/en/adr/0008-linux-first-private-beta.md)
+- [ADR 0009: corrupt registry recovery (proposed)](docs/en/adr/0009-corrupt-registry-recovery.md)
 - [MCP server contract — English](docs/en/mcp.md)
 - [Contrato do servidor MCP — pt-BR](docs/pt-BR/mcp.md)
 
