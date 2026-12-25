@@ -19,6 +19,7 @@ This document records the implemented CLI command syntax and stable human/JSON o
 - `decision new <project> <slug>`: create a proposed decision record in an existing project's `decisions/` directory.
 - `note new <project> <slug>`: create a `project-note` in the project's `notes/` directory. Supply the Markdown body through stdin, or configure `VISUAL` / `EDITOR`. The first non-empty body line becomes the title; the slug becomes the filename. Creation never overwrites an existing note.
 - `import <SOURCE> [--apply] [--json]`: import a generic Markdown directory or Obsidian vault. Dry-run is the default; `--apply` explicitly applies a collision-free plan. The report lists imported, converted and excluded entries, unresolved wikilinks, unknown frontmatter and attachment warnings. `import recover <JOURNAL>` performs conservative rollback from a retained journal.
+- `export <DESTINATION> [--apply] [--json]`: plan an independent Markdown-and-attachment copy of the instance. Dry-run is the default and does not create the destination; `--apply` publishes the planned tree. The destination's parent directory must already exist. The destination itself may be absent or an existing empty directory; a non-empty destination is refused, so repeated exports never overwrite an earlier export. The source instance is not modified.
 - `validate [--strict] [--json]`: validate managed document schemas, required fields, type/location consistency, kebab-case paths, relative links, reserved paths, attachment location/names and heuristic secret patterns. Secret findings include only path, line and category, never the matched value. Missing relative targets and possible secrets are warnings; `--strict` promotes warnings to errors. Validation does not write to the instance.
 - `doctor [--json]`: report registry path/state/validity/count/default and explain the instance selected for this invocation, including the selection source or a cause and suggested correction. For an unreadable or uninspectable registry path, restore filesystem access and ensure the path is a regular non-symlink file before attempting recovery. `instance recover <PATH>` is only for an existing registry whose bytes are readable but invalid; if the registry is absent, use `instance register <PATH>`.
 - `version [--json]`: report product version, content-format version and the independent internal `index_schema_version` (currently `2`).
@@ -83,7 +84,7 @@ The benchmark creates 10,000 fictional Markdown captures, measures corpus genera
 
 ## Contract commands not implemented in Phase 3
 
-- `export <DESTINATION>`, `upgrade [--dry-run]`: later phases; import is implemented on `phase-6-1.0` and awaits Linux validation and audit.
+- `upgrade [--dry-run]`: a later phase; migration and upgrade are not implemented yet.
 - `mcp`: read-only local stdio server; Phase 4.
 
 Capture must take under one minute for a first-time user and asks for no classification. Active-instance resolution is deterministic: explicit `--instance`, `ENGCRATE_INSTANCE`, nearest ancestor marker from the working directory, then registry default.
