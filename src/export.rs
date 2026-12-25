@@ -468,7 +468,10 @@ mod tests {
         assert!(report.dry_run);
         assert!(!report.applied);
         assert!(!destination.exists());
-        assert_eq!(fs::read(root.join("README.md")).unwrap(), b"unchanged source");
+        assert_eq!(
+            fs::read(root.join("README.md")).unwrap(),
+            b"unchanged source"
+        );
     }
 
     #[test]
