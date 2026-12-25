@@ -10,6 +10,7 @@ Este documento cobre os comandos implementados e seus contratos de saída humana
 - `search <consulta> [--project <slug>] [--type <tipo>] [--limit <1..100>] [--json]`: pesquisa título, corpo Markdown, tags e metadados de projeto usando o índice FTS5 local. Os termos são tokens literais unidos por OR; pontuação e operadores FTS/SQL não são executados. A busca ignora caixa e diacríticos. O limite padrão é 10 resultados e o máximo é 100. O ranking BM25 usa peso 8 para título, 1 para corpo, 3 para tags e 2 para projeto.
 - `index rebuild [--json]`: descarta o conteúdo atual do índice derivado e o reconstrói a partir dos arquivos Markdown válidos. Não exclui nem reescreve Markdown.
 - `instance register <CAMINHO> [--label RÓTULO]`: confere o marcador de uma instância existente e a registra.
+- `instance recover <CAMINHO> [--label RÓTULO]`: valida a instância informada, preserva byte a byte o registro existente e inválido em um backup com nome exclusivo e o substitui atomicamente por um registro versão 1 contendo somente essa instância como ativa. Recusa registro ausente ou válido. As outras instâncias precisam ser registradas novamente, uma a uma.
 - `instance list [--json]`: lista instâncias registradas e identifica a seleção padrão.
 - `instance use <UUID>`: define a instância padrão.
 - `instance current [--json]`: mostra a instância resolvida nesta execução.
@@ -18,7 +19,7 @@ Este documento cobre os comandos implementados e seus contratos de saída humana
 - `decision new <projeto> <slug>`: cria uma decisão proposta na pasta `decisions/` de um projeto existente.
 - `note new <projeto> <slug>`: cria uma nota `project-note` em `notes/`. O corpo Markdown vem de stdin ou do editor configurado por `VISUAL` / `EDITOR`. A primeira linha não vazia vira título; o slug vira nome do arquivo. Não sobrescreve uma nota existente.
 - `validate [--strict] [--json]`: valida schemas dos documentos, campos obrigatórios, consistência entre tipo e diretório, nomes kebab-case, links relativos, caminhos reservados, localização/nomes de anexos e padrões heurísticos de segredo. Achados de segredo informam somente caminho, linha e categoria, nunca o valor. Destinos relativos ausentes e possíveis segredos são avisos; `--strict` promove avisos a erros. Não grava na instância.
-- `doctor [--json]`: informa caminho, estado e validade do registro, quantidade de instâncias, UUID padrão e explica qual instância foi selecionada e por qual origem. Problemas incluem causa e correção sugerida.
+- `doctor [--json]`: informa caminho, estado e validade do registro, quantidade de instâncias, UUID padrão e explica qual instância foi selecionada e por qual origem. Problemas incluem causa e correção sugerida. Para registro corrompido, a correção indicada é `instance recover <CAMINHO>`.
 - `version [--json]`: informa a versão do produto, a versão do formato de conteúdo e a versão interna independente `index_schema_version` (atualmente `2`).
 
 - `mcp`: inicia o servidor MCP local, somente leitura via stdio. O processo resolve uma instância ativa na inicialização e expõe somente as oito ferramentas de leitura documentadas. Veja o [contrato do servidor MCP](mcp.md).
