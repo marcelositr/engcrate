@@ -1120,7 +1120,15 @@ fn instance_recover_refuses_valid_registry_and_invalid_instance_without_changes(
         1
     );
 
-    std::fs::write(vault.join(".engcrate/instance.json"), b"{ invalid marker").unwrap();
+    let marker_path = vault.join(".engcrate/instance.json");
+    let mut invalid_marker_value: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&marker_path).unwrap()).unwrap();
+    invalid_marker_value["format_version"] = serde_json::json!(99);
+    std::fs::write(
+        &marker_path,
+        serde_json::to_vec(&invalid_marker_value).unwrap(),
+    )
+    .unwrap();
     let invalid_marker = run(
         &bin,
         temporary.path(),
