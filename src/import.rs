@@ -1081,7 +1081,9 @@ fn rewrite_markdown_reference_definitions(
             candidate.find("]:").and_then(|close| {
                 let label = &candidate[1..close];
                 let after_colon = &candidate[close + 2..];
-                if label.trim().is_empty() || !after_colon.starts_with(char::is_whitespace) {
+                if label.trim().is_empty()
+                    || !after_colon.chars().next().map(char::is_whitespace).unwrap_or(false)
+                {
                     return None;
                 }
                 let leading = after_colon.len() - after_colon.trim_start().len();
