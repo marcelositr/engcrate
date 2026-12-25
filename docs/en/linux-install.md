@@ -30,7 +30,7 @@ engcrate --help
 
 ## Install from an existing checkout
 
-From the repository root on the beta branch:
+From the repository root on the branch or tag you intend to install. The current private beta is integrated into `main`:
 
 ```sh
 cargo install --path . --locked
