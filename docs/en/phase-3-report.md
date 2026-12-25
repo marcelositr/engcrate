@@ -64,7 +64,7 @@ The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-comp
 ## Known limitations and risks
 
 - FTS5 tokenizer `unicode61 remove_diacritics 2` handles case and common diacritics, but does not implement stemming or language-specific morphology.
-- Incremental freshness uses modification timestamp and byte length. An external edit preserving both exactly can evade the lightweight change detector; `index rebuild` forces a full scan.
+- At the Phase 3 implementation commit, incremental freshness used modification timestamp and byte length. An external edit preserving both exactly could evade that version's lightweight change detector; `index rebuild` forced a full scan.
 - Nine benchmark samples are insufficient for strong tail-latency conclusions.
 - The current evidence is Linux-only. The Phase 0 spike's prior cross-platform run does not prove the production `rusqlite 0.40.2` pin on Windows/macOS.
 - CI remains paused. No CI result is claimed.
@@ -78,3 +78,8 @@ Implementation and reported Linux tests meet the phase's functional acceptance t
 ## Superseding platform decision (2026-12-24)
 
 This historical report records the platform schedule that applied when the phase was completed. ADR 0008 supersedes that schedule: the current private beta is Linux-only. Windows and macOS remain internal long-term product targets, and portability requirements remain mandatory, but no current or imminent support is promised to users. Cross-platform proof and binaries are deferred until the owner approves real-world Linux use and later decides to make the repository public. A complete matrix requires explicit owner authorization.
+
+## Subsequent search-freshness correction (2026-12-25)
+
+The limitation above describes the implementation audited for Phase 3. A later correction changed incremental scanning: each readable managed Markdown candidate is read and fingerprinted on every search. Cached metadata is reused only when modification timestamp, byte length and content fingerprint all match. Therefore, an external edit that preserves timestamp and byte length is still detected. `index rebuild` remains available for explicit full regeneration, but is not required for that case. The trade-off is that unchanged files are still read to verify their content, even though matching files are not reparsed or unnecessarily written back to the index.
+
