@@ -1397,6 +1397,47 @@ mod tests {
     }
 
     #[test]
+    fn detects_same_size_markdown_edit_with_preserved_modification_time() {
+        let temp = tempdir().unwrap();
+        test_root(temp.path());
+        let relative = "inbox/preserved-metadata.md";
+        write_document(
+            temp.path(),
+            relative,
+            "capture",
+            "Preserved metadata fixture",
+            "unique-cache-old",
+            None,
+            &[],
+        );
+
+        let before = run_search(temp.path(), "unique-cache-old", None, None, 10).unwrap();
+        assert_eq!(before.results.len(), 1);
+
+        let path = temp.path().join(relative);
+        let original_modified = fs::metadata(&path).unwrap().modified().unwrap();
+        let original = fs::read_to_string(&path).unwrap();
+        let updated = original.replace("unique-cache-old", "unique-cache-new");
+        assert_eq!(original.len(), updated.len());
+        fs::write(&path, updated).unwrap();
+
+        let file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        file.set_times(std::fs::FileTimes::new().set_modified(original_modified))
+            .unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().modified().unwrap(),
+            original_modified
+        );
+
+        let after = run_search(temp.path(), "unique-cache-new", None, None, 10).unwrap();
+        assert_eq!(after.results.len(), 1);
+        assert_eq!(after.updated_documents, 1);
+
+        let stale = run_search(temp.path(), "unique-cache-old", None, None, 10).unwrap();
+        assert!(stale.results.is_empty());
+    }
+
+    #[test]
     fn search_filters_by_project_and_type_and_weights_titles() {
         let temp = tempdir().unwrap();
         test_root(temp.path());
