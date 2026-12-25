@@ -570,7 +570,6 @@ pub fn save_registry(registry: &Registry) -> Result<(), String> {
     atomic_write(&path, &bytes, true)
 }
 
-
 fn create_registry_backup_at(
     registry_path: &Path,
     contents: &[u8],
