@@ -1,6 +1,6 @@
 # Engcrate: visão geral
 
-Engcrate é um segundo cérebro local para engenharia de software e projetos. Markdown e Git são a fonte da verdade. A CLI em Rust captura, organiza, pesquisa e valida; importação, exportação e upgrade permanecem planejados e não fazem parte da Fase 4. Um servidor MCP local, somente leitura via stdio, entrega contexto selecionado a clientes de IA. Obsidian é visualizador/editor opcional, não requisito.
+Engcrate é um segundo cérebro local para engenharia de software e projetos. Markdown e Git são a fonte da verdade. A CLI em Rust captura, organiza, pesquisa e valida; importação, exportação e upgrade permanecem planejados e não fazem parte do beta privado da Fase 5. Um servidor MCP local, somente leitura via stdio, entrega contexto selecionado a clientes de IA. Obsidian é visualizador/editor opcional, não requisito.
 
 Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 derivado e reconstruível; sincronização pelo Git, com commit manual; sem serviço hospedado pelo Engcrate, telemetria, IA embutida ou chaves de API; uma instância ativa por execução; conteúdo de notas é dado não confiável.
 
@@ -37,6 +37,7 @@ Pré-requisitos de uma eventual distribuição pública: reservar `engcrate` no 
 - [Relatório da Fase 2](fase-2.md)
 - [Relatório da Fase 3](fase-3.md)
 - [Relatório da Fase 4](fase-4.md)
+- [Relatório da Fase 5: beta privado Linux](fase-5.md)
 
 ## Estado das fases
 
@@ -56,5 +57,7 @@ A documentação normativa possui equivalentes em português:
 - [Relatório da Fase 0](fase-0.md)
 
 A ADR 0009 foi aprovada em 2026-12-25 e implementada na Fase 5. A recuperação do registro corrompido passou nos testes unitários e E2E locais Linux; o primeiro uso guiado também validou o fluxo de CLI e MCP.
+
+O relatório da Fase 5 registra a preparação do beta privado Linux, a captura interativa e a integração MCP testada com cliente externo. A fase permanece aguardando a avaliação de uso diário e aprovação explícita do dono.
 
 A revisão cruzada técnica EN/PT-BR foi concluída na Fase 5 para os contratos normativos, ADRs 0001–0009, relatórios das Fases 0–4, instalação, primeiro uso, changelog, revisão de dependências e políticas de comunidade. Foram corrigidas divergências na descrição do comando `init`, na garantia exata de recuperação do registro e na tradução dos riscos históricos da Fase 1. A especificação em português permanece explicitamente um resumo, não uma tradução integral; os contratos normativos individuais possuem equivalentes em português. A nota curta `docs/en/phase-1.md` não possui arquivo traduzido separado; seu conteúdo operacional está coberto pelo relatório da Fase 1 e pelo contrato de comandos.
