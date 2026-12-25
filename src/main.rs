@@ -1020,7 +1020,8 @@ fn main_result() -> Result<(), String> {
                     .windows(2)
                     .find(|window| window[0] == "--label")
                     .map(|window| window[1].clone());
-                if args.len() != 3 + usize::from(label.is_some()) * 2 {
+                let expected_len = if label.is_some() { 5 } else { 3 };
+                if args.len() != expected_len {
                     return Err("usage: engcrate instance recover <PATH> [--label LABEL]".to_string());
                 }
                 let (marker, backup_path) =
