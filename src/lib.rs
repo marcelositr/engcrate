@@ -549,12 +549,21 @@ fn parse_registry_bytes(bytes: &[u8], path: &Path) -> Result<Registry, String> {
 
 pub fn load_registry() -> Result<Registry, String> {
     let path = registry_path()?;
-    if !path.exists() {
-        return Ok(Registry {
-            registry_version: 1,
-            active_instance_id: None,
-            instances: Vec::new(),
-        });
+    match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Registry {
+                registry_version: 1,
+                active_instance_id: None,
+                instances: Vec::new(),
+            });
+        }
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect registry: {error}",
+                path.display()
+            ));
+        }
+        Ok(_) => {}
     }
     let bytes = fs::read(&path)
         .map_err(|error| format!("{}: cannot read registry: {error}", path.display()))?;
