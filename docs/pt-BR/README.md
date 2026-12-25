@@ -57,4 +57,4 @@ A documentação normativa possui equivalentes em português:
 
 A ADR 0009 foi aprovada em 2026-12-25 e implementada na Fase 5. A recuperação do registro corrompido passou nos testes unitários e E2E locais Linux; o primeiro uso guiado também validou o fluxo de CLI e MCP.
 
-A revisão cruzada final de consistência técnica está sendo executada na Fase 5; seu fechamento será registrado após a verificação dos documentos normativos, relatórios e ADRs.
+A revisão cruzada técnica EN/PT-BR foi concluída na Fase 5 para os contratos normativos, ADRs 0001–0009, relatórios das Fases 0–4, instalação, primeiro uso, changelog, revisão de dependências e políticas de comunidade. Foram corrigidas divergências na descrição do comando `init`, na garantia exata de recuperação do registro e na tradução dos riscos históricos da Fase 1. A especificação em português permanece explicitamente um resumo, não uma tradução integral; os contratos normativos individuais possuem equivalentes em português. A nota curta `docs/en/phase-1.md` não possui arquivo traduzido separado; seu conteúdo operacional está coberto pelo relatório da Fase 1 e pelo contrato de comandos.
