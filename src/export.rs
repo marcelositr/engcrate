@@ -159,9 +159,29 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
             )
         })?;
 
+    // On Linux, retain a handle to the destination parent and create staging
+    // through /proc/self/fd. This pins both staging and final publication to
+    // the same directory even if its pathname is replaced concurrently.
+    #[cfg(target_os = "linux")]
+    let parent_directory =
+        open_directory_tree_without_following_symlinks(parent).map_err(|error| {
+            format!(
+                "{}: cannot safely open destination parent: {error}",
+                parent.display()
+            )
+        })?;
+
+    #[cfg(target_os = "linux")]
+    let staging_parent = PathBuf::from(format!(
+        "/proc/self/fd/{}",
+        parent_directory.as_raw_fd()
+    ));
+    #[cfg(not(target_os = "linux"))]
+    let staging_parent = parent.to_path_buf();
+
     let staging = tempfile::Builder::new()
         .prefix(".engcrate-export-")
-        .tempdir_in(parent)
+        .tempdir_in(&staging_parent)
         .map_err(|error| {
             format!(
                 "{}: cannot create export staging directory: {error}",
@@ -214,23 +234,136 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
         }
     }
 
-    // Recheck immediately before publication so a destination populated
-    // during staging is never intentionally replaced.
-    resolve_destination(destination)?;
-
-    let staging_path = staging.keep();
-    if let Err(error) = fs::rename(&staging_path, destination) {
-        let cleanup = fs::remove_dir_all(&staging_path);
-        let cleanup_note = cleanup
-            .err()
-            .map(|cleanup_error| format!("; staging cleanup also failed: {cleanup_error}"))
-            .unwrap_or_default();
-        return Err(format!(
-            "{}: cannot publish complete export directory: {error}{cleanup_note}",
-            destination.display()
-        ));
+    #[cfg(target_os = "linux")]
+    {
+        let staging_name = staging
+            .path()
+            .file_name()
+            .ok_or_else(|| "staging directory has no filename".to_string())?;
+        let destination_name = destination
+            .file_name()
+            .ok_or_else(|| "destination has no filename".to_string())?;
+        publish_staging_directory_at(
+            &parent_directory,
+            staging_name,
+            destination_name,
+        )
+        .map_err(|error| {
+            format!(
+                "{}: cannot publish complete export directory: {error}",
+                destination.display()
+            )
+        })?;
+        // The TempDir guard now points at a name that was moved by renameat.
+        // Its drop is harmless and remains anchored to the retained parent fd.
     }
 
+    #[cfg(not(target_os = "linux"))]
+    {
+        // Recheck immediately before publication. Non-Linux Unix platforms
+        // retain path-based publication and its documented race limitation.
+        resolve_destination(destination)?;
+        let staging_path = staging.keep();
+        if let Err(error) = fs::rename(&staging_path, destination) {
+            let cleanup = fs::remove_dir_all(&staging_path);
+            let cleanup_note = cleanup
+                .err()
+                .map(|cleanup_error| format!("; staging cleanup also failed: {cleanup_error}"))
+                .unwrap_or_default();
+            return Err(format!(
+                "{}: cannot publish complete export directory: {error}{cleanup_note}",
+                destination.display()
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn publish_staging_directory_at(
+    parent: &fs::File,
+    staging_name: &std::ffi::OsStr,
+    destination_name: &std::ffi::OsStr,
+) -> std::io::Result<()> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let staging_name = CString::new(staging_name.as_bytes()).map_err(|_| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "staging name contains NUL")
+    })?;
+    let destination_name = CString::new(destination_name.as_bytes()).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "destination name contains NUL",
+        )
+    })?;
+
+    // Inspect the destination relative to the pinned parent. Opening an
+    // existing directory with O_NOFOLLOW prevents a symlink swap from being
+    // followed while checking whether the allowed empty directory is empty.
+    let mut metadata: libc::stat = unsafe { std::mem::zeroed() };
+    let result = unsafe {
+        libc::fstatat(
+            parent.as_raw_fd(),
+            destination_name.as_ptr(),
+            &mut metadata,
+            libc::AT_SYMLINK_NOFOLLOW,
+        )
+    };
+    if result == 0 {
+        if (metadata.st_mode & libc::S_IFMT) == libc::S_IFLNK {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "export destination must not be a symlink",
+            ));
+        }
+        if (metadata.st_mode & libc::S_IFMT) != libc::S_IFDIR {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                "export destination exists and is not a directory",
+            ));
+        }
+
+        let fd = unsafe {
+            libc::openat(
+                parent.as_raw_fd(),
+                destination_name.as_ptr(),
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        let destination_directory = unsafe { fs::File::from_raw_fd(fd) };
+        let entries = fs::read_dir(format!(
+            "/proc/self/fd/{}",
+            destination_directory.as_raw_fd()
+        ))?;
+        if entries.into_iter().next().is_some() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::DirectoryNotEmpty,
+                "export destination is not empty; refusing to overwrite existing content",
+            ));
+        }
+    } else {
+        let error = std::io::Error::last_os_error();
+        if error.kind() != std::io::ErrorKind::NotFound {
+            return Err(error);
+        }
+    }
+
+    let result = unsafe {
+        libc::renameat(
+            parent.as_raw_fd(),
+            staging_name.as_ptr(),
+            parent.as_raw_fd(),
+            destination_name.as_ptr(),
+        )
+    };
+    if result < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
     Ok(())
 }
 
