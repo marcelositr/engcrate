@@ -524,16 +524,18 @@ fn command_today(root: &Path) -> Result<serde_json::Value, String> {
         }
     }
     captures.sort_by(|left, right| {
-        right["created_at"]
+        let left_timestamp = left["created_at"]
             .as_str()
-            .unwrap_or("")
-            .cmp(left["created_at"].as_str().unwrap_or(""))
-            .then_with(|| {
-                left["path"]
-                    .as_str()
-                    .unwrap_or("")
-                    .cmp(right["path"].as_str().unwrap_or(""))
-            })
+            .and_then(rfc3339_timestamp_nanos);
+        let right_timestamp = right["created_at"]
+            .as_str()
+            .and_then(rfc3339_timestamp_nanos);
+        right_timestamp.cmp(&left_timestamp).then_with(|| {
+            left["path"]
+                .as_str()
+                .unwrap_or("")
+                .cmp(right["path"].as_str().unwrap_or(""))
+        })
     });
 
     let mut projects = Vec::new();
