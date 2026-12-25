@@ -74,7 +74,7 @@ The CLI integration test creates its own temporary instance and isolated machine
 - `scripts/validate_phase0.py`: passed using the pinned requirements in `requirements-phase0.txt`; validated 8 Markdown fixtures, instance metadata, registry metadata and 2 relative Markdown links.
 - Installed binary `engcrate --help`: passed and printed the documented command surface.
 - `git diff --check`: passed. The local working tree had only rustfmt formatting changes in `src/lib.rs` and `src/main.rs`; no semantic source changes were present in that diff.
-- `Cargo.lock` was generated locally by Cargo and remains untracked; it was not committed to the branch. The proof therefore records the dependency resolution used by that local run, not a committed lockfile.
+- At Phase 1 closure, `Cargo.lock` had been generated locally by Cargo but was still untracked and not committed to that branch. The proof therefore records the dependency resolution used by that local run, not a committed lockfile.
 - No workflow was dispatched. This is Linux evidence only; it does not validate Windows or macOS.
 
 Earlier CI results (historical; superseded for Linux test status by the local run above):
@@ -132,7 +132,7 @@ The direct dependency licenses are MIT-compatible. At Phase 1 closure, the trans
 ## Risks and limitations
 
 - **Dependency reproducibility note:** At Phase 1 closure, `Cargo.lock` was untracked and not part of that branch. The successful local evidence used the Chromebook's generated lockfile. This historical reproducibility gap was resolved in a later phase by committing the application lockfile; Phase 5 records the current dependency inventory.
-- **Non-blocking pre-beta dependency review:** revisit `tempfile` (production dependency with partial justification through the editor capture flow) and the footprint of `jsonschema`, as noted by Muçarelo. This is not a Phase 1 blocker.
+- **Non-blocking dependency follow-up (resolved in Phase 5):** trace the production use of `tempfile` and measure the footprint of `jsonschema`, as noted by Muçarelo. Phase 5 completed both reviews; see [the dependency review](dependency-review.md).
 - **Owner-accepted platform risk:** Windows and macOS are intentionally unverified during Phase 1. One complete three-platform matrix run is deferred until immediately before beta and requires an explicit request. The absence of CI is not approval on those platforms.
 - The current development baseline must follow the portability requirements above: standard-library path APIs, no assumed Unix separator or permission model, no assumed shell behavior, and narrow platform-specific adaptations.
 - The Markdown link parser covers common inline links and reference definitions, not the entire CommonMark grammar or every Obsidian extension.
