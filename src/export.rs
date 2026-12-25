@@ -225,7 +225,9 @@ fn collect_directory(
         if metadata.is_dir() {
             collect_directory(root, &path, files)?;
         } else if metadata.is_file() {
-            let relative = path.strip_prefix(root).map_err(|_| "export path escaped instance root".to_string())?;
+            let relative = path
+                .strip_prefix(root)
+                .map_err(|_| "export path escaped instance root".to_string())?;
             files.push(relative.to_path_buf());
         } else {
             return Err(format!(
