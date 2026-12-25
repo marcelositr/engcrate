@@ -982,6 +982,19 @@ fn rewrite_markdown_attachment_links_plain(
     current_target: &Path,
     map: &HashMap<PathBuf, PathBuf>,
 ) -> (String, usize) {
+    let (inline, inline_unresolved) =
+        rewrite_markdown_inline_attachment_links_plain(body, current_source, current_target, map);
+    let (references, reference_unresolved) =
+        rewrite_markdown_reference_definitions(&inline, current_source, current_target, map);
+    (references, inline_unresolved + reference_unresolved)
+}
+
+fn rewrite_markdown_inline_attachment_links_plain(
+    body: &str,
+    current_source: &Path,
+    current_target: &Path,
+    map: &HashMap<PathBuf, PathBuf>,
+) -> (String, usize) {
     let mut out = String::new();
     let mut at = 0;
     let mut unresolved = 0;
@@ -1049,6 +1062,90 @@ fn rewrite_markdown_attachment_links_plain(
     }
     out.push_str(&body[at..]);
     (out, unresolved)
+}
+
+fn rewrite_markdown_reference_definitions(
+    body: &str,
+    current_source: &Path,
+    current_target: &Path,
+    map: &HashMap<PathBuf, PathBuf>,
+) -> (String, usize) {
+    let mut output = String::with_capacity(body.len());
+    let mut unresolved = 0;
+
+    for line in body.split_inclusive('\n') {
+        let content = line.strip_suffix('\n').unwrap_or(line);
+        let indentation = content.bytes().take_while(|byte| *byte == b' ').count();
+        let candidate = content.get(indentation..).unwrap_or("");
+        let parsed = if indentation <= 3 && candidate.starts_with('[') {
+            candidate.find("]:").and_then(|close| {
+                let label = &candidate[1..close];
+                let after_colon = &candidate[close + 2..];
+                if label.trim().is_empty() || !after_colon.starts_with(char::is_whitespace) {
+                    return None;
+                }
+                let leading = after_colon.len() - after_colon.trim_start().len();
+                let destination_and_title = &after_colon[leading..];
+                let (destination, suffix, angle_wrapped) =
+                    if let Some(after_open) = destination_and_title.strip_prefix('<') {
+                        let end = after_open.find('>')?;
+                        (&after_open[..end], &after_open[end + 1..], true)
+                    } else {
+                        let end = destination_and_title
+                            .find(char::is_whitespace)
+                            .unwrap_or(destination_and_title.len());
+                        (&destination_and_title[..end], &destination_and_title[end..], false)
+                    };
+                Some((indentation + close + 2 + leading, destination, suffix, angle_wrapped))
+            })
+        } else {
+            None
+        };
+
+        if let Some((destination_start, destination, suffix, angle_wrapped)) = parsed {
+            let path_end = destination
+                .find(|character| character == '?' || character == '#')
+                .unwrap_or(destination.len());
+            let file = &destination[..path_end];
+            let suffix_url = &destination[path_end..];
+            if file.is_empty()
+                || file.starts_with('#')
+                || file.starts_with('/')
+                || file.contains("://")
+                || file.starts_with("mailto:")
+            {
+                output.push_str(line);
+                continue;
+            }
+
+            let found = normalize_source_link(current_source, file)
+                .and_then(|path| map.get(&path).cloned());
+            if let Some(target) = found {
+                let mut rewritten = String::new();
+                rewritten.push_str(&content[..destination_start]);
+                if angle_wrapped {
+                    rewritten.push('<');
+                }
+                rewritten.push_str(&relative_link(current_target, &target));
+                rewritten.push_str(suffix_url);
+                if angle_wrapped {
+                    rewritten.push('>');
+                }
+                rewritten.push_str(suffix);
+                if line.ends_with('\n') {
+                    rewritten.push('\n');
+                }
+                output.push_str(&rewritten);
+            } else {
+                unresolved += 1;
+                output.push_str(line);
+            }
+        } else {
+            output.push_str(line);
+        }
+    }
+
+    (output, unresolved)
 }
 
 fn transform_outside_code<F>(body: &str, mut transform: F) -> (String, usize)
@@ -1602,6 +1699,60 @@ mod tests {
             rewritten,
             "[image](<../attachments/assets/my image.png?download=1#preview>)"
         );
+    }
+
+    #[test]
+    fn reference_style_attachment_definitions_are_rewritten_and_preserve_titles() {
+        let mut map = HashMap::new();
+        map.insert(
+            PathBuf::from("notes/assets/manual.pdf"),
+            PathBuf::from("attachments/assets/manual.pdf"),
+        );
+        map.insert(
+            PathBuf::from("notes/assets/my image.png"),
+            PathBuf::from("attachments/assets/my image.png"),
+        );
+        let input = "[manual]: assets/manual.pdf?download=1#page=2 \"User manual\"\n[image]: <assets/my image.png> 'Image title'\n";
+        let (rewritten, unresolved) = rewrite_attachment_links(
+            input,
+            Path::new("notes/current.md"),
+            Path::new("reference/current.md"),
+            &map,
+        );
+
+        assert_eq!(unresolved, 0);
+        assert_eq!(
+            rewritten,
+            "[manual]: ../attachments/assets/manual.pdf?download=1#page=2 \"User manual\"\n[image]: <../attachments/assets/my image.png> 'Image title'\n"
+        );
+    }
+
+    #[test]
+    fn unresolved_reference_definitions_are_counted_but_external_ones_are_not() {
+        let input = "[missing]: assets/missing.pdf \"Missing\"\n[remote]: https://example.com/file.pdf\n[fragment]: #section\n";
+        let (rewritten, unresolved) = rewrite_attachment_links(
+            input,
+            Path::new("notes/current.md"),
+            Path::new("reference/current.md"),
+            &HashMap::new(),
+        );
+
+        assert_eq!(rewritten, input);
+        assert_eq!(unresolved, 1);
+    }
+
+    #[test]
+    fn reference_definitions_inside_code_are_preserved_without_counting() {
+        let input = "`[sample]: assets/missing.pdf`\n```md\n[example]: assets/missing.pdf\n```\n";
+        let (rewritten, unresolved) = rewrite_attachment_links(
+            input,
+            Path::new("notes/current.md"),
+            Path::new("reference/current.md"),
+            &HashMap::new(),
+        );
+
+        assert_eq!(rewritten, input);
+        assert_eq!(unresolved, 0);
     }
 
     #[test]
