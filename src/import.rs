@@ -1175,30 +1175,25 @@ fn rewrite_markdown_reference_definitions(
     (output, unresolved)
 }
 
-fn transform_outside_code<F>(body: &str, mut transform: F) -> (String, usize)
-where
-    F: FnMut(&str) -> (String, usize),
-{
+pub(crate) fn markdown_outside_code_ranges(body: &str) -> Vec<std::ops::Range<usize>> {
     let bytes = body.as_bytes();
-    let mut output = String::with_capacity(body.len());
-    let mut unresolved = 0;
+    let mut ranges = Vec::new();
     let mut segment_start = 0;
     let mut cursor = 0;
 
     while cursor < bytes.len() {
-        if cursor == 0 || bytes[cursor - 1] == b'\n' {
+        if cursor == 0 || bytes[cursor - 1] == b'\\n' {
             if let Some((marker, length, line_end)) = markdown_fence(&body[cursor..]) {
-                let (converted, count) = transform(&body[segment_start..cursor]);
-                output.push_str(&converted);
-                unresolved += count;
-
+                if segment_start < cursor {
+                    ranges.push(segment_start..cursor);
+                }
                 let mut fence_end = cursor + line_end;
                 let mut search = fence_end;
                 let mut closed = false;
                 while search < bytes.len() {
                     let next_line = search;
                     let relative_end = body[next_line..]
-                        .find('\n')
+                        .find('\\n')
                         .map(|n| n + 1)
                         .unwrap_or(bytes.len() - next_line);
                     let line = &body[next_line..next_line + relative_end];
@@ -1213,7 +1208,6 @@ where
                 if !closed {
                     fence_end = bytes.len();
                 }
-                output.push_str(&body[cursor..fence_end]);
                 cursor = fence_end;
                 segment_start = cursor;
                 continue;
@@ -1223,10 +1217,9 @@ where
         if bytes[cursor] == b'`' {
             let run = byte_run(bytes, cursor, b'`');
             if let Some(end) = find_matching_backtick_run(bytes, cursor + run, run) {
-                let (converted, count) = transform(&body[segment_start..cursor]);
-                output.push_str(&converted);
-                unresolved += count;
-                output.push_str(&body[cursor..end]);
+                if segment_start < cursor {
+                    ranges.push(segment_start..cursor);
+                }
                 cursor = end;
                 segment_start = cursor;
                 continue;
@@ -1237,12 +1230,31 @@ where
         }
     }
 
-    let (converted, count) = transform(&body[segment_start..]);
-    output.push_str(&converted);
-    unresolved += count;
-    (output, unresolved)
+    if segment_start < bytes.len() {
+        ranges.push(segment_start..bytes.len());
+    }
+    ranges
 }
 
+fn transform_outside_code<F>(body: &str, mut transform: F) -> (String, usize)
+where
+    F: FnMut(&str) -> (String, usize),
+{
+    let mut output = String::with_capacity(body.len());
+    let mut unresolved = 0;
+    let mut cursor = 0;
+
+    for range in markdown_outside_code_ranges(body) {
+        output.push_str(&body[cursor..range.start]);
+        let (converted, count) = transform(&body[range.clone()]);
+        output.push_str(&converted);
+        unresolved += count;
+        cursor = range.end;
+    }
+
+    output.push_str(&body[cursor..]);
+    (output, unresolved)
+}
 fn byte_run(bytes: &[u8], start: usize, byte: u8) -> usize {
     let mut end = start;
     while end < bytes.len() && bytes[end] == byte {
