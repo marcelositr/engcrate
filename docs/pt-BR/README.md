@@ -1,6 +1,6 @@
 # Engcrate: visão geral
 
-Engcrate é um segundo cérebro local para engenharia de software e projetos. Markdown e Git são a fonte da verdade. A CLI em Rust captura, organiza, pesquisa e valida; importação, exportação e upgrade permanecem planejados e não fazem parte do beta privado da Fase 5. Um servidor MCP local, somente leitura via stdio, entrega contexto selecionado a clientes de IA. Obsidian é visualizador/editor opcional, não requisito.
+Engcrate é um segundo cérebro local para engenharia de software e projetos. Markdown e Git são a fonte da verdade. A CLI em Rust captura, organiza, pesquisa e valida. A importação Markdown/Obsidian está implementada em `phase-6-1.0`, aguardando execução Linux e auditoria antes de integrar à `main`; exportação e upgrade permanecem pendentes. Um servidor MCP local, somente leitura via stdio, entrega contexto selecionado a clientes de IA. Obsidian é visualizador/editor opcional, não requisito.
 
 Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 derivado e reconstruível; sincronização pelo Git, com commit manual; sem serviço hospedado pelo Engcrate, telemetria, IA embutida ou chaves de API; uma instância ativa por execução; conteúdo de notas é dado não confiável.
 
@@ -8,7 +8,7 @@ Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 deriv
 
 **Instâncias:** cada raiz contém `.engcrate/instance.json`. O registro local fora do Git mantém UUIDs e caminhos absolutos. A instância ativa é resolvida por `--instance`, `ENGCRATE_INSTANCE`, marcador ancestral mais próximo e, por último, seleção padrão do registro. Uma execução nunca consulta várias instâncias. Os caminhos e schemas estão especificados em `especificacao.md`.
 
-Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`. Estrutura: `inbox/`, `projects/<slug>/state.md`, `decisions/`, `notes/`, `reference/maps/`, `archive/`, `attachments/`, `templates/`, `AGENTS.md` e `README.md`. Nomes kebab-case ASCII; títulos no idioma do usuário; links Markdown relativos.
+Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`. Estrutura: `inbox/`, `projects/<slug>/state.md`, `decisions/`, `projects/<slug>/notes/`, `reference/maps/`, `archive/`, `attachments/`, `templates/`, `AGENTS.md` e `README.md`. Nomes kebab-case ASCII; títulos no idioma do usuário; links Markdown relativos.
 
 CLI disponível: `init`, `capture`, `today`, `instance register/recover/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `mcp` e `version`. `import`, `export` e `upgrade` ainda não estão implementados. O MCP é local, stdio, somente leitura e limitado à raiz da instância.
 

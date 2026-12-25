@@ -10,13 +10,19 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 ### CLI commands
 
-Phase 1 and 2 commands available in `main`:
+Commands available in `main`:
 
 - `init`, `capture`
 - `instance register`, `instance list`, `instance use`, `instance current`
 - `project new`, `project status`
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
+
+Phase 6 import implementation on `phase-6-1.0` (not integrated into `main`; awaiting Linux validation and audit):
+
+- `import <SOURCE> [--apply] [--json]` (dry-run by default)
+- `import recover <JOURNAL>` (conservative rollback)
+- [Approved import design](docs/en/import-design.md)
 
 Phase 5 beta addition:
 
@@ -40,7 +46,7 @@ Linux test and benchmark evidence for Phases 2 through 4 is recorded in the phas
 ### Work scheduled for later phases
 
 - Phase 5: private Linux beta preparation and real-world owner use.
-- Later phase: import/export, upgrade and other explicitly scheduled 1.0 work.
+- Phase 6: Markdown/Obsidian import is under implementation on `phase-6-1.0`; export and upgrade remain pending.
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 

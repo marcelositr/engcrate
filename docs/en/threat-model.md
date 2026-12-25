@@ -21,4 +21,4 @@ Local malware, compromised OS/user accounts, and a malicious local process concu
 Unit tests cover path containment and limits; hostile fixtures cover traversal, symlink and prompt injection; MCP protocol tests prove there is no write surface; secret-scanner tests prove matched bytes never appear in output.
 
 ## Future import/migration verification
-When import and migration are implemented, add tests for import collisions and interrupted migrations. These tests are not part of the current beta because those features do not exist yet.
+Phase 6 import verification now includes hostile tests for source symlink escape, filename collisions, invalid frontmatter, ambiguous/broken wikilinks, disguised executable and SVG attachments, per-file size limits, aggregate-growth warnings, interrupted installation rollback and journal recovery. Export and content migration remain unimplemented; migration interruption tests belong to the later upgrade work.

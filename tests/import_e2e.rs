@@ -1,0 +1,198 @@
+use std::{fs, path::Path, process::{Command, Output}};
+use tempfile::tempdir;
+
+fn run(bin:&Path,cwd:&Path,config:&Path,args:&[&str])->Output{
+ Command::new(bin).current_dir(cwd).env("XDG_CONFIG_HOME",config).env("HOME",config).env("APPDATA",config).env_remove("ENGCRATE_INSTANCE").args(args).output().expect("engcrate should start")
+}
+fn setup()->(tempfile::TempDir,std::path::PathBuf,std::path::PathBuf,std::path::PathBuf){
+ let temp=tempdir().unwrap();let root=temp.path().join("instance");let source=temp.path().join("source");let config=temp.path().join("config");
+ fs::create_dir_all(&source).unwrap();let bin=Path::new(env!("CARGO_BIN_EXE_engcrate"));
+ let init=run(bin,temp.path(),&config,&["init",root.to_str().unwrap()]);
+ assert!(init.status.success(),"{}",String::from_utf8_lossy(&init.stderr));
+ (temp,root,source,config)
+}
+fn import(root:&Path,source:&Path,config:&Path,args:&[&str])->Output{
+ let mut values=vec!["import",source.to_str().unwrap()];values.extend_from_slice(args);
+ run(Path::new(env!("CARGO_BIN_EXE_engcrate")),root,config,&values)
+}
+
+#[test]
+fn dry_run_is_default_and_generic_notes_land_in_reference(){
+ let(_t,root,source,config)=setup();fs::create_dir_all(source.join("folder/sub")).unwrap();
+ fs::write(source.join("folder/sub/design.md"),"# Design\n\nBody\n").unwrap();
+ let out=import(&root,&source,&config,&[]);
+ assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+ assert!(String::from_utf8_lossy(&out.stdout).contains("dry-run"));
+ assert!(!root.join("reference/folder/sub/design.md").exists());
+ let applied=import(&root,&source,&config,&["--apply"]);
+ assert!(applied.status.success(),"{}",String::from_utf8_lossy(&applied.stderr));
+ assert!(root.join("reference/folder/sub/design.md").is_file());
+ assert!(!root.join("notes").exists());
+ assert!(source.join("folder/sub/design.md").is_file());
+}
+
+#[test]
+fn captures_project_state_and_decisions_use_approved_layout(){
+ let(_t,root,source,config)=setup();
+ fs::create_dir_all(source.join("inbox")).unwrap();
+ fs::create_dir_all(source.join("projects/orbit/decisions")).unwrap();
+ fs::write(source.join("inbox/capture.md"),"# Capture\n").unwrap();
+ fs::write(source.join("projects/orbit/state.md"),"# State\n").unwrap();
+ fs::write(source.join("projects/orbit/decisions/001-choice.md"),"# Choice\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+ assert!(root.join("inbox/capture.md").is_file());
+ assert!(root.join("projects/orbit/state.md").is_file());
+ assert!(root.join("projects/orbit/decisions/001-choice.md").is_file());
+}
+
+#[test]
+fn wikilinks_resolve_after_full_inventory_and_unknown_frontmatter_is_preserved(){
+ let(_t,root,source,config)=setup();
+ fs::write(source.join("A.md"),"---\ntitle: Alpha\ncustom_field: keep-this-value\n---\nSee [[B|Beta]] and [plain link](B.md).\n").unwrap();
+ fs::write(source.join("B.md"),"# Beta\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+ let a=fs::read_to_string(root.join("reference/a.md")).unwrap();
+ assert!(a.contains("[Beta](b.md)"));\n assert!(a.contains("[plain link](b.md)"));
+ assert!(a.contains("custom_field: keep-this-value"));
+ assert!(String::from_utf8_lossy(&out.stdout).contains("Unknown frontmatter: 1"));
+}
+
+#[test]
+fn markdown_extension_is_normalized_to_md(){
+ let(_t,root,source,config)=setup();
+ fs::write(source.join("overview.markdown"),"# Overview\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+ assert!(root.join("reference/overview.md").is_file());
+}
+\n#[test]
+fn unresolved_wikilink_is_preserved_and_reported(){
+ let(_t,root,source,config)=setup();
+ fs::write(source.join("A.md"),"See [[Missing note]].\n").unwrap();
+ let out=import(&root,&source,&config,&[]);
+ assert!(out.status.success());
+ assert!(String::from_utf8_lossy(&out.stdout).contains("unresolved"));
+}
+
+#[test]
+fn destination_collision_never_overwrites(){
+ let(_t,root,source,config)=setup();
+ fs::write(source.join("same name.md"),"# First\n").unwrap();
+ fs::write(source.join("same_name.md"),"# Second\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success());
+ assert!(!root.join("reference/same-name.md").exists());
+ assert!(String::from_utf8_lossy(&out.stdout).contains("collision"));
+}
+
+#[test]
+fn existing_destination_is_never_overwritten(){
+ let(_t,root,source,config)=setup();
+ fs::write(source.join("note.md"),"# Imported\n").unwrap();
+ fs::create_dir_all(root.join("reference")).unwrap();
+ fs::write(root.join("reference/note.md"),"user-owned\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success());
+ assert_eq!(fs::read_to_string(root.join("reference/note.md")).unwrap(),"user-owned\n");
+}
+
+#[test]
+fn obsidian_metadata_directory_is_ignored(){
+ let(_t,root,source,config)=setup();
+ fs::create_dir_all(source.join(".obsidian")).unwrap();
+ fs::write(source.join(".obsidian/plugins.json"),"{}").unwrap();
+ fs::write(source.join("note.md"),"# Note\n").unwrap();
+ let out=import(&root,&source,&config,&[]);
+ assert!(out.status.success());
+ assert!(!String::from_utf8_lossy(&out.stdout).contains(".obsidian"));
+}
+
+#[test]
+fn attachments_are_identified_by_content_and_disguised_executables_are_excluded(){
+ let(_t,root,source,config)=setup();
+ fs::create_dir_all(source.join("assets")).unwrap();
+ fs::write(source.join("assets/image.bin"),b"\x89PNG\r\n\x1a\nminimal signature").unwrap();
+ fs::write(source.join("assets/program.png"),b"#!/bin/sh\necho unsafe\n").unwrap();
+ fs::write(source.join("assets/vector.svg"),b"<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+ assert!(root.join("attachments/assets/image.png").is_file());
+ assert!(!root.join("attachments/assets/program.png").exists());
+ assert!(!root.join("attachments/assets/vector.svg").exists());
+}
+
+#[test]
+fn oversized_attachment_is_excluded(){
+ let(_t,root,source,config)=setup();
+ let mut bytes=vec![b'a';10*1024*1024+1];bytes[0]=b'x';
+ fs::write(source.join("large.txt"),bytes).unwrap();
+ let out=import(&root,&source,&config,&[]);
+ assert!(out.status.success());
+ assert!(String::from_utf8_lossy(&out.stdout).contains("10 MiB"));
+}
+
+
+#[test]
+fn attachment_references_are_rewritten_to_portable_relative_links(){
+ let(_t,root,source,config)=setup();
+ fs::create_dir_all(source.join("assets")).unwrap();
+ fs::write(source.join("assets/pixel.dat"),b"\x89PNG\r\n\x1a\nimage bytes").unwrap();
+ fs::write(source.join("note.md"),"![pixel](assets/pixel.dat)\n\n![[assets/pixel.dat]]\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+ let note=fs::read_to_string(root.join("reference/note.md")).unwrap();
+ assert!(note.contains("../attachments/assets/pixel.png"));
+ assert!(!note.contains("assets/pixel.dat"));
+}
+
+#[test]
+fn invalid_frontmatter_is_reported_and_excluded(){
+ let(_t,root,source,config)=setup();
+ fs::write(source.join("broken.md"),"---\ntitle: [unclosed\n---\nbody\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success());
+ assert!(!root.join("reference/broken.md").exists());
+ assert!(String::from_utf8_lossy(&out.stdout).contains("invalid YAML frontmatter"));
+}
+
+#[test]
+fn project_note_without_state_is_excluded_instead_of_creating_invalid_project(){
+ let(_t,root,source,config)=setup();
+ fs::create_dir_all(source.join("projects/orbit/notes")).unwrap();
+ fs::write(source.join("projects/orbit/notes/idea.md"),"---\nproject: orbit\ntype: project-note\n---\nIdea\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success());
+ assert!(!root.join("projects/orbit/notes/idea.md").exists());
+ assert!(!root.join("projects/orbit").exists());
+ assert!(String::from_utf8_lossy(&out.stdout).contains("state.md"));
+}
+
+#[test]
+fn aggregate_attachment_growth_is_warning_only(){
+ use std::io::Write;
+ let(_t,root,source,config)=setup();
+ fs::create_dir_all(root.join("attachments")).unwrap();
+ let file=fs::File::create(root.join("attachments/sparse.txt")).unwrap();
+ file.set_len(100*1024*1024+1).unwrap();
+ fs::write(source.join("note.md"),"# Note\n").unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
+ assert!(String::from_utf8_lossy(&out.stdout).contains("exceeds 100 MiB"));
+ assert!(root.join("reference/note.md").is_file());
+}
+
+#[cfg(unix)]
+#[test]
+fn escaping_source_symlink_is_never_followed(){
+ use std::os::unix::fs::symlink;
+ let(_t,root,source,config)=setup();
+ let outside=source.parent().unwrap().join("outside-secret.md");
+ fs::write(&outside,"# Outside\n").unwrap();
+ symlink(&outside,source.join("escape.md")).unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success());
+ assert!(!root.join("reference/escape.md").exists());
+ assert!(!root.join("reference/outside-secret.md").exists());
+}

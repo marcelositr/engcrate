@@ -18,6 +18,7 @@ Este documento cobre os comandos implementados e seus contratos de saída humana
 - `project status <slug> [--json]`: lê e apresenta `projects/<slug>/state.md`, sem editar.
 - `decision new <projeto> <slug>`: cria uma decisão proposta na pasta `decisions/` de um projeto existente.
 - `note new <projeto> <slug>`: cria uma nota `project-note` em `notes/`. O corpo Markdown vem de stdin ou do editor configurado por `VISUAL` / `EDITOR`. A primeira linha não vazia vira título; o slug vira nome do arquivo. Não sobrescreve uma nota existente.
+- `import <ORIGEM> [--apply] [--json]`: importa diretório Markdown genérico ou vault Obsidian. Dry-run é o padrão; `--apply` aplica explicitamente um plano sem colisões. O relatório lista entradas importadas, convertidas e excluídas, wikilinks não resolvidos, frontmatter desconhecido e avisos de anexos. `import recover <JOURNAL>` executa rollback conservador a partir de um journal retido.
 - `validate [--strict] [--json]`: valida schemas dos documentos, campos obrigatórios, consistência entre tipo e diretório, nomes kebab-case, links relativos, caminhos reservados, localização/nomes de anexos e padrões heurísticos de segredo. Achados de segredo informam somente caminho, linha e categoria, nunca o valor. Destinos relativos ausentes e possíveis segredos são avisos; `--strict` promove avisos a erros. Não grava na instância.
 - `doctor [--json]`: informa caminho, estado e validade do registro, quantidade de instâncias, UUID padrão e explica qual instância foi selecionada e por qual origem. Problemas incluem causa e correção sugerida. Se o registro não puder ser inspecionado ou lido, restaure o acesso ao sistema de arquivos e confirme que o caminho aponta para um arquivo regular que não seja symlink antes de tentar a recuperação. `instance recover <CAMINHO>` só se aplica a um registro existente cujos bytes podem ser lidos, mas são inválidos; se o registro estiver ausente, use `instance register <CAMINHO>`.
 - `version [--json]`: informa a versão do produto, a versão do formato de conteúdo e a versão interna independente `index_schema_version` (atualmente `2`).
@@ -80,4 +81,5 @@ O benchmark cria 10 mil capturas Markdown fictícias, mede a geração do corpus
 ## Comandos previstos para fases posteriores
 
 - `mcp`: servidor local stdio somente leitura, integrado à `main` na Fase 4. Veja o [contrato MCP](mcp.md).
-- `import`, `export` e `upgrade`: fases posteriores, ainda não implementadas.
+- `import <ORIGEM> [--apply] [--json]` e `import recover <JOURNAL>`: implementados na branch `phase-6-1.0`, aguardando validação Linux e auditoria.
+- `export` e `upgrade`: fases posteriores.

@@ -1672,7 +1672,10 @@ pub fn validate_instance_with_limits(
             Ok(parsed) => {
                 report.errors.extend(validate_document(&parsed, &path));
                 if let Some(expected_type) = expected_document_type(root, &path) {
-                    if parsed.metadata["type"].as_str() != Some(expected_type) {
+                    let actual_type = parsed.metadata["type"].as_str();
+                    let specialized_record = matches!(actual_type, Some("runbook") | Some("postmortem"))
+                        && matches!(expected_type, "reference" | "project-note");
+                    if actual_type != Some(expected_type) && !specialized_record {
                         report.errors.push(format!(
                             "{}: document type does not match its location; expected '{}', correct the type or move the file",
                             path.display(),

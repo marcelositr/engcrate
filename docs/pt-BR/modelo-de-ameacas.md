@@ -1,6 +1,6 @@
 # Modelo de ameaças
 
-Escopo: CLI atual, arquivos do vault, índice derivado e MCP local via stdio. Importação/exportação e migração de conteúdo estão planejadas, mas não foram implementadas no beta atual; seus cenários de ameaça e controles são requisitos de projeto futuro.
+Escopo: CLI atual, arquivos do vault, índice derivado, MCP local via stdio e importação na branch `phase-6-1.0`. Exportação e migração de conteúdo ainda não foram implementadas. A importação usa origem não confiável, inventário sem seguir symlinks, detecção de anexos pelo conteúdo, dry-run padrão, recusa de colisões e journal para rollback controlado.
 
 ## Ativos e fronteiras
 
@@ -24,6 +24,6 @@ Malware local, contas/sistema operacional comprometidos e processo local malicio
 
 Testes unitários cobrem contenção de caminhos e limites; fixtures hostis cobrem traversal, symlink e prompt injection; testes do protocolo MCP comprovam ausência de superfície de escrita; testes do scanner de segredos comprovam que os bytes encontrados nunca aparecem na saída.
 
-## Verificação futura de importação/migração
+## Verificação da importação e da migração
 
-Quando importação e migração forem implementadas, deverão ser adicionados testes para colisões na importação e migrações interrompidas. Esses testes não fazem parte do beta atual porque essas funcionalidades ainda não existem.
+A importação da Fase 6 possui testes hostis para escape por symlink na origem, colisões de nomes, frontmatter inválido, wikilinks quebrados/ambíguos, anexos executáveis disfarçados e SVG, limite por arquivo, aviso agregado, rollback após falha de instalação e recuperação por journal. Testes de interrupção de migração pertencem à implementação futura de upgrade.
