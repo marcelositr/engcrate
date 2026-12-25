@@ -480,7 +480,7 @@ mod tests {
         let files = [
             ("README.md", b"readme bytes".as_slice()),
             ("inbox/note.md", b"markdown bytes".as_slice()),
-            ("attachments/data.bin", b"\\x00\\x01binary\\xff".as_slice()),
+            ("attachments/data.bin", b"\x00\x01binary\xff".as_slice()),
             (".engcrate/private.json", b"private metadata".as_slice()),
         ];
         for (relative, bytes) in files {
