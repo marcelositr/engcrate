@@ -949,7 +949,7 @@ fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_in
             .unwrap();
 
     let registry_path = config.join("engcrate").join("instances.json");
-    let corrupt_bytes = b"{ malformed registry bytes \\x00".to_vec();
+    let corrupt_bytes = b"\xff{ malformed registry bytes \x00".to_vec();
     std::fs::write(&registry_path, &corrupt_bytes).unwrap();
 
     let recovered = run(
