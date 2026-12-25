@@ -8,12 +8,12 @@ Assets: Markdown and attachments, private project context, instance root, filesy
 ## Threats and controls
 - Prompt injection in notes: content is untrusted data, never instruction or authorization.
 - Path traversal and symlink escape: canonicalize after resolution and enforce containment under the active root.
-- Oversized note/query/import: enforce byte, result, expansion and attachment limits.
+- Oversized MCP reads and scans: enforce byte, result and traversal budgets. The current attachment validator does not enforce media-type allowlists or attachment-size limits.
 - Import collision: dry-run report; never overwrite without explicit resolution.
 - Interrupted migration: backup, atomic write, verification and rollback.
 - Secret in note: warn with path/line/category; never print matched value.
 - Multiple configured instances: bind each invocation/MCP process to exactly one root.
-- Malicious attachment: allowlist type/size; never execute or auto-preview.
+- Malicious attachment: treat attachment content as untrusted. Engcrate does not execute or automatically preview attachments; the current beta validates storage paths, names and symlink boundaries but does not enforce a media-type allowlist or attachment-size limit.
 - Corrupt index: index is derived and rebuildable.
 
 ## Residual risks
