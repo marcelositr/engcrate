@@ -6,7 +6,6 @@ use uuid::Uuid;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-const MAX_MD:u64=16*1024*1024;
 const MAX_ATTACHMENT:u64=10*1024*1024;
 const WARN_TOTAL:u64=100*1024*1024;
 
@@ -46,7 +45,7 @@ pub fn import_path(source:&Path,instance:&Path,apply:bool)->Result<ImportReport,
  for e in entries.iter().filter(|e|!e.markdown){if e.bytes.len() as u64<=MAX_ATTACHMENT{if let Some((_,ext))=sniff(&e.bytes){if let Ok(name)=safe_name(&e.relative,Some(ext)){attachment_targets.insert(e.relative.clone(),PathBuf::from("attachments").join(name));}}}}
  for e in entries.iter().filter(|e|e.markdown){if let Ok(text)=String::from_utf8(e.bytes.clone()){if let Ok((meta,_,_))=split_doc(&text,&e.relative){let project=meta.get("project").and_then(Value::as_str).map(slugify).filter(|s|!s.is_empty()).or_else(||project_from_path(&e.relative));let kind=classify(&e.relative,&meta,project.is_some());if let Ok(target)=destination(&e.relative,&kind,project.as_deref()){targets.insert(e.relative.clone(),target);}}}}
  for e in entries.iter().filter(|e|e.markdown){
-  let text=match String::from_utf8(e.bytes.clone()){Ok(s) if s.len() as u64<=MAX_MD=>s,_=>{exclude(&mut r,&e.relative,"invalid UTF-8 or Markdown exceeds 16 MiB");continue}};
+  let text=match String::from_utf8(e.bytes.clone()){Ok(s)=>s,Err(_)=>{exclude(&mut r,&e.relative,"Markdown is not valid UTF-8");continue}};
   let (meta,body,raw)=match split_doc(&text,&e.relative){Ok(v)=>v,Err(err)=>{exclude(&mut r,&e.relative,&err);continue}};
   if meta.get("schema_version").and_then(Value::as_u64).map(|v|v>1).unwrap_or(false){exclude(&mut r,&e.relative,"future Engcrate content schema version; refusing to downgrade or reinterpret");continue}
   let declared_type=meta.get("type").or_else(||meta.get("kind")).and_then(Value::as_str).unwrap_or("");
@@ -116,7 +115,7 @@ fn scan(root:&Path,dir:&Path,out:&mut Vec<Entry>,r:&mut ImportReport)->Result<()
  let mut children=fs::read_dir(dir).map_err(|e|format!("{}: {e}",dir.display()))?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;children.sort_by_key(|e|e.file_name());
  for child in children{let path=child.path();let rel=path.strip_prefix(root).map_err(|_|"source path escaped root")?.to_path_buf();let name=child.file_name();if name==".obsidian"||name==".git"{continue}
  let m=fs::symlink_metadata(&path).map_err(|e|e.to_string())?;if m.file_type().is_symlink(){exclude(r,&rel,"symbolic link not followed");continue}
- if m.is_dir(){scan(root,&path,out,r)?}else if m.is_file(){let md=path.extension().and_then(|s|s.to_str()).map(|s|s.eq_ignore_ascii_case("md")||s.eq_ignore_ascii_case("markdown")).unwrap_or(false);let max=if md{MAX_MD}else{MAX_ATTACHMENT+1};if m.len()>max{exclude(r,&rel,"file exceeds import read limit");continue}let b=fs::read(&path).map_err(|e|format!("{}: {e}",path.display()))?;if b.len() as u64>max{exclude(r,&rel,"file grew beyond import read limit");continue}out.push(Entry{relative:rel,bytes:b,markdown:md})}}
+ if m.is_dir(){scan(root,&path,out,r)?}else if m.is_file(){let md=path.extension().and_then(|s|s.to_str()).map(|s|s.eq_ignore_ascii_case("md")||s.eq_ignore_ascii_case("markdown")).unwrap_or(false);let max=if md{u64::MAX}else{MAX_ATTACHMENT+1};if m.len()>max{exclude(r,&rel,"file exceeds import read limit");continue}let b=fs::read(&path).map_err(|e|format!("{}: {e}",path.display()))?;if !md&&b.len() as u64>max{exclude(r,&rel,"attachment grew beyond import read limit");continue}out.push(Entry{relative:rel,bytes:b,markdown:md})}}
  Ok(())
 }
 fn exclude(r:&mut ImportReport,p:&Path,reason:&str){r.excluded+=1;r.items.push(ImportItem{source:p.display().to_string(),destination:None,action:"exclude".into(),reason:Some(reason.into())})}

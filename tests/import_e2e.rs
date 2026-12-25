@@ -31,6 +31,7 @@ fn dry_run_is_default_and_generic_notes_land_in_reference(){
  assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));
  assert!(String::from_utf8_lossy(&out.stdout).contains("dry-run"));
  assert!(!root.join("reference/folder/sub/design.md").exists());
+ assert_eq!(fs::read_to_string(source.join("folder/sub/design.md")).unwrap(),"# Design\n\nBody\n");
  let applied=import(&root,&source,&config,&["--apply"]);
  assert!(applied.status.success(),"{}",String::from_utf8_lossy(&applied.stderr));
  assert!(root.join("reference/folder/sub/design.md").is_file());
@@ -178,7 +179,6 @@ fn project_note_without_state_is_excluded_instead_of_creating_invalid_project(){
 
 #[test]
 fn aggregate_attachment_growth_is_warning_only(){
- use std::io::Write;
  let(_t,root,source,config)=setup();
  fs::create_dir_all(root.join("attachments")).unwrap();
  let file=fs::File::create(root.join("attachments/sparse.txt")).unwrap();
@@ -191,6 +191,21 @@ fn aggregate_attachment_growth_is_warning_only(){
 }
 
 #[cfg(unix)]
+#[test]
+fn escaping_destination_symlink_blocks_import(){
+ use std::os::unix::fs::symlink;
+ let(_t,root,source,config)=setup();
+ fs::write(source.join("note.md"),"# Note\\n").unwrap();
+ let outside=root.parent().unwrap().join("outside-reference");
+ fs::create_dir_all(&outside).unwrap();
+ fs::remove_dir_all(root.join("reference")).unwrap();
+ symlink(&outside,root.join("reference")).unwrap();
+ let out=import(&root,&source,&config,&["--apply"]);
+ assert!(out.status.success());
+ assert!(String::from_utf8_lossy(&out.stdout).contains("unsafe destination path"));
+ assert!(fs::read_dir(&outside).unwrap().next().is_none());
+}
+\n#[cfg(unix)]
 #[test]
 fn escaping_source_symlink_is_never_followed(){
  use std::os::unix::fs::symlink;
