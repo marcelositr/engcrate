@@ -16,6 +16,13 @@ Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, serviço próp
 
 Pendências pré-beta: reservar `engcrate` no crates.io; verificar manualmente `engcrate.com.br` (RDAP do Registro.br bloqueou consulta automatizada com HTTP 403). A verificação fornecida pelo proprietário encontrou HTTP 404 no índice crates.io e no RDAP Verisign para `engcrate.com`.
 
+## Políticas do projeto
+
+- [Como contribuir](../../CONTRIBUTING.md)
+- [Código de conduta](../../CODE_OF_CONDUCT.md)
+- [Segurança](../../SECURITY.md)
+- [Suporte](../../SUPPORT.md)
+
 ## Changelog e instalação
 
 - [Histórico de versões](../../CHANGELOG.pt-BR.md)
