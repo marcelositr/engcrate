@@ -10,7 +10,7 @@ Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 deriv
 
 Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`. Estrutura: `inbox/`, `projects/<slug>/state.md`, `decisions/`, `notes/`, `reference/maps/`, `archive/`, `attachments/`, `templates/`, `AGENTS.md` e `README.md`. Nomes kebab-case ASCII; títulos no idioma do usuário; links Markdown relativos.
 
-CLI disponível: `init`, `capture`, `today`, `instance register/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `mcp` e `version`. `import`, `export` e `upgrade` ainda não estão implementados. O MCP é local, stdio, somente leitura e limitado à raiz da instância.
+CLI disponível: `init`, `capture`, `today`, `instance register/recover/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `mcp` e `version`. `import`, `export` e `upgrade` ainda não estão implementados. O MCP é local, stdio, somente leitura e limitado à raiz da instância.
 
 Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, serviço próprio de sincronização remota/hospedada, HTTP público, embeddings, telemetria, criptografia, classificação automática e escrita por agentes. A sincronização manual por Git continua sendo o mecanismo previsto. O beta privado atual é somente Linux. Não há promessa pública de suporte a Windows ou macOS. Software MIT; notas pertencem ao autor.
 
