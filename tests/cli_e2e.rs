@@ -919,7 +919,6 @@ fn validate_rejects_attachment_symlink_that_escapes_instance() {
     assert!(stdout.contains("attachment symlink escapes the instance root"));
 }
 
-
 #[test]
 fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_instances() {
     let temporary = tempdir().unwrap();
@@ -1164,7 +1163,6 @@ fn instance_recover_requires_an_existing_registry_file() {
         0
     );
 }
-
 
 #[test]
 fn instance_recover_accepts_semantically_invalid_registry() {
