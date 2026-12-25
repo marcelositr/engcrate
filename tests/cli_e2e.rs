@@ -324,6 +324,138 @@ fn instance_commands_register_list_use_and_show_current() {
 }
 
 #[test]
+fn instance_register_rejects_blank_labels_and_extra_arguments() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let original_registry = std::fs::read(&registry_path).unwrap();
+
+    for label in ["", "   "] {
+        let rejected = run(
+            &bin,
+            temp.path(),
+            &config,
+            &[
+                "instance",
+                "register",
+                vault.to_str().unwrap(),
+                "--label",
+                label,
+            ],
+        );
+        assert!(!rejected.status.success());
+        assert!(String::from_utf8_lossy(&rejected.stderr)
+            .contains("--label requires a non-empty label value"));
+        assert_eq!(std::fs::read(&registry_path).unwrap(), original_registry);
+    }
+
+    let extra_argument = run(
+        &bin,
+        temp.path(),
+        &config,
+        &[
+            "instance",
+            "register",
+            vault.to_str().unwrap(),
+            "--label",
+            "Must not be stored",
+            "unexpected",
+        ],
+    );
+    assert!(!extra_argument.status.success());
+    assert!(String::from_utf8_lossy(&extra_argument.stderr).contains(
+        "usage: engcrate instance register <PATH> [--label LABEL]"
+    ));
+    assert_eq!(std::fs::read(&registry_path).unwrap(), original_registry);
+}
+
+#[test]
+fn cli_rejects_ignored_extra_arguments_before_side_effects() {
+    let temp = tempdir().unwrap();
+    let vault = temp.path().join("knowledge");
+    let config = temp.path().join("config");
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let init = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
+
+    let project = run(&bin, &vault, &config, &["project", "new", "orbit-ledger"]);
+    assert!(
+        project.status.success(),
+        "{}",
+        String::from_utf8_lossy(&project.stderr)
+    );
+    let marker: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(vault.join(".engcrate/instance.json")).unwrap())
+            .unwrap();
+    let instance_id = marker["instance_id"].as_str().unwrap();
+
+    let cases: Vec<Vec<&str>> = vec![
+        vec!["today", "unexpected"],
+        vec!["doctor", "unexpected"],
+        vec!["version", "unexpected"],
+        vec!["instance", "list", "unexpected"],
+        vec!["instance", "current", "unexpected"],
+        vec!["project", "new", "must-not-exist", "unexpected"],
+        vec!["project", "status", "orbit-ledger", "unexpected"],
+        vec!["decision", "new", "orbit-ledger", "must-not-exist", "unexpected"],
+        vec!["validate", "unexpected"],
+    ];
+    for args in cases {
+        let output = run(&bin, &vault, &config, &args);
+        assert!(
+            !output.status.success(),
+            "command unexpectedly accepted extra arguments: {args:?}"
+        );
+    }
+
+    let use_with_extra = run(
+        &bin,
+        &vault,
+        &config,
+        &["instance", "use", instance_id, "unexpected"],
+    );
+    assert!(!use_with_extra.status.success());
+
+    let extra_init_path = temp.path().join("must-not-be-created");
+    let init_with_extra = run(
+        &bin,
+        temp.path(),
+        &config,
+        &["init", extra_init_path.to_str().unwrap(), "unexpected"],
+    );
+    assert!(!init_with_extra.status.success());
+    assert!(!extra_init_path.exists());
+
+    assert!(!vault.join("projects/must-not-exist").exists());
+    assert!(!vault
+        .join("projects/orbit-ledger/decisions/must-not-exist.md")
+        .exists());
+}
+
+#[test]
 fn today_project_status_note_new_doctor_and_version_work_end_to_end() {
     let temp = tempdir().unwrap();
     let vault = temp.path().join("knowledge");
