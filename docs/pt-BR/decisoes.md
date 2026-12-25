@@ -1,11 +1,12 @@
-# Decisões arquiteturais (equivalente em português)
+# Decisões arquiteturais
 
-- ADR 0001: Markdown é a fonte canônica; Git é sincronização/histórico, com commit e push manuais.
-- ADR 0002: SQLite FTS5 é índice derivado e descartável; o conteúdo não depende exclusivamente do banco.
-- ADR 0003: MCP 1.0 é local, via stdio e somente leitura; sem HTTP, shell ou escrita.
-- ADR 0004: Obsidian é opcional. Markdown comum e links relativos são o formato portátil.
-- ADR 0005: versões do produto, formato e índice são independentes.
-- ADR 0006: várias instâncias são permitidas, mas cada execução usa exatamente uma.
+- [ADR 0001: Markdown e Git como fonte da verdade](adr/0001-markdown-git-fonte-da-verdade.md)
+- [ADR 0002: SQLite FTS5 como índice descartável](adr/0002-sqlite-fts5-indice-descartavel.md)
+- [ADR 0003: MCP local via stdio e somente leitura](adr/0003-mcp-local-somente-leitura.md)
+- [ADR 0004: Obsidian opcional](adr/0004-obsidian-opcional.md)
+- [ADR 0005: versões do produto, formato e índice independentes](adr/0005-versoes-independentes.md)
+- [ADR 0006: uma instância ativa por execução](adr/0006-uma-instancia-ativa-por-execucao.md)
+- [ADR 0007: rusqlite com SQLite incorporada](adr/0007-rusqlite-com-sqlite-incorporada.md)
+- [ADR 0008: beta privado somente Linux](adr/0008-beta-privado-linux.md)
 
-- ADR 0007: rusqlite 0.40.2 com SQLite incorporada para FTS5, mantendo MSRV Rust 1.88; licença MIT/domínio público; custos de build/binário e prova Linux medidos antes da auditoria final.
-- ADR 0008: beta privado somente Linux; Windows/macOS continuam como alvos internos de longo prazo, com código portável obrigatório e prova multiplataforma adiada até depois do uso real aprovado e da decisão futura de abertura pública.
+As ADRs 0001 a 0007 preservam as decisões e o contexto histórico de suas fases. A ADR 0008 registra a sequência atual do beta privado Linux. Decisões posteriores prevalecem quando houver conflito explícito com um registro histórico.
