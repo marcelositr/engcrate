@@ -52,11 +52,15 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [Changelog](CHANGELOG.md)
 - [Linux installation](docs/en/linux-install.md)
 - [First use](docs/en/first-use.md)
-- [Dependency review](docs/en/dependency-review.md)
+- [Dependency review — English](docs/en/dependency-review.md)
+- [Revisão de dependências — português](docs/pt-BR/revisao-dependencias.md)
 
 ## Reports and specifications
 
-- [Phase 0 report](docs/en/phase-0-report.md)
+- [Phase 0 report — English](docs/en/phase-0-report.md)
+- [Relatório da Fase 0 — português](docs/pt-BR/fase-0.md)
+- [Phase 1 report — English](docs/en/phase-1-report.md)
+- [Relatório da Fase 1 — português](docs/pt-BR/fase-1.md)
 - [Phase 2 report — English](docs/en/phase-2-report.md)
 - [Relatório da Fase 2 — português](docs/pt-BR/fase-2.md)
 - [Phase 3 report — English](docs/en/phase-3-report.md)
@@ -73,6 +77,6 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [MCP server contract — English](docs/en/mcp.md)
 - [Contrato do servidor MCP — pt-BR](docs/pt-BR/mcp.md)
 
-Pre-beta name actions: reserve `engcrate` on crates.io (owner check found sparse-index HTTP 404); manually verify `engcrate.com.br` (Registro.br RDAP automated request returned 403). `engcrate.com` RDAP returned 404.
+Prerequisites for any future public distribution: reserve `engcrate` on crates.io (owner check found sparse-index HTTP 404); manually verify `engcrate.com.br` (Registro.br RDAP automated request returned 403). `engcrate.com` RDAP returned 404. These checks are not part of the current private Linux beta.
 
 MIT. See LICENSE.
