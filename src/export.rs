@@ -806,6 +806,10 @@ mod tests {
         fs::write(&source, b"original bytes").unwrap();
 
         let before = fs::metadata(&source).unwrap();
+
+        // Some filesystems expose coarse timestamp resolution. Ensure the
+        // rewrite crosses a timestamp boundary before comparing metadata.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
         fs::write(&source, b"rewritten data").unwrap();
         let after = fs::metadata(&source).unwrap();
 
