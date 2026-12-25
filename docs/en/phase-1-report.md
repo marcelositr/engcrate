@@ -12,15 +12,15 @@ Portability requirements for all remaining implementation work:
 - Do not rely on shell parsing, expansion, quoting, or command operators. When a subprocess is needed, invoke it through the process API with explicit arguments, not through an assumed shell.
 - Keep unavoidable OS-specific behavior narrow and explicit, with platform-specific tests. These are development constraints, not evidence that Windows or macOS already work.
 
-Muçarelo's Phase 1 audit is complete and approved against implementation head `d0aa701`, considering source review and the user's local Linux proof. The current branch head is `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`; the two commits after the audited code head changed only this report documentation. No CI workflow was dispatched. Do not merge PR #2 without the repository owner's explicit instruction.
+Muçarelo's Phase 1 audit is complete and approved against implementation head `d0aa701`, considering source review and the user's local Linux proof. At the time of the Phase 1 report, the branch head was `3926e4985541ca348c14b2a8a5ea94cb009f2b8f`; the two commits after the audited code head changed only this report documentation. No CI workflow was dispatched. PR #2 was later merged as recorded below.
 
 ## Muçarelo audit verdict
 
 Muçarelo reviewed implementation head `d0aa701` together with the user's successful local Linux proof and approved Phase 1. The verdict was that the agreed scope was respected, capture behavior and safety properties were in place, automatic CI triggers were disabled, and the Windows/macOS deferral was correctly recorded. Phase 1 is closed.
 
-One non-blocking dependency observation remains for the pre-beta review: `tempfile` is a production dependency and has a partial production justification because the configured-editor capture flow uses it, although its heavier use is test support. Revisit that dependency and the footprint of `jsonschema` before beta. This is follow-up work, not a Phase 1 blocker.
+One non-blocking dependency observation was recorded for later review: `tempfile` was a production dependency with only a partial justification identified at that time. Phase 5 traced it to two production runtime flows and retained it; the `jsonschema` footprint and resolved dependency/license inventory were also reviewed. See [the Phase 5 dependency review](dependency-review.md).
 
-The audited product-code head was `d0aa701`. All commits after the audited code head are documentation-only; current branch head is `4bf9cfd3224355d0c579625b41f116edffa2ba56`. No product source changed after the audit.
+The audited product-code head was `d0aa701`. At the time this report was finalized, the branch head was `4bf9cfd3224355d0c579625b41f116edffa2ba56`. All commits after the audited code head were documentation-only. No product source changed after the audit.
 
 ## Scope delivered in source
 
