@@ -1161,3 +1161,46 @@ fn instance_recover_requires_an_existing_registry_file() {
         0
     );
 }
+
+
+#[test]
+fn instance_recover_accepts_semantically_invalid_registry() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(initialized.status.success());
+
+    let registry_path = config.join("engcrate").join("instances.json");
+    let corrupt_bytes =
+        br#"{"registry_version":1,"active_instance_id":"123e4567-e89b-12d3-a456-426614174000","instances":[]}"#
+            .to_vec();
+    std::fs::write(&registry_path, &corrupt_bytes).unwrap();
+
+    let recovered = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["instance", "recover", vault.to_str().unwrap()],
+    );
+    assert!(
+        recovered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&recovered.stderr)
+    );
+    let backup_path = String::from_utf8_lossy(&recovered.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("Preserved corrupt registry: "))
+        .map(std::path::PathBuf::from)
+        .unwrap();
+    assert_eq!(std::fs::read(backup_path).unwrap(), corrupt_bytes);
+    let registry: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&registry_path).unwrap()).unwrap();
+    assert_eq!(registry["active_instance_id"], registry["instances"][0]["instance_id"]);
+}
