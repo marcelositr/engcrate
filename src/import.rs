@@ -1353,7 +1353,21 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
         {
             return Err("invalid or duplicate staged payload path; no recovery performed".into());
         }
-        let staged_path = stage.join(staged);
+    }
+
+    let mut installed = std::collections::HashSet::new();
+    for destination in &journal.installed {
+        if !destinations.contains(destination.as_str()) || !installed.insert(destination.as_str()) {
+            return Err("journal installed list contains an unknown or duplicate destination; no recovery performed".into());
+        }
+    }
+
+    // Only installed writes need their staged payload for safe rollback.
+    for write in &journal.writes {
+        if !installed.contains(write.destination.as_str()) {
+            continue;
+        }
+        let staged_path = stage.join(&write.staged);
         let metadata = fs::symlink_metadata(&staged_path)
             .map_err(|e| format!("{}: staged payload unavailable: {e}", staged_path.display()))?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
@@ -1361,13 +1375,6 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
                 "{}: staged payload must be a regular file; no recovery performed",
                 staged_path.display()
             ));
-        }
-    }
-
-    let mut installed = std::collections::HashSet::new();
-    for destination in &journal.installed {
-        if !destinations.contains(destination.as_str()) || !installed.insert(destination.as_str()) {
-            return Err("journal installed list contains an unknown or duplicate destination; no recovery performed".into());
         }
     }
 
@@ -1640,6 +1647,44 @@ mod tests {
             b"same bytes"
         );
         assert!(!stage.exists());
+    }
+
+    #[test]
+    fn recovery_ignores_missing_payload_for_uninstalled_write() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let stage = root.join(".engcrate/tmp/import-missing-uninstalled");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+
+        let journal = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import-missing-uninstalled".into(),
+            writes: vec![JournalWrite {
+                destination: "reference/not-installed.md".into(),
+                staged: "payload-missing".into(),
+            }],
+            installed: Vec::new(),
+        };
+        let journal_path = stage.join("journal.json");
+        fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+
+        recover_import(root, &journal_path).unwrap();
+
+        assert!(!stage.exists());
+        assert!(!root.join("reference/not-installed.md").exists());
     }
 
     #[test]
