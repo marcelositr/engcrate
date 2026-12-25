@@ -157,27 +157,6 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
 
     for item in &report.items {
         let source = source_root.join(&item.source);
-        let metadata = fs::symlink_metadata(&source).map_err(|error| {
-            format!(
-                "{}: cannot inspect source during export publication: {error}",
-                source.display()
-            )
-        })?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err(format!(
-                "{}: source changed after export planning; regular files only",
-                source.display()
-            ));
-        }
-        if metadata.len() != item.bytes {
-            return Err(format!(
-                "{}: source changed after export planning; expected {} bytes, found {}",
-                source.display(),
-                item.bytes,
-                metadata.len()
-            ));
-        }
-
         let target = staging.path().join(&item.destination);
         let target_parent = target
             .parent()
@@ -189,12 +168,13 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
             )
         })?;
 
-        let copied = fs::copy(&source, &target).map_err(|error| {
-            format!(
-                "{}: cannot copy file into export staging: {error}",
-                source.display()
-            )
-        })?;
+        let copied = copy_source_file_without_following_symlinks(&source, &target, item.bytes)
+            .map_err(|error| {
+                format!(
+                    "{}: cannot safely copy source into export staging: {error}",
+                    source.display()
+                )
+            })?;
         if copied != item.bytes {
             return Err(format!(
                 "{}: source changed during export copy; expected {} bytes, copied {}",
@@ -223,6 +203,47 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+
+/// Open the final source path without following a symlink, then copy from the
+/// opened handle. This closes the check-then-open race for file replacement.
+fn copy_source_file_without_following_symlinks(
+    source: &Path,
+    target: &Path,
+    expected_bytes: u64,
+) -> std::io::Result<u64> {
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+
+    let mut input = options.open(source)?;
+    let metadata = input.metadata()?;
+    if !metadata.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "source is not a regular file",
+        ));
+    }
+    if metadata.len() != expected_bytes {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!(
+                "source changed after export planning; expected {expected_bytes} bytes, found {}",
+                metadata.len()
+            ),
+        ));
+    }
+
+    let mut output = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(target)?;
+    std::io::copy(&mut input, &mut output)
 }
 
 fn resolve_destination(path: &Path) -> Result<PathBuf, String> {
@@ -661,6 +682,38 @@ mod tests {
 
         assert!(report.dry_run);
         assert!(fs::read_dir(destination).unwrap().next().is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_source_replaced_by_symlink_after_planning() {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let outside = temporary.path().join("outside-secret.txt");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::write(root.join("inbox/note.md"), b"original note").unwrap();
+        fs::write(&outside, b"external secret").unwrap();
+
+        let report = plan_export(&root, &destination).unwrap();
+        fs::remove_file(root.join("inbox/note.md")).unwrap();
+        symlink(&outside, root.join("inbox/note.md")).unwrap();
+
+        let error = publish_export(&report).unwrap_err();
+
+        assert!(error.contains("cannot safely copy source"));
+        assert_eq!(fs::read(&outside).unwrap(), b"external secret");
+        assert!(!destination.exists());
+        let staging_remains = fs::read_dir(temporary.path()).unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".engcrate-export-")
+        });
+        assert!(!staging_remains);
     }
 
     #[cfg(unix)]
