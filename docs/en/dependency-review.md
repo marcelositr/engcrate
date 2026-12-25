@@ -19,10 +19,11 @@ No new runtime dependency is introduced by Phase 5.
 ## tempfile source review
 
 The production CLI imports `tempfile::Builder` in `src/main.rs`. It creates:
-- a temporary Markdown file for the configured editor during interactive capture; and
-- a temporary directory beside the projects directory so a complete project tree can be published with a same-filesystem rename.
+- a temporary Markdown file for the configured editor during interactive capture;
+- a temporary directory beside the projects directory so a complete project tree can be published with a same-filesystem rename; and
+- a temporary directory beside the instance destination so the complete instance can be published with a same-filesystem rename.
 
-Both are runtime operations. The dependency therefore remains under `[dependencies]`. Existing atomic-write code and no-overwrite behavior remain separate controls; this review does not claim tempfile alone makes every filesystem operation atomic.
+All three are runtime operations. The dependency therefore remains under `[dependencies]`. Existing atomic-write code and no-overwrite behavior remain separate controls; this review does not claim tempfile alone makes every filesystem operation atomic.
 
 ## jsonschema footprint
 
@@ -63,7 +64,7 @@ Other reviewed expressions include permissive MIT/Apache combinations, Apache-2.
 
 ## Acceptance
 
-- [x] `tempfile` production use traced to two runtime flows; retain as production dependency.
+- [x] `tempfile` production use traced to three runtime flows; retain as production dependency.
 - [x] `jsonschema` runtime purpose and disabled default features documented.
 - [x] Cargo.lock committed and product package version aligned to `0.2.0-beta.1`.
 - [x] Linux normal/feature dependency trees inspected.
