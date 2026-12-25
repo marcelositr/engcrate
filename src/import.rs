@@ -114,9 +114,6 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
         .canonicalize()
         .map_err(|e| format!("{}: {e}", instance.display()))?;
     crate::load_marker(&root)?;
-    if apply {
-        crate::ensure_supported_content_format(&root)?;
-    }
     if source.starts_with(&root) || root.starts_with(&source) {
         return Err("import source and destination instance trees must not overlap".into());
     }
