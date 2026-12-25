@@ -317,16 +317,20 @@ mod tests {
             ]
         );
         assert_eq!(report.files, 7);
-        assert_eq!(
-            report.total_bytes,
-            b"readme".len()
-                + b"agents".len()
-                + b"capture".len()
-                + b"state".len()
-                + b"reference".len()
-                + b"archive".len()
-                + b"preserve these bytes".len()
-        );
+        let expected_bytes: u64 = [
+            b"readme".len(),
+            b"agents".len(),
+            b"capture".len(),
+            b"state".len(),
+            b"reference".len(),
+            b"archive".len(),
+            b"preserve these bytes".len(),
+        ]
+        .iter()
+        .map(|bytes| *bytes as u64)
+        .sum();
+
+        assert_eq!(report.total_bytes, expected_bytes);
         let attachment = report
             .items
             .iter()
