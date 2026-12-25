@@ -59,7 +59,7 @@ These are Marcelo's reported local results, not a CI run. GitHub Actions remains
 
 The executable size is the whole Engcrate binary; a Phase 2 baseline size was not captured in the supplied measurements, so no incremental size delta is claimed. Likewise, the clean build time is a single environment measurement, not a controlled comparative build-cost study.
 
-The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-compatible Rust crates and public-domain SQLite, bundled to guarantee FTS5 rather than relying on system SQLite compile options. The exact pin has been built on Linux. Windows/macOS proof for this exact dependency remains deferred to the pre-beta matrix by explicit project decision.
+The dependency choice is recorded in ADR 0007: exact `rusqlite 0.40.2`, MIT-compatible Rust crates and public-domain SQLite, bundled to guarantee FTS5 rather than relying on system SQLite compile options. The exact pin has been built on Linux. Windows/macOS proof for this exact dependency is deferred under ADR 0008 until after the owner approves real-world Linux use and later decides to make the repository public; it is not a gate for the current private Linux beta.
 
 ## Known limitations and risks
 
