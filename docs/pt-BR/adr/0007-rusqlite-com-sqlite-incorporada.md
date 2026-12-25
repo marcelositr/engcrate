@@ -1,6 +1,6 @@
 # ADR 0007: binding rusqlite com SQLite incorporada para o índice FTS5 derivado
 
-Estado: aceita para a implementação da Fase 3; dependência exata compilada no Linux; auditoria independente da Fase 3 posteriormente aprovada. Data: 23/12/2026.
+Estado: aprovada; Fase 3 auditada independentemente pelo Muçarelo e integrada à main pelo PR #5 (merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`). Dependência exata compilada no Linux. Data: 23/12/2026.
 
 ## Contexto
 
@@ -41,4 +41,4 @@ A Fase 3, portanto, não reutiliza o spike como código de produto nem trata sua
 
 Incorporar SQLite adiciona uma etapa de compilação C nativa e deve aumentar o tempo de build e o tamanho do executável em comparação ao binário anterior. Esses custos foram medidos no container Linux de Marcelo. O build Release limpo levou 582,784 segundos reais (975,971 segundos de CPU do usuário e 51,006 segundos de CPU do sistema). O executável resultante foi listado como 13 MB; size informou text 9.807.253, data 368.584 e bss 2.704 bytes (10.178.541 no total). O benchmark Release mais recente com 10 mil notas gerou o corpus em 199,40 ms, reconstruiu o índice em 1,50 s e mediu busca ponta a ponta p50 de 202,94 ms / p95 de 218,33 ms em nove invocações reais da CLI. Recall@10 foi 18/18 (1,000).
 
-Não foi capturado um executável de referência da Fase 2, portanto não se afirma delta incremental do tamanho do binário. O p95 com nove amostras é uma estimativa de amostra pequena. Ambiente completo, evidências e limitações estão no relatório da Fase 3. A dependência exata só foi compilada no Linux; prova Windows/macOS permanece adiada. O código portável continua obrigatório. A evidência da Fase 0 está no relatório da Fase 0, execução #23. A binding exata 0.40.2 ainda não foi provada em Windows/macOS; a matriz multiplataforma permanece requisito de uma etapa futura, após autorização.
+Não foi capturado um executável de referência da Fase 2, portanto não se afirma delta incremental do tamanho do binário. O p95 com nove amostras é uma estimativa de amostra pequena. Ambiente completo, evidências e limitações estão no relatório da Fase 3. A dependência exata só foi compilada no Linux. A prova Windows/macOS dessa versão está adiada conforme a ADR 0008, até depois de o responsável aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório; não é um gate pré-beta para o beta privado Linux atual. A evidência da Fase 0 está no relatório da Fase 0, execução #23. O código portável continua obrigatório, mas não há alegação de execução comprovada em Windows/macOS.
