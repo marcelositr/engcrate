@@ -14,7 +14,7 @@ Usar a versão exata rusqlite 0.40.2, que resolve para libsqlite3-sys 0.38.2 em 
 
 Essa linha suporta o MSRV Rust 1.88 do projeto. A linha mais nova 0.44 exige Rust 1.89; adotá-la alteraria silenciosamente o contrato de compatibilidade. Fixar a versão selecionada torna explícita a decisão de build; uma atualização posterior exige revisar MSRV, disponibilidade do FTS5, licenças e custos medidos de binário/build.
 
-O recurso bundled compila SQLite junto com a aplicação, em vez de depender de uma SQLite do sistema cuja opção de compilação FTS5 pode estar desabilitada ou cuja versão pode ser diferente. O script de build de libsqlite3-sys v0.40.2 passa explicitamente -DSQLITE_ENABLE_FTS5 ao compilador C. Os recursos padrão de rusqlite ficam desabilitados; somente o caminho SQLite incorporado é ativado.
+O recurso bundled compila SQLite junto com a aplicação, em vez de depender de uma SQLite do sistema cuja opção de compilação FTS5 pode estar desabilitada ou cuja versão pode ser diferente. O script de build de libsqlite3-sys 0.38.2, resolvido por rusqlite 0.40.2, passa explicitamente `-DSQLITE_ENABLE_FTS5` ao compilador C. Os recursos padrão de rusqlite ficam desabilitados; somente o caminho SQLite incorporado é ativado.
 
 ## Revisão da dependência e licença
 
