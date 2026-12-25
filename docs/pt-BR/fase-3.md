@@ -64,7 +64,7 @@ A escolha da dependência está registrada na ADR 0007: versão exata `rusqlite 
 ## Limitações e riscos conhecidos
 
 - O tokenizer FTS5 `unicode61 remove_diacritics 2` trata caixa e diacríticos comuns, mas não implementa stemming nem morfologia específica de idioma.
-- A atualização incremental usa timestamp de modificação e tamanho em bytes. Uma edição externa que preserve exatamente ambos pode escapar do detector leve; `index rebuild` força a varredura completa.
+- Na implementação da Fase 3, a atualização incremental usava timestamp de modificação e tamanho em bytes. Uma edição externa que preservasse exatamente ambos poderia escapar do detector leve daquela versão; `index rebuild` forçava a varredura completa.
 - Nove amostras não sustentam conclusões fortes sobre latência de cauda.
 - A evidência atual é somente Linux. A execução multiplataforma anterior do spike da Fase 0 não comprova a versão de produção `rusqlite 0.40.2` em Windows/macOS.
 - A CI continua pausada. Nenhum resultado de CI é alegado.
@@ -78,3 +78,8 @@ A implementação e os testes Linux reportados atendem aos critérios funcionais
 ## Decisão de plataformas vigente (2026-12-24)
 
 Este relatório histórico registra o cronograma de plataformas válido quando a fase foi concluída. A ADR 0008 substitui aquele cronograma: o beta privado atual é somente Linux. Windows e macOS continuam como alvos internos de longo prazo, e os requisitos de portabilidade permanecem obrigatórios, mas não existe promessa de suporte atual ou iminente aos usuários. A prova multiplataforma e os binários ficam adiados até o Marcelo aprovar o uso real no Linux e decidir posteriormente pela abertura pública do repositório. A matriz completa exige autorização explícita do dono.
+
+## Correção posterior da atualização da busca (2026-12-25)
+
+A limitação acima descreve a implementação auditada na Fase 3. Uma correção posterior alterou a varredura incremental: cada arquivo candidato Markdown gerenciado e legível é lido e recebe uma impressão digital em toda busca. Os metadados em cache são reaproveitados somente quando timestamp de modificação, tamanho em bytes e impressão digital do conteúdo coincidem. Portanto, uma edição externa que preserve timestamp e tamanho continua sendo detectada. `index rebuild` permanece disponível para reconstrução completa explícita, mas não é necessário nesse caso. A contrapartida é que arquivos inalterados ainda são lidos para verificar seu conteúdo, embora não sejam reanalisados nem gravados desnecessariamente no índice.
+
