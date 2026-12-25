@@ -812,7 +812,9 @@ mod tests {
         let error = ensure_source_metadata_unchanged(&before, &after).unwrap_err();
 
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
-        assert!(error.to_string().contains("source changed while being copied"));
+        assert!(error
+            .to_string()
+            .contains("source changed while being copied"));
     }
 
     #[test]
