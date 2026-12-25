@@ -72,4 +72,4 @@ Other reviewed expressions include permissive MIT/Apache combinations, Apache-2.
 - [x] Cargo metadata inventory generated: 115 packages, 0 missing license expressions.
 - [x] Selected direct/transitive license expressions and available license texts inspected.
 - [ ] `r-efi` upstream license-text/notice packaging confirmed before any non-Linux distribution.
-- [ ] Isolated clean Release build duration measured; current incremental/no-op duration is not a substitute.
+- [x] Isolated clean Release build measured after `cargo clean`: **6 min 05 s (365.177 s)**.
