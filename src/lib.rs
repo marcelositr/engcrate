@@ -9,10 +9,10 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub mod import;
 pub mod knowledge;
 pub mod mcp;
 pub mod search;
-pub mod import;
 
 pub const DOCUMENT_SCHEMA: &str = include_str!("../schemas/document.schema.json");
 pub const INSTANCE_SCHEMA: &str = include_str!("../schemas/instance.schema.json");
@@ -1673,8 +1673,9 @@ pub fn validate_instance_with_limits(
                 report.errors.extend(validate_document(&parsed, &path));
                 if let Some(expected_type) = expected_document_type(root, &path) {
                     let actual_type = parsed.metadata["type"].as_str();
-                    let specialized_record = matches!(actual_type, Some("runbook") | Some("postmortem"))
-                        && matches!(expected_type, "reference" | "project-note");
+                    let specialized_record =
+                        matches!(actual_type, Some("runbook") | Some("postmortem"))
+                            && matches!(expected_type, "reference" | "project-note");
                     if actual_type != Some(expected_type) && !specialized_record {
                         report.errors.push(format!(
                             "{}: document type does not match its location; expected '{}', correct the type or move the file",

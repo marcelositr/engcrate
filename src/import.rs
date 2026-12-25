@@ -1,176 +1,1088 @@
-use crate::{atomic_write, make_metadata, now_rfc3339, parse_frontmatter, render_document, slugify};
+use crate::{
+    atomic_write, make_metadata, now_rfc3339, parse_frontmatter, render_document, slugify,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashMap, fs, path::{Component, Path, PathBuf}};
-use uuid::Uuid;
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Component, Path, PathBuf},
+};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
+use uuid::Uuid;
 
-const MAX_ATTACHMENT:u64=10*1024*1024;
-const WARN_TOTAL:u64=100*1024*1024;
+const MAX_ATTACHMENT: u64 = 10 * 1024 * 1024;
+const WARN_TOTAL: u64 = 100 * 1024 * 1024;
 
-#[derive(Debug,Clone,Serialize,Deserialize)]
-pub struct ImportItem{pub source:String,pub destination:Option<String>,pub action:String,pub reason:Option<String>}
-#[derive(Debug,Clone,Serialize,Deserialize)]
-pub struct ImportReport{pub source:String,pub destination_instance:String,pub dry_run:bool,pub applied:bool,pub blocked:bool,pub imported:usize,pub converted:usize,pub excluded:usize,pub unresolved_links:usize,pub unknown_frontmatter:usize,pub attachment_bytes:u64,pub warnings:Vec<String>,pub items:Vec<ImportItem>}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportItem {
+    pub source: String,
+    pub destination: Option<String>,
+    pub action: String,
+    pub reason: Option<String>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportReport {
+    pub source: String,
+    pub destination_instance: String,
+    pub dry_run: bool,
+    pub applied: bool,
+    pub blocked: bool,
+    pub imported: usize,
+    pub converted: usize,
+    pub excluded: usize,
+    pub unresolved_links: usize,
+    pub unknown_frontmatter: usize,
+    pub attachment_bytes: u64,
+    pub warnings: Vec<String>,
+    pub items: Vec<ImportItem>,
+}
 #[derive(Clone)]
-struct Entry{relative:PathBuf,bytes:Vec<u8>,markdown:bool}
+struct Entry {
+    relative: PathBuf,
+    bytes: Vec<u8>,
+    markdown: bool,
+}
 #[derive(Clone)]
-struct WritePlan{source:String,target:PathBuf,bytes:Vec<u8>,action:String}
-#[derive(Serialize,Deserialize)]
-struct Journal{version:u8,stage_dir:String,writes:Vec<JournalWrite>,installed:Vec<String>}
-#[derive(Serialize,Deserialize)]
-struct JournalWrite{destination:String,staged:String}
-
-pub fn print_report(r:&ImportReport){
- println!("Import source: {}",r.source);println!("Destination: {}",r.destination_instance);
- println!("Mode: {}",if r.blocked{"blocked (no writes)"}else if r.dry_run{"dry-run (no writes)"}else if r.applied{"applied"}else{"not applied"});
- println!("Imported: {}  Converted: {}  Excluded: {}",r.imported,r.converted,r.excluded);
- println!("Unresolved links: {}  Unknown frontmatter: {}",r.unresolved_links,r.unknown_frontmatter);
- for w in &r.warnings{println!("warning: {w}")}
- for i in &r.items{if let Some(d)=&i.destination{println!("{}: {} -> {}",i.action,i.source,d)}else{println!("exclude: {} ({})",i.source,i.reason.as_deref().unwrap_or("unknown"))}}
+struct WritePlan {
+    source: String,
+    target: PathBuf,
+    bytes: Vec<u8>,
+    action: String,
+}
+#[derive(Serialize, Deserialize)]
+struct Journal {
+    version: u8,
+    stage_dir: String,
+    writes: Vec<JournalWrite>,
+    installed: Vec<String>,
+}
+#[derive(Serialize, Deserialize)]
+struct JournalWrite {
+    destination: String,
+    staged: String,
 }
 
-pub fn import_path(source:&Path,instance:&Path,apply:bool)->Result<ImportReport,String>{
- let source=source.canonicalize().map_err(|e|format!("{}: {e}",source.display()))?;
- if !source.is_dir(){return Err("import source must be a directory".into())}
- let root=instance.canonicalize().map_err(|e|format!("{}: {e}",instance.display()))?;
- crate::load_marker(&root)?;
- if source.starts_with(&root)||root.starts_with(&source){return Err("import source and destination instance trees must not overlap".into())}
- let pending=root.join(".engcrate/tmp");
- if let Ok(meta)=fs::symlink_metadata(&pending){if meta.file_type().is_symlink()||!meta.is_dir(){return Err(format!("{}: import staging path is not a regular directory",pending.display()))}for entry in fs::read_dir(&pending).map_err(|e|e.to_string())?{let entry=entry.map_err(|e|e.to_string())?;let journal=entry.path().join("journal.json");if let Ok(m)=fs::symlink_metadata(&journal){if m.is_file()&&!m.file_type().is_symlink(){return Err(format!("unfinished import transaction found at {}; run engcrate import recover <JOURNAL> before starting another import",journal.display()))}}}}
- let mut r=ImportReport{source:source.display().to_string(),destination_instance:root.display().to_string(),dry_run:!apply,applied:false,blocked:false,imported:0,converted:0,excluded:0,unresolved_links:0,unknown_frontmatter:0,attachment_bytes:0,warnings:Vec::new(),items:Vec::new()};
- let mut entries=Vec::new();scan(&source,&source,&mut entries,&mut r)?;
- let mut targets=HashMap::new();let mut attachment_targets=HashMap::new();let mut writes=Vec::new();let mut counts:HashMap<String,usize>=HashMap::new();
- for e in entries.iter().filter(|e|!e.markdown){if e.bytes.len() as u64<=MAX_ATTACHMENT{if let Some((_,ext))=sniff(&e.bytes){if let Ok(name)=safe_name(&e.relative,Some(ext)){attachment_targets.insert(e.relative.clone(),PathBuf::from("attachments").join(name));}}}}
- for e in entries.iter().filter(|e|e.markdown){if let Ok(text)=String::from_utf8(e.bytes.clone()){if let Ok((meta,_,_))=split_doc(&text,&e.relative){let project=meta.get("project").and_then(Value::as_str).map(slugify).filter(|s|!s.is_empty()).or_else(||project_from_path(&e.relative));let kind=classify(&e.relative,&meta,project.is_some());if let Ok(target)=destination(&e.relative,&kind,project.as_deref()){targets.insert(e.relative.clone(),target);}}}}
- for e in entries.iter().filter(|e|e.markdown){
-  let text=match String::from_utf8(e.bytes.clone()){Ok(s)=>s,Err(_)=>{exclude(&mut r,&e.relative,"Markdown is not valid UTF-8");continue}};
-  let (meta,body,raw)=match split_doc(&text,&e.relative){Ok(v)=>v,Err(err)=>{exclude(&mut r,&e.relative,&err);continue}};
-  if meta.get("schema_version").and_then(Value::as_u64).map(|v|v>1).unwrap_or(false){exclude(&mut r,&e.relative,"future Engcrate content schema version; refusing to downgrade or reinterpret");continue}
-  let declared_type=meta.get("type").or_else(||meta.get("kind")).and_then(Value::as_str).unwrap_or("");
-  let supported_type=["capture","project-state","decision","project-note","reference","map","runbook","postmortem"].contains(&declared_type);
-  let mut unknown:Vec<String>=meta.as_object().map(|o|o.keys().filter(|k|!["schema_version","type","title","created_at","updated_at","id","project","tags","source","status","kind"].contains(&k.as_str())).cloned().collect()).unwrap_or_default();
-  if !declared_type.is_empty()&&!supported_type{unknown.push(format!("unsupported type value: {declared_type}"));r.warnings.push(format!("{}: unsupported source type '{declared_type}' preserved in original frontmatter; imported as reference",e.relative.display()));}
-  if !unknown.is_empty(){r.unknown_frontmatter+=1;r.warnings.push(format!("{}: preserved unknown frontmatter fields: {}",e.relative.display(),unknown.join(", ")))}
-  let project=meta.get("project").and_then(Value::as_str).map(slugify).filter(|s|!s.is_empty()).or_else(||project_from_path(&e.relative));
-  if (declared_type=="decision"||e.relative.components().any(|c|c.as_os_str()=="decisions"))&&project.is_none(){exclude(&mut r,&e.relative,"decision has no project identity; refusing to downgrade it to a generic reference");continue}
-  if declared_type=="project-state"&&project.is_none(){exclude(&mut r,&e.relative,"project state has no project identity");continue}
-  let kind=classify(&e.relative,&meta,project.is_some());
-  let target=destination(&e.relative,&kind,project.as_deref())?;
-  let mut all_link_targets=targets.clone();all_link_targets.extend(attachment_targets.iter().map(|(source,target)|(source.clone(),target.clone())));
-  let (attachments_rewritten,unresolved_markdown)=rewrite_attachment_links(&body,&e.relative,&target,&all_link_targets);
-  r.unresolved_links+=unresolved_markdown;
-  if unresolved_markdown>0{r.warnings.push(format!("{}: {unresolved_markdown} relative Markdown link(s) unresolved and preserved",e.relative.display()))}
-  let (converted,unresolved)=wikilinks(&attachments_rewritten,&e.relative,&entries,&targets);
-  r.unresolved_links+=unresolved;
-  if unresolved>0{r.warnings.push(format!("{}: {unresolved} unresolved/ambiguous wikilinks preserved",e.relative.display()))}
-  let body=if unknown.is_empty(){converted.clone()}else{format!("{}\n\n> Original frontmatter preserved verbatim:\n>\n{}",converted,raw.lines().map(|l|format!("> {l}")).collect::<Vec<_>>().join("\n"))};
-  let title=meta.get("title").and_then(Value::as_str).filter(|s|!s.trim().is_empty()).map(str::to_string).or_else(||body.lines().find(|l|l.starts_with("# ")).map(|l|l[2..].trim().into())).unwrap_or_else(||e.relative.file_stem().and_then(|s|s.to_str()).unwrap_or("Imported note").replace('-'," ").replace('_'," "));
-  let now=now_rfc3339()?;
-  let status=if kind=="decision"{Some(meta.get("status").and_then(Value::as_str).filter(|s|["proposed","accepted","superseded","rejected"].contains(s)).unwrap_or("proposed"))}else{meta.get("status").and_then(Value::as_str)};
-  let mut normalized=make_metadata(&kind,&title,project.as_deref(),status,None,&now);
-  for key in ["created_at","updated_at"]{if let Some(value)=meta.get(key).and_then(Value::as_str){if OffsetDateTime::parse(value,&Rfc3339).is_ok(){normalized[key]=json!(value)}else{r.warnings.push(format!("{}: invalid {key} replaced with import timestamp",e.relative.display()))}}}
-  if let Some(s)=meta.get("source").and_then(Value::as_str){normalized["source"]=json!(s)}
-  if let Some(id)=meta.get("id").and_then(Value::as_str){if Uuid::parse_str(id).is_ok(){normalized["id"]=json!(id)}}
-  if let Some(tags)=meta.get("tags").and_then(Value::as_array){let mut values=Vec::<String>::new();for tag in tags.iter().filter_map(Value::as_str){let tag=slugify(tag);if !tag.is_empty()&&!values.contains(&tag){values.push(tag)}}if !values.is_empty(){normalized["tags"]=json!(values)}}
-  let rendered=render_document(&normalized,&body)?;
-  let parsed=parse_frontmatter(&rendered,&target)?;
-  let errors=crate::validate_document(&parsed,&target);
-  if !errors.is_empty(){exclude(&mut r,&e.relative,&format!("normalized frontmatter invalid: {}",errors.join("; ")));continue}
-  targets.insert(e.relative.clone(),target.clone());
-  *counts.entry(target.to_string_lossy().into_owned()).or_default()+=1;
-  writes.push(WritePlan{source:e.relative.display().to_string(),target,bytes:rendered.into_bytes(),action:if converted!=body{"convert".into()}else{"import".into()}});
- }
- for e in entries.iter().filter(|e|!e.markdown){
-  if e.bytes.len() as u64>MAX_ATTACHMENT{exclude(&mut r,&e.relative,"attachment exceeds 10 MiB");continue}
-  if let Some((kind,ext))=sniff(&e.bytes){
-   let old=e.relative.extension().and_then(|s|s.to_str()).unwrap_or("").to_ascii_lowercase();
-   if old!=ext{r.warnings.push(format!("{}: extension mismatch; detected {kind}, stored as .{ext}",e.relative.display()))}
-   let target=attachment_targets.get(&e.relative).cloned().unwrap_or(PathBuf::from("attachments").join(safe_name(&e.relative,Some(ext))?));
-   *counts.entry(target.to_string_lossy().into_owned()).or_default()+=1;
-   r.attachment_bytes+=e.bytes.len() as u64;
-   writes.push(WritePlan{source:e.relative.display().to_string(),target,bytes:e.bytes.clone(),action:"import-attachment".into()});
-  }else{exclude(&mut r,&e.relative,"not an allowed JPEG, PNG, GIF, WebP, PDF or UTF-8 plain-text attachment")}
- }
- let existing_attachment_bytes=attachment_tree_bytes(&root.join("attachments"))?;
- r.attachment_bytes=r.attachment_bytes.saturating_add(existing_attachment_bytes);
- if r.attachment_bytes>WARN_TOTAL{r.warnings.push(format!("projected stored attachments total {} bytes exceeds 100 MiB; warning only",r.attachment_bytes))}
- let planned_states:Vec<String>=writes.iter().filter_map(|w|{let p=w.target.strip_prefix("projects").ok()?;let mut c=p.components();let slug=c.next()?.as_os_str().to_str()?.to_string();if w.target.file_name().and_then(|n|n.to_str())==Some("state.md"){Some(slug)}else{None}}).collect();
- let mut keep=Vec::new();
- for w in writes.drain(..){let parts:Vec<_>=w.target.components().filter_map(|c|match c{Component::Normal(v)=>v.to_str(),_=>None}).collect();if parts.first()==Some(&"projects")&&parts.len()>1{let slug=parts[1];let state_path=root.join("projects").join(slug).join("state.md");let state_exists=fs::symlink_metadata(&state_path).map(|m|m.is_file()&&!m.file_type().is_symlink()).unwrap_or(false)||planned_states.iter().any(|p|p==slug);if !state_exists{exclude(&mut r,Path::new(&w.source),"project note/decision has no corresponding state.md in the source plan or destination instance");continue}}keep.push(w)}
- writes=keep;
- counts.clear();for w in &writes{*counts.entry(w.target.to_string_lossy().into_owned()).or_default()+=1;}
- let collisions:Vec<_>=counts.iter().filter(|(_,n)|**n>1).map(|(p,_)|p.clone()).collect();
- for p in &collisions{r.warnings.push(format!("destination collision: {p}"))}
- let existing:Vec<_>=writes.iter().filter(|w|root.join(&w.target).exists()||fs::symlink_metadata(root.join(&w.target)).is_ok()).map(|w|w.target.display().to_string()).collect();
- for p in &existing{r.warnings.push(format!("destination exists; never overwritten: {p}"))}
- let unsafe_paths:Vec<_>=writes.iter().filter_map(|w|check_path(&root,&w.target).err().map(|e|format!("{}: {e}",w.target.display()))).collect();
- for p in &unsafe_paths{r.warnings.push(format!("unsafe destination path; application blocked: {p}"))}
- if !collisions.is_empty()||!existing.is_empty()||!unsafe_paths.is_empty(){r.blocked=true;for w in &writes{r.items.push(ImportItem{source:w.source.clone(),destination:Some(w.target.display().to_string()),action:"blocked".into(),reason:Some("resolve collision explicitly".into())})}r.excluded+=writes.len();return Ok(r)}
- for w in &writes{if w.action=="convert"{r.converted+=1}else{r.imported+=1}r.items.push(ImportItem{source:w.source.clone(),destination:Some(w.target.display().to_string()),action:w.action.clone(),reason:None})}
- if apply{apply_transaction(&root,&writes)?;r.applied=true;r.warnings.push("transaction completed; source was not modified".into())}
- Ok(r)
+pub fn print_report(r: &ImportReport) {
+    println!("Import source: {}", r.source);
+    println!("Destination: {}", r.destination_instance);
+    println!(
+        "Mode: {}",
+        if r.blocked {
+            "blocked (no writes)"
+        } else if r.dry_run {
+            "dry-run (no writes)"
+        } else if r.applied {
+            "applied"
+        } else {
+            "not applied"
+        }
+    );
+    println!(
+        "Imported: {}  Converted: {}  Excluded: {}",
+        r.imported, r.converted, r.excluded
+    );
+    println!(
+        "Unresolved links: {}  Unknown frontmatter: {}",
+        r.unresolved_links, r.unknown_frontmatter
+    );
+    for w in &r.warnings {
+        println!("warning: {w}")
+    }
+    for i in &r.items {
+        if let Some(d) = &i.destination {
+            println!("{}: {} -> {}", i.action, i.source, d)
+        } else {
+            println!(
+                "exclude: {} ({})",
+                i.source,
+                i.reason.as_deref().unwrap_or("unknown")
+            )
+        }
+    }
 }
 
-fn scan(root:&Path,dir:&Path,out:&mut Vec<Entry>,r:&mut ImportReport)->Result<(),String>{
- let mut children=fs::read_dir(dir).map_err(|e|format!("{}: {e}",dir.display()))?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;children.sort_by_key(|e|e.file_name());
- for child in children{let path=child.path();let rel=path.strip_prefix(root).map_err(|_|"source path escaped root")?.to_path_buf();let name=child.file_name();if name==".obsidian"||name==".git"{continue}
- let m=fs::symlink_metadata(&path).map_err(|e|e.to_string())?;if m.file_type().is_symlink(){exclude(r,&rel,"symbolic link not followed");continue}
- if m.is_dir(){scan(root,&path,out,r)?}else if m.is_file(){let md=path.extension().and_then(|s|s.to_str()).map(|s|s.eq_ignore_ascii_case("md")||s.eq_ignore_ascii_case("markdown")).unwrap_or(false);let max=if md{u64::MAX}else{MAX_ATTACHMENT+1};if m.len()>max{exclude(r,&rel,"file exceeds import read limit");continue}let b=fs::read(&path).map_err(|e|format!("{}: {e}",path.display()))?;if !md&&b.len() as u64>max{exclude(r,&rel,"attachment grew beyond import read limit");continue}out.push(Entry{relative:rel,bytes:b,markdown:md})}}
- Ok(())
+pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<ImportReport, String> {
+    let source = source
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", source.display()))?;
+    if !source.is_dir() {
+        return Err("import source must be a directory".into());
+    }
+    let root = instance
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", instance.display()))?;
+    crate::load_marker(&root)?;
+    if source.starts_with(&root) || root.starts_with(&source) {
+        return Err("import source and destination instance trees must not overlap".into());
+    }
+    let pending = root.join(".engcrate/tmp");
+    if let Ok(meta) = fs::symlink_metadata(&pending) {
+        if meta.file_type().is_symlink() || !meta.is_dir() {
+            return Err(format!(
+                "{}: import staging path is not a regular directory",
+                pending.display()
+            ));
+        }
+        for entry in fs::read_dir(&pending).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let journal = entry.path().join("journal.json");
+            if let Ok(m) = fs::symlink_metadata(&journal) {
+                if m.is_file() && !m.file_type().is_symlink() {
+                    return Err(format!("unfinished import transaction found at {}; run engcrate import recover <JOURNAL> before starting another import",journal.display()));
+                }
+            }
+        }
+    }
+    let mut r = ImportReport {
+        source: source.display().to_string(),
+        destination_instance: root.display().to_string(),
+        dry_run: !apply,
+        applied: false,
+        blocked: false,
+        imported: 0,
+        converted: 0,
+        excluded: 0,
+        unresolved_links: 0,
+        unknown_frontmatter: 0,
+        attachment_bytes: 0,
+        warnings: Vec::new(),
+        items: Vec::new(),
+    };
+    let mut entries = Vec::new();
+    scan(&source, &source, &mut entries, &mut r)?;
+    let mut targets = HashMap::new();
+    let mut attachment_targets = HashMap::new();
+    let mut writes = Vec::new();
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for e in entries.iter().filter(|e| !e.markdown) {
+        if e.bytes.len() as u64 <= MAX_ATTACHMENT {
+            if let Some((_, ext)) = sniff(&e.bytes) {
+                if let Ok(name) = safe_name(&e.relative, Some(ext)) {
+                    attachment_targets
+                        .insert(e.relative.clone(), PathBuf::from("attachments").join(name));
+                }
+            }
+        }
+    }
+    for e in entries.iter().filter(|e| e.markdown) {
+        if let Ok(text) = String::from_utf8(e.bytes.clone()) {
+            if let Ok((meta, _, _)) = split_doc(&text, &e.relative) {
+                let project = meta
+                    .get("project")
+                    .and_then(Value::as_str)
+                    .map(slugify)
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| project_from_path(&e.relative));
+                let kind = classify(&e.relative, &meta, project.is_some());
+                if let Ok(target) = destination(&e.relative, &kind, project.as_deref()) {
+                    targets.insert(e.relative.clone(), target);
+                }
+            }
+        }
+    }
+    for e in entries.iter().filter(|e| e.markdown) {
+        let text = match String::from_utf8(e.bytes.clone()) {
+            Ok(s) => s,
+            Err(_) => {
+                exclude(&mut r, &e.relative, "Markdown is not valid UTF-8");
+                continue;
+            }
+        };
+        let (meta, body, raw) = match split_doc(&text, &e.relative) {
+            Ok(v) => v,
+            Err(err) => {
+                exclude(&mut r, &e.relative, &err);
+                continue;
+            }
+        };
+        if meta
+            .get("schema_version")
+            .and_then(Value::as_u64)
+            .map(|v| v > 1)
+            .unwrap_or(false)
+        {
+            exclude(
+                &mut r,
+                &e.relative,
+                "future Engcrate content schema version; refusing to downgrade or reinterpret",
+            );
+            continue;
+        }
+        let declared_type = meta
+            .get("type")
+            .or_else(|| meta.get("kind"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let supported_type = [
+            "capture",
+            "project-state",
+            "decision",
+            "project-note",
+            "reference",
+            "map",
+            "runbook",
+            "postmortem",
+        ]
+        .contains(&declared_type);
+        let mut unknown: Vec<String> = meta
+            .as_object()
+            .map(|o| {
+                o.keys()
+                    .filter(|k| {
+                        ![
+                            "schema_version",
+                            "type",
+                            "title",
+                            "created_at",
+                            "updated_at",
+                            "id",
+                            "project",
+                            "tags",
+                            "source",
+                            "status",
+                            "kind",
+                        ]
+                        .contains(&k.as_str())
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !declared_type.is_empty() && !supported_type {
+            unknown.push(format!("unsupported type value: {declared_type}"));
+            r.warnings.push(format!("{}: unsupported source type '{declared_type}' preserved in original frontmatter; imported as reference",e.relative.display()));
+        }
+        if !unknown.is_empty() {
+            r.unknown_frontmatter += 1;
+            r.warnings.push(format!(
+                "{}: preserved unknown frontmatter fields: {}",
+                e.relative.display(),
+                unknown.join(", ")
+            ))
+        }
+        let project = meta
+            .get("project")
+            .and_then(Value::as_str)
+            .map(slugify)
+            .filter(|s| !s.is_empty())
+            .or_else(|| project_from_path(&e.relative));
+        if (declared_type == "decision"
+            || e.relative
+                .components()
+                .any(|c| c.as_os_str() == "decisions"))
+            && project.is_none()
+        {
+            exclude(
+                &mut r,
+                &e.relative,
+                "decision has no project identity; refusing to downgrade it to a generic reference",
+            );
+            continue;
+        }
+        if declared_type == "project-state" && project.is_none() {
+            exclude(&mut r, &e.relative, "project state has no project identity");
+            continue;
+        }
+        let kind = classify(&e.relative, &meta, project.is_some());
+        let target = destination(&e.relative, &kind, project.as_deref())?;
+        let mut all_link_targets = targets.clone();
+        all_link_targets.extend(
+            attachment_targets
+                .iter()
+                .map(|(source, target)| (source.clone(), target.clone())),
+        );
+        let (attachments_rewritten, unresolved_markdown) =
+            rewrite_attachment_links(&body, &e.relative, &target, &all_link_targets);
+        r.unresolved_links += unresolved_markdown;
+        if unresolved_markdown > 0 {
+            r.warnings.push(format!(
+                "{}: {unresolved_markdown} relative Markdown link(s) unresolved and preserved",
+                e.relative.display()
+            ))
+        }
+        let (converted, unresolved) =
+            wikilinks(&attachments_rewritten, &e.relative, &entries, &targets);
+        r.unresolved_links += unresolved;
+        if unresolved > 0 {
+            r.warnings.push(format!(
+                "{}: {unresolved} unresolved/ambiguous wikilinks preserved",
+                e.relative.display()
+            ))
+        }
+        let body = if unknown.is_empty() {
+            converted.clone()
+        } else {
+            format!(
+                "{}\n\n> Original frontmatter preserved verbatim:\n>\n{}",
+                converted,
+                raw.lines()
+                    .map(|l| format!("> {l}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            )
+        };
+        let title = meta
+            .get("title")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| {
+                body.lines()
+                    .find(|l| l.starts_with("# "))
+                    .map(|l| l[2..].trim().into())
+            })
+            .unwrap_or_else(|| {
+                e.relative
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Imported note")
+                    .replace('-', " ")
+                    .replace('_', " ")
+            });
+        let now = now_rfc3339()?;
+        let status = if kind == "decision" {
+            Some(
+                meta.get("status")
+                    .and_then(Value::as_str)
+                    .filter(|s| ["proposed", "accepted", "superseded", "rejected"].contains(s))
+                    .unwrap_or("proposed"),
+            )
+        } else {
+            meta.get("status").and_then(Value::as_str)
+        };
+        let mut normalized = make_metadata(&kind, &title, project.as_deref(), status, None, &now);
+        for key in ["created_at", "updated_at"] {
+            if let Some(value) = meta.get(key).and_then(Value::as_str) {
+                if OffsetDateTime::parse(value, &Rfc3339).is_ok() {
+                    normalized[key] = json!(value)
+                } else {
+                    r.warnings.push(format!(
+                        "{}: invalid {key} replaced with import timestamp",
+                        e.relative.display()
+                    ))
+                }
+            }
+        }
+        if let Some(s) = meta.get("source").and_then(Value::as_str) {
+            normalized["source"] = json!(s)
+        }
+        if let Some(id) = meta.get("id").and_then(Value::as_str) {
+            if Uuid::parse_str(id).is_ok() {
+                normalized["id"] = json!(id)
+            }
+        }
+        if let Some(tags) = meta.get("tags").and_then(Value::as_array) {
+            let mut values = Vec::<String>::new();
+            for tag in tags.iter().filter_map(Value::as_str) {
+                let tag = slugify(tag);
+                if !tag.is_empty() && !values.contains(&tag) {
+                    values.push(tag)
+                }
+            }
+            if !values.is_empty() {
+                normalized["tags"] = json!(values)
+            }
+        }
+        let rendered = render_document(&normalized, &body)?;
+        let parsed = parse_frontmatter(&rendered, &target)?;
+        let errors = crate::validate_document(&parsed, &target);
+        if !errors.is_empty() {
+            exclude(
+                &mut r,
+                &e.relative,
+                &format!("normalized frontmatter invalid: {}", errors.join("; ")),
+            );
+            continue;
+        }
+        targets.insert(e.relative.clone(), target.clone());
+        *counts
+            .entry(target.to_string_lossy().into_owned())
+            .or_default() += 1;
+        writes.push(WritePlan {
+            source: e.relative.display().to_string(),
+            target,
+            bytes: rendered.into_bytes(),
+            action: if converted != body {
+                "convert".into()
+            } else {
+                "import".into()
+            },
+        });
+    }
+    for e in entries.iter().filter(|e| !e.markdown) {
+        if e.bytes.len() as u64 > MAX_ATTACHMENT {
+            exclude(&mut r, &e.relative, "attachment exceeds 10 MiB");
+            continue;
+        }
+        if let Some((kind, ext)) = sniff(&e.bytes) {
+            let old = e
+                .relative
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if old != ext {
+                r.warnings.push(format!(
+                    "{}: extension mismatch; detected {kind}, stored as .{ext}",
+                    e.relative.display()
+                ))
+            }
+            let target = attachment_targets
+                .get(&e.relative)
+                .cloned()
+                .unwrap_or(PathBuf::from("attachments").join(safe_name(&e.relative, Some(ext))?));
+            *counts
+                .entry(target.to_string_lossy().into_owned())
+                .or_default() += 1;
+            r.attachment_bytes += e.bytes.len() as u64;
+            writes.push(WritePlan {
+                source: e.relative.display().to_string(),
+                target,
+                bytes: e.bytes.clone(),
+                action: "import-attachment".into(),
+            });
+        } else {
+            exclude(
+                &mut r,
+                &e.relative,
+                "not an allowed JPEG, PNG, GIF, WebP, PDF or UTF-8 plain-text attachment",
+            )
+        }
+    }
+    let existing_attachment_bytes = attachment_tree_bytes(&root.join("attachments"))?;
+    r.attachment_bytes = r.attachment_bytes.saturating_add(existing_attachment_bytes);
+    if r.attachment_bytes > WARN_TOTAL {
+        r.warnings.push(format!(
+            "projected stored attachments total {} bytes exceeds 100 MiB; warning only",
+            r.attachment_bytes
+        ))
+    }
+    let planned_states: Vec<String> = writes
+        .iter()
+        .filter_map(|w| {
+            let p = w.target.strip_prefix("projects").ok()?;
+            let mut c = p.components();
+            let slug = c.next()?.as_os_str().to_str()?.to_string();
+            if w.target.file_name().and_then(|n| n.to_str()) == Some("state.md") {
+                Some(slug)
+            } else {
+                None
+            }
+        })
+        .collect();
+    let mut keep = Vec::new();
+    for w in writes.drain(..) {
+        let parts: Vec<_> = w
+            .target
+            .components()
+            .filter_map(|c| match c {
+                Component::Normal(v) => v.to_str(),
+                _ => None,
+            })
+            .collect();
+        if parts.first() == Some(&"projects") && parts.len() > 1 {
+            let slug = parts[1];
+            let state_path = root.join("projects").join(slug).join("state.md");
+            let state_exists = fs::symlink_metadata(&state_path)
+                .map(|m| m.is_file() && !m.file_type().is_symlink())
+                .unwrap_or(false)
+                || planned_states.iter().any(|p| p == slug);
+            if !state_exists {
+                exclude(&mut r,Path::new(&w.source),"project note/decision has no corresponding state.md in the source plan or destination instance");
+                continue;
+            }
+        }
+        keep.push(w)
+    }
+    writes = keep;
+    counts.clear();
+    for w in &writes {
+        *counts
+            .entry(w.target.to_string_lossy().into_owned())
+            .or_default() += 1;
+    }
+    let collisions: Vec<_> = counts
+        .iter()
+        .filter(|(_, n)| **n > 1)
+        .map(|(p, _)| p.clone())
+        .collect();
+    for p in &collisions {
+        r.warnings.push(format!("destination collision: {p}"))
+    }
+    let existing: Vec<_> = writes
+        .iter()
+        .filter(|w| {
+            root.join(&w.target).exists() || fs::symlink_metadata(root.join(&w.target)).is_ok()
+        })
+        .map(|w| w.target.display().to_string())
+        .collect();
+    for p in &existing {
+        r.warnings
+            .push(format!("destination exists; never overwritten: {p}"))
+    }
+    let unsafe_paths: Vec<_> = writes
+        .iter()
+        .filter_map(|w| {
+            check_path(&root, &w.target)
+                .err()
+                .map(|e| format!("{}: {e}", w.target.display()))
+        })
+        .collect();
+    for p in &unsafe_paths {
+        r.warnings
+            .push(format!("unsafe destination path; application blocked: {p}"))
+    }
+    if !collisions.is_empty() || !existing.is_empty() || !unsafe_paths.is_empty() {
+        r.blocked = true;
+        for w in &writes {
+            r.items.push(ImportItem {
+                source: w.source.clone(),
+                destination: Some(w.target.display().to_string()),
+                action: "blocked".into(),
+                reason: Some("resolve collision explicitly".into()),
+            })
+        }
+        r.excluded += writes.len();
+        return Ok(r);
+    }
+    for w in &writes {
+        if w.action == "convert" {
+            r.converted += 1
+        } else {
+            r.imported += 1
+        }
+        r.items.push(ImportItem {
+            source: w.source.clone(),
+            destination: Some(w.target.display().to_string()),
+            action: w.action.clone(),
+            reason: None,
+        })
+    }
+    if apply {
+        apply_transaction(&root, &writes)?;
+        r.applied = true;
+        r.warnings
+            .push("transaction completed; source was not modified".into())
+    }
+    Ok(r)
 }
-fn exclude(r:&mut ImportReport,p:&Path,reason:&str){r.excluded+=1;r.items.push(ImportItem{source:p.display().to_string(),destination:None,action:"exclude".into(),reason:Some(reason.into())})}
-fn split_doc(s:&str,p:&Path)->Result<(Value,String,String),String>{if !s.starts_with("---\n")&&!s.starts_with("---\r\n"){return Ok((json!({}),s.into(),String::new()))}let parsed=parse_frontmatter(s,p)?;let first=s.find('\n').ok_or("frontmatter missing")?;let mut cursor=first+1;let mut end=None;while cursor<=s.len(){let line_end=s[cursor..].find('\n').map(|i|cursor+i).unwrap_or(s.len());let line=s[cursor..line_end].trim_end_matches('\r');if line=="---"{end=Some(cursor);break}if line_end==s.len(){break}cursor=line_end+1}let end=end.ok_or("frontmatter closing delimiter missing")?;Ok((parsed.metadata,parsed.body,s[first+1..end].into()))}
-fn project_from_path(p:&Path)->Option<String>{let v:Vec<_>=p.components().filter_map(|c|match c{Component::Normal(x)=>x.to_str(),_=>None}).collect();if v.first()==Some(&"projects")&&v.len()>1{let s=slugify(v[1]);if !s.is_empty(){return Some(s)}}None}
-fn classify(p:&Path,m:&Value,project:bool)->String{let v:Vec<_>=p.components().filter_map(|c|match c{Component::Normal(x)=>x.to_str(),_=>None}).collect();let declared=m.get("type").or_else(||m.get("kind")).and_then(Value::as_str).unwrap_or("");let kind=if declared=="capture"||v.first()==Some(&"inbox"){"capture"}else if (declared=="project-state"||v.last()==Some(&"state.md"))&&project{"project-state"}else if (declared=="decision"||v.iter().any(|x|*x=="decisions"))&&project{"decision"}else if ["map","runbook","postmortem"].contains(&declared){declared}else if project{"project-note"}else{"reference"};kind.to_string()}
-fn safe_name(p:&Path,ext:Option<&str>)->Result<PathBuf,String>{let v:Vec<_>=p.components().filter_map(|c|match c{Component::Normal(x)=>x.to_str(),_=>None}).collect();if v.is_empty(){return Err("empty source path".into())}let mut out=PathBuf::new();for(i,x)in v.iter().enumerate(){if i+1==v.len(){let stem=Path::new(x).file_stem().and_then(|s|s.to_str()).unwrap_or("imported");let slug=if slugify(stem).is_empty(){"imported".into()}else{slugify(stem)};let e=ext.or_else(||Path::new(x).extension().and_then(|s|s.to_str())).unwrap_or("dat").to_ascii_lowercase();out.push(format!("{slug}.{e}"))}else{let slug=slugify(x);if !slug.is_empty(){out.push(slug)}}}Ok(out)}
-fn destination(p:&Path,k:&str,project:Option<&str>)->Result<PathBuf,String>{let name=safe_name(p,Some("md"))?;let file=name.file_name().ok_or("filename missing")?;Ok(match k{"capture"=>PathBuf::from("inbox").join(file),"project-state"=>PathBuf::from("projects").join(project.ok_or("state project missing")?).join("state.md"),"decision"=>PathBuf::from("projects").join(project.ok_or("decision project missing")?).join("decisions").join(file),"project-note"|"runbook"|"postmortem" if project.is_some()=>{let slug=project.unwrap();let base=PathBuf::from("projects").join(slug);let relative=p.strip_prefix(base.join("notes")).or_else(|_|p.strip_prefix(&base)).unwrap_or(p);PathBuf::from("projects").join(slug).join("notes").join(safe_name(relative,Some("md"))?)}, "map"=>PathBuf::from("reference/maps").join(file),_=>PathBuf::from("reference").join(name)})}
-fn wikilinks(body:&str,current:&Path,entries:&[Entry],targets:&HashMap<PathBuf,PathBuf>)->(String,usize){let mut out=String::new();let mut at=0;let mut unresolved=0;while let Some(i)=body[at..].find("[["){let start=at+i;out.push_str(&body[at..start]);let Some(j)=body[start+2..].find("]]")else{out.push_str(&body[start..]);return(out,unresolved)};let end=start+2+j;if start>0&&body[..start].ends_with('!'){unresolved+=1;out.push_str(&body[start..end+2]);at=end+2;continue}let mut alias=body[start+2..end].splitn(2,'|');let raw=alias.next().unwrap_or("").trim();let label=alias.next().map(str::trim);let mut frag=raw.splitn(2,'#');let name=frag.next().unwrap_or("").trim();let heading=frag.next();let found=resolve(name,current,entries,targets);if let(Some(dest),Some(current_dest))=(found,targets.get(current)){let mut link=relative_link(current_dest,&dest);if let Some(h)=heading{link.push('#');link.push_str(&slugify(h))}out.push('[');out.push_str(label.unwrap_or_else(||dest.file_stem().and_then(|s|s.to_str()).unwrap_or("note")));out.push_str("](");out.push_str(&link);out.push(')')}else{unresolved+=1;out.push_str(&body[start..end+2])}at=end+2}out.push_str(&body[at..]);(out,unresolved)}
-fn resolve(n:&str,current:&Path,entries:&[Entry],targets:&HashMap<PathBuf,PathBuf>)->Option<PathBuf>{let mut found=Vec::new();for e in entries.iter().filter(|e|e.markdown){let rel=e.relative.to_string_lossy().replace('\\',"/");let stem=e.relative.file_stem().and_then(|s|s.to_str()).unwrap_or("");if rel==n||rel==format!("{n}.md")||stem.eq_ignore_ascii_case(n){if let Some(t)=targets.get(&e.relative){found.push(t.clone())}}}if found.len()==1{found.pop()}else{let candidate=current.parent().unwrap_or(Path::new("")).join(format!("{n}.md"));let exact:Vec<_>=entries.iter().filter(|e|e.markdown&&e.relative==candidate).filter_map(|e|targets.get(&e.relative).cloned()).collect();if exact.len()==1{exact.into_iter().next()}else{None}}}
-fn relative_link(from:&Path,to:&Path)->String{let a:Vec<_>=from.parent().unwrap_or(Path::new("")).components().filter_map(|c|match c{Component::Normal(v)=>v.to_str(),_=>None}).collect();let b:Vec<_>=to.components().filter_map(|c|match c{Component::Normal(v)=>v.to_str(),_=>None}).collect();let mut n=0;while n<a.len()&&n<b.len()&&a[n]==b[n]{n+=1}let mut p=vec!["..";a.len()-n];p.extend(b[n..].iter().copied());p.join("/")}
 
-fn normalize_source_link(current:&Path,raw:&str)->Option<PathBuf>{
- let mut parts:Vec<std::ffi::OsString>=current.parent().unwrap_or(Path::new("")).components().filter_map(|c|match c{Component::Normal(v)=>Some(v.to_os_string()),_=>None}).collect();
- for c in Path::new(raw).components(){match c{Component::Normal(v)=>parts.push(v.to_os_string()),Component::CurDir=>{},Component::ParentDir=>{parts.pop()?;},_=>return None}}
- Some(parts.iter().collect())
+fn scan(root: &Path, dir: &Path, out: &mut Vec<Entry>, r: &mut ImportReport) -> Result<(), String> {
+    let mut children = fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    children.sort_by_key(|e| e.file_name());
+    for child in children {
+        let path = child.path();
+        let rel = path
+            .strip_prefix(root)
+            .map_err(|_| "source path escaped root")?
+            .to_path_buf();
+        let name = child.file_name();
+        if name == ".obsidian" || name == ".git" {
+            continue;
+        }
+        let m = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+        if m.file_type().is_symlink() {
+            exclude(r, &rel, "symbolic link not followed");
+            continue;
+        }
+        if m.is_dir() {
+            scan(root, &path, out, r)?
+        } else if m.is_file() {
+            let md = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|s| s.eq_ignore_ascii_case("md") || s.eq_ignore_ascii_case("markdown"))
+                .unwrap_or(false);
+            let max = if md { u64::MAX } else { MAX_ATTACHMENT + 1 };
+            if m.len() > max {
+                exclude(r, &rel, "file exceeds import read limit");
+                continue;
+            }
+            let b = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            if !md && b.len() as u64 > max {
+                exclude(r, &rel, "attachment grew beyond import read limit");
+                continue;
+            }
+            out.push(Entry {
+                relative: rel,
+                bytes: b,
+                markdown: md,
+            })
+        }
+    }
+    Ok(())
 }
-fn rewrite_attachment_links(body:&str,current_source:&Path,current_target:&Path,map:&HashMap<PathBuf,PathBuf>)->(String,usize){
- let (markdown_rewritten,unresolved)=rewrite_markdown_attachment_links(body,current_source,current_target,map);
- let body=markdown_rewritten.as_str();
- let mut text=String::new();let mut at=0;
- while let Some(i)=body[at..].find("![["){
-  let start=at+i;text.push_str(&body[at..start]);
-  let Some(j)=body[start+3..].find("]]")else{text.push_str(&body[start..]);return(text,unresolved)};
-  let end=start+3+j;let mut split=body[start+3..end].splitn(2,'|');let raw=split.next().unwrap_or("").trim();let label=split.next().map(str::trim);
-  let mut no_heading=raw.split('#');let path=no_heading.next().unwrap_or("").trim();
-  let found=normalize_source_link(current_source,path).and_then(|p|map.get(&p).cloned());
-  if let Some(destination)=found{let link=relative_link(current_target,&destination);let image=destination.extension().and_then(|s|s.to_str()).map(|s|["jpg","png","gif","webp"].contains(&s)).unwrap_or(false);text.push_str(if image{"!["}else{"["});text.push_str(label.unwrap_or_else(||destination.file_stem().and_then(|s|s.to_str()).unwrap_or("attachment")));text.push_str("](");text.push_str(&link);text.push(')')}else{text.push_str(&body[start..end+2])}
-  at=end+2;
- }
- text.push_str(&body[at..]);(text,unresolved)
+fn exclude(r: &mut ImportReport, p: &Path, reason: &str) {
+    r.excluded += 1;
+    r.items.push(ImportItem {
+        source: p.display().to_string(),
+        destination: None,
+        action: "exclude".into(),
+        reason: Some(reason.into()),
+    })
 }
-fn rewrite_markdown_attachment_links(body:&str,current_source:&Path,current_target:&Path,map:&HashMap<PathBuf,PathBuf>)->(String,usize){
- let mut out=String::new();let mut at=0;let mut unresolved=0;
- while let Some(i)=body[at..].find("]("){
-  let start=at+i;out.push_str(&body[at..start+2]);
-  let Some(j)=body[start+2..].find(')')else{out.push_str(&body[start+2..]);return(out,unresolved)};
-  let end=start+2+j;let inside=&body[start+2..end];let mut pieces=inside.splitn(2,char::is_whitespace);let raw=pieces.next().unwrap_or("");let suffix=pieces.next().unwrap_or("");
-  let clean=raw.trim_matches('<').trim_matches('>');
-  if clean.is_empty()||clean.starts_with('#')||clean.starts_with('/')||clean.contains("://")||clean.starts_with("mailto:"){out.push_str(inside)}
-  else{
-   let path_end=clean.find(|c|c=='?'||c=='#').unwrap_or(clean.len());let file=&clean[..path_end];let suffix_url=&clean[path_end..];
-   let found=normalize_source_link(current_source,file).and_then(|p|map.get(&p).cloned());
-   if let Some(destination)=found{out.push_str(&relative_link(current_target,&destination));out.push_str(suffix_url);if !suffix.is_empty(){out.push(' ');out.push_str(suffix)}}
-   else{unresolved+=1;out.push_str(inside)}
-  }
-  out.push(')');at=end+1;
- }
- out.push_str(&body[at..]);(out,unresolved)
+fn split_doc(s: &str, p: &Path) -> Result<(Value, String, String), String> {
+    if !s.starts_with("---\n") && !s.starts_with("---\r\n") {
+        return Ok((json!({}), s.into(), String::new()));
+    }
+    let parsed = parse_frontmatter(s, p)?;
+    let first = s.find('\n').ok_or("frontmatter missing")?;
+    let mut cursor = first + 1;
+    let mut end = None;
+    while cursor <= s.len() {
+        let line_end = s[cursor..]
+            .find('\n')
+            .map(|i| cursor + i)
+            .unwrap_or(s.len());
+        let line = s[cursor..line_end].trim_end_matches('\r');
+        if line == "---" {
+            end = Some(cursor);
+            break;
+        }
+        if line_end == s.len() {
+            break;
+        }
+        cursor = line_end + 1
+    }
+    let end = end.ok_or("frontmatter closing delimiter missing")?;
+    Ok((parsed.metadata, parsed.body, s[first + 1..end].into()))
+}
+fn project_from_path(p: &Path) -> Option<String> {
+    let v: Vec<_> = p
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(x) => x.to_str(),
+            _ => None,
+        })
+        .collect();
+    if v.first() == Some(&"projects") && v.len() > 1 {
+        let s = slugify(v[1]);
+        if !s.is_empty() {
+            return Some(s);
+        }
+    }
+    None
+}
+fn classify(p: &Path, m: &Value, project: bool) -> String {
+    let v: Vec<_> = p
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(x) => x.to_str(),
+            _ => None,
+        })
+        .collect();
+    let declared = m
+        .get("type")
+        .or_else(|| m.get("kind"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let kind = if declared == "capture" || v.first() == Some(&"inbox") {
+        "capture"
+    } else if (declared == "project-state" || v.last() == Some(&"state.md")) && project {
+        "project-state"
+    } else if (declared == "decision" || v.iter().any(|x| *x == "decisions")) && project {
+        "decision"
+    } else if ["map", "runbook", "postmortem"].contains(&declared) {
+        declared
+    } else if project {
+        "project-note"
+    } else {
+        "reference"
+    };
+    kind.to_string()
+}
+fn safe_name(p: &Path, ext: Option<&str>) -> Result<PathBuf, String> {
+    let v: Vec<_> = p
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(x) => x.to_str(),
+            _ => None,
+        })
+        .collect();
+    if v.is_empty() {
+        return Err("empty source path".into());
+    }
+    let mut out = PathBuf::new();
+    for (i, x) in v.iter().enumerate() {
+        if i + 1 == v.len() {
+            let stem = Path::new(x)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("imported");
+            let slug = if slugify(stem).is_empty() {
+                "imported".into()
+            } else {
+                slugify(stem)
+            };
+            let e = ext
+                .or_else(|| Path::new(x).extension().and_then(|s| s.to_str()))
+                .unwrap_or("dat")
+                .to_ascii_lowercase();
+            out.push(format!("{slug}.{e}"))
+        } else {
+            let slug = slugify(x);
+            if !slug.is_empty() {
+                out.push(slug)
+            }
+        }
+    }
+    Ok(out)
+}
+fn destination(p: &Path, k: &str, project: Option<&str>) -> Result<PathBuf, String> {
+    let name = safe_name(p, Some("md"))?;
+    let file = name.file_name().ok_or("filename missing")?;
+    Ok(match k {
+        "capture" => PathBuf::from("inbox").join(file),
+        "project-state" => PathBuf::from("projects")
+            .join(project.ok_or("state project missing")?)
+            .join("state.md"),
+        "decision" => PathBuf::from("projects")
+            .join(project.ok_or("decision project missing")?)
+            .join("decisions")
+            .join(file),
+        "project-note" | "runbook" | "postmortem" if project.is_some() => {
+            let slug = project.unwrap();
+            let base = PathBuf::from("projects").join(slug);
+            let relative = p
+                .strip_prefix(base.join("notes"))
+                .or_else(|_| p.strip_prefix(&base))
+                .unwrap_or(p);
+            PathBuf::from("projects")
+                .join(slug)
+                .join("notes")
+                .join(safe_name(relative, Some("md"))?)
+        }
+        "map" => PathBuf::from("reference/maps").join(file),
+        _ => PathBuf::from("reference").join(name),
+    })
+}
+fn wikilinks(
+    body: &str,
+    current: &Path,
+    entries: &[Entry],
+    targets: &HashMap<PathBuf, PathBuf>,
+) -> (String, usize) {
+    let mut out = String::new();
+    let mut at = 0;
+    let mut unresolved = 0;
+    while let Some(i) = body[at..].find("[[") {
+        let start = at + i;
+        out.push_str(&body[at..start]);
+        let Some(j) = body[start + 2..].find("]]") else {
+            out.push_str(&body[start..]);
+            return (out, unresolved);
+        };
+        let end = start + 2 + j;
+        if start > 0 && body[..start].ends_with('!') {
+            unresolved += 1;
+            out.push_str(&body[start..end + 2]);
+            at = end + 2;
+            continue;
+        }
+        let mut alias = body[start + 2..end].splitn(2, '|');
+        let raw = alias.next().unwrap_or("").trim();
+        let label = alias.next().map(str::trim);
+        let mut frag = raw.splitn(2, '#');
+        let name = frag.next().unwrap_or("").trim();
+        let heading = frag.next();
+        let found = resolve(name, current, entries, targets);
+        if let (Some(dest), Some(current_dest)) = (found, targets.get(current)) {
+            let mut link = relative_link(current_dest, &dest);
+            if let Some(h) = heading {
+                link.push('#');
+                link.push_str(&slugify(h))
+            }
+            out.push('[');
+            out.push_str(
+                label
+                    .unwrap_or_else(|| dest.file_stem().and_then(|s| s.to_str()).unwrap_or("note")),
+            );
+            out.push_str("](");
+            out.push_str(&link);
+            out.push(')')
+        } else {
+            unresolved += 1;
+            out.push_str(&body[start..end + 2])
+        }
+        at = end + 2
+    }
+    out.push_str(&body[at..]);
+    (out, unresolved)
+}
+fn resolve(
+    n: &str,
+    current: &Path,
+    entries: &[Entry],
+    targets: &HashMap<PathBuf, PathBuf>,
+) -> Option<PathBuf> {
+    let mut found = Vec::new();
+    for e in entries.iter().filter(|e| e.markdown) {
+        let rel = e.relative.to_string_lossy().replace('\\', "/");
+        let stem = e
+            .relative
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("");
+        if rel == n || rel == format!("{n}.md") || stem.eq_ignore_ascii_case(n) {
+            if let Some(t) = targets.get(&e.relative) {
+                found.push(t.clone())
+            }
+        }
+    }
+    if found.len() == 1 {
+        found.pop()
+    } else {
+        let candidate = current
+            .parent()
+            .unwrap_or(Path::new(""))
+            .join(format!("{n}.md"));
+        let exact: Vec<_> = entries
+            .iter()
+            .filter(|e| e.markdown && e.relative == candidate)
+            .filter_map(|e| targets.get(&e.relative).cloned())
+            .collect();
+        if exact.len() == 1 {
+            exact.into_iter().next()
+        } else {
+            None
+        }
+    }
+}
+fn relative_link(from: &Path, to: &Path) -> String {
+    let a: Vec<_> = from
+        .parent()
+        .unwrap_or(Path::new(""))
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(v) => v.to_str(),
+            _ => None,
+        })
+        .collect();
+    let b: Vec<_> = to
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(v) => v.to_str(),
+            _ => None,
+        })
+        .collect();
+    let mut n = 0;
+    while n < a.len() && n < b.len() && a[n] == b[n] {
+        n += 1
+    }
+    let mut p = vec![".."; a.len() - n];
+    p.extend(b[n..].iter().copied());
+    p.join("/")
 }
 
-fn attachment_tree_bytes(root:&Path)->Result<u64,String>{let meta=match fs::symlink_metadata(root){Ok(m)=>m,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>return Ok(0),Err(e)=>return Err(e.to_string())};if meta.file_type().is_symlink(){return Err(format!("{}: attachments directory must not be a symlink",root.display()))}if !meta.is_dir(){return Err(format!("{}: attachments path is not a directory",root.display()))}let mut total=0u64;let mut stack=vec![root.to_path_buf()];while let Some(dir)=stack.pop(){for entry in fs::read_dir(&dir).map_err(|e|format!("{}: {e}",dir.display()))?{let entry=entry.map_err(|e|e.to_string())?;let path=entry.path();let m=fs::symlink_metadata(&path).map_err(|e|e.to_string())?;if m.file_type().is_symlink(){continue}if m.is_dir(){stack.push(path)}else if m.is_file(){total=total.saturating_add(m.len())}}}Ok(total)}
-fn sniff(b:&[u8])->Option<(&'static str,&'static str)>{if b.starts_with(b"\xff\xd8\xff"){return Some(("JPEG","jpg"))}if b.starts_with(b"\x89PNG\r\n\x1a\n"){return Some(("PNG","png"))}if b.starts_with(b"GIF87a")||b.starts_with(b"GIF89a"){return Some(("GIF","gif"))}if b.len()>=12&&&b[..4]==b"RIFF"&&&b[8..12]==b"WEBP"{return Some(("WebP","webp"))}if b.starts_with(b"%PDF-"){return Some(("PDF","pdf"))}if b.starts_with(b"\x7fELF")||b.starts_with(b"MZ")||b.starts_with(b"#!")||b.starts_with(&[0xfe,0xed,0xfa,0xce])||b.starts_with(&[0xfe,0xed,0xfa,0xcf])||b.starts_with(&[0xce,0xfa,0xed,0xfe])||b.starts_with(&[0xcf,0xfa,0xed,0xfe]){return None}let s=std::str::from_utf8(b).ok()?;let prefix=s.trim_start().to_ascii_lowercase();if prefix.starts_with("<svg")||(prefix.starts_with("<?xml")&&prefix.find("<svg").map(|i|i<1024).unwrap_or(false)){return None}if s.as_bytes().contains(&0)||s.chars().any(|c|c.is_control()&&!matches!(c,'\n'|'\r'|'\t')){return None}Some(("plain text","txt"))}
+fn normalize_source_link(current: &Path, raw: &str) -> Option<PathBuf> {
+    let mut parts: Vec<std::ffi::OsString> = current
+        .parent()
+        .unwrap_or(Path::new(""))
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(v) => Some(v.to_os_string()),
+            _ => None,
+        })
+        .collect();
+    for c in Path::new(raw).components() {
+        match c {
+            Component::Normal(v) => parts.push(v.to_os_string()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                parts.pop()?;
+            }
+            _ => return None,
+        }
+    }
+    Some(parts.iter().collect())
+}
+fn rewrite_attachment_links(
+    body: &str,
+    current_source: &Path,
+    current_target: &Path,
+    map: &HashMap<PathBuf, PathBuf>,
+) -> (String, usize) {
+    let (markdown_rewritten, unresolved) =
+        rewrite_markdown_attachment_links(body, current_source, current_target, map);
+    let body = markdown_rewritten.as_str();
+    let mut text = String::new();
+    let mut at = 0;
+    while let Some(i) = body[at..].find("![[") {
+        let start = at + i;
+        text.push_str(&body[at..start]);
+        let Some(j) = body[start + 3..].find("]]") else {
+            text.push_str(&body[start..]);
+            return (text, unresolved);
+        };
+        let end = start + 3 + j;
+        let mut split = body[start + 3..end].splitn(2, '|');
+        let raw = split.next().unwrap_or("").trim();
+        let label = split.next().map(str::trim);
+        let mut no_heading = raw.split('#');
+        let path = no_heading.next().unwrap_or("").trim();
+        let found = normalize_source_link(current_source, path).and_then(|p| map.get(&p).cloned());
+        if let Some(destination) = found {
+            let link = relative_link(current_target, &destination);
+            let image = destination
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|s| ["jpg", "png", "gif", "webp"].contains(&s))
+                .unwrap_or(false);
+            text.push_str(if image { "![" } else { "[" });
+            text.push_str(label.unwrap_or_else(|| {
+                destination
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("attachment")
+            }));
+            text.push_str("](");
+            text.push_str(&link);
+            text.push(')')
+        } else {
+            text.push_str(&body[start..end + 2])
+        }
+        at = end + 2;
+    }
+    text.push_str(&body[at..]);
+    (text, unresolved)
+}
+fn rewrite_markdown_attachment_links(
+    body: &str,
+    current_source: &Path,
+    current_target: &Path,
+    map: &HashMap<PathBuf, PathBuf>,
+) -> (String, usize) {
+    let mut out = String::new();
+    let mut at = 0;
+    let mut unresolved = 0;
+    while let Some(i) = body[at..].find("](") {
+        let start = at + i;
+        out.push_str(&body[at..start + 2]);
+        let Some(j) = body[start + 2..].find(')') else {
+            out.push_str(&body[start + 2..]);
+            return (out, unresolved);
+        };
+        let end = start + 2 + j;
+        let inside = &body[start + 2..end];
+        let mut pieces = inside.splitn(2, char::is_whitespace);
+        let raw = pieces.next().unwrap_or("");
+        let suffix = pieces.next().unwrap_or("");
+        let clean = raw.trim_matches('<').trim_matches('>');
+        if clean.is_empty()
+            || clean.starts_with('#')
+            || clean.starts_with('/')
+            || clean.contains("://")
+            || clean.starts_with("mailto:")
+        {
+            out.push_str(inside)
+        } else {
+            let path_end = clean.find(|c| c == '?' || c == '#').unwrap_or(clean.len());
+            let file = &clean[..path_end];
+            let suffix_url = &clean[path_end..];
+            let found =
+                normalize_source_link(current_source, file).and_then(|p| map.get(&p).cloned());
+            if let Some(destination) = found {
+                out.push_str(&relative_link(current_target, &destination));
+                out.push_str(suffix_url);
+                if !suffix.is_empty() {
+                    out.push(' ');
+                    out.push_str(suffix)
+                }
+            } else {
+                unresolved += 1;
+                out.push_str(inside)
+            }
+        }
+        out.push(')');
+        at = end + 1;
+    }
+    out.push_str(&body[at..]);
+    (out, unresolved)
+}
+
+fn attachment_tree_bytes(root: &Path) -> Result<u64, String> {
+    let meta = match fs::symlink_metadata(root) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(e.to_string()),
+    };
+    if meta.file_type().is_symlink() {
+        return Err(format!(
+            "{}: attachments directory must not be a symlink",
+            root.display()
+        ));
+    }
+    if !meta.is_dir() {
+        return Err(format!(
+            "{}: attachments path is not a directory",
+            root.display()
+        ));
+    }
+    let mut total = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let path = entry.path();
+            let m = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+            if m.file_type().is_symlink() {
+                continue;
+            }
+            if m.is_dir() {
+                stack.push(path)
+            } else if m.is_file() {
+                total = total.saturating_add(m.len())
+            }
+        }
+    }
+    Ok(total)
+}
+fn sniff(b: &[u8]) -> Option<(&'static str, &'static str)> {
+    if b.starts_with(b"\xff\xd8\xff") {
+        return Some(("JPEG", "jpg"));
+    }
+    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Some(("PNG", "png"));
+    }
+    if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
+        return Some(("GIF", "gif"));
+    }
+    if b.len() >= 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
+        return Some(("WebP", "webp"));
+    }
+    if b.starts_with(b"%PDF-") {
+        return Some(("PDF", "pdf"));
+    }
+    if b.starts_with(b"\x7fELF")
+        || b.starts_with(b"MZ")
+        || b.starts_with(b"#!")
+        || b.starts_with(&[0xfe, 0xed, 0xfa, 0xce])
+        || b.starts_with(&[0xfe, 0xed, 0xfa, 0xcf])
+        || b.starts_with(&[0xce, 0xfa, 0xed, 0xfe])
+        || b.starts_with(&[0xcf, 0xfa, 0xed, 0xfe])
+    {
+        return None;
+    }
+    let s = std::str::from_utf8(b).ok()?;
+    let prefix = s.trim_start().to_ascii_lowercase();
+    if prefix.starts_with("<svg")
+        || (prefix.starts_with("<?xml") && prefix.find("<svg").map(|i| i < 1024).unwrap_or(false))
+    {
+        return None;
+    }
+    if s.as_bytes().contains(&0)
+        || s.chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+    {
+        return None;
+    }
+    Some(("plain text", "txt"))
+}
 fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
     let tmp_rel = Path::new(".engcrate/tmp");
     check_path(root, tmp_rel)?;
@@ -182,7 +1094,11 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
 
     let mut journal = Journal {
         version: 1,
-        stage_dir: stage.strip_prefix(root).unwrap_or(&stage).to_string_lossy().into(),
+        stage_dir: stage
+            .strip_prefix(root)
+            .unwrap_or(&stage)
+            .to_string_lossy()
+            .into(),
         writes: Vec::new(),
         installed: Vec::new(),
     };
@@ -222,10 +1138,14 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
 
         if let Err(error) = install {
             let rollback_result = rollback(root, &stage, &journal);
-            return Err(format!("import failed: {error}; rollback: {rollback_result:?}"));
+            return Err(format!(
+                "import failed: {error}; rollback: {rollback_result:?}"
+            ));
         }
 
-        journal.installed.push(write.target.to_string_lossy().into());
+        journal
+            .installed
+            .push(write.target.to_string_lossy().into());
         if let Err(error) = save_journal(&journal_path, &journal) {
             let rollback_result = rollback(root, &stage, &journal);
             return Err(format!(
@@ -258,8 +1178,28 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
         .map_err(|e| format!("import applied but staging cleanup failed: {e}"))?;
     Ok(())
 }
-fn save_journal(p:&Path,j:&Journal)->Result<(),String>{atomic_write(p,&serde_json::to_vec_pretty(j).map_err(|e|e.to_string())?,true)}
-fn check_path(root:&Path,rel:&Path)->Result<(),String>{if rel.components().any(|c|!matches!(c,Component::Normal(_))){return Err("destination traversal rejected".into())}let mut p=root.to_path_buf();for c in rel.components(){p.push(c.as_os_str());if let Ok(m)=fs::symlink_metadata(&p){if m.file_type().is_symlink(){return Err(format!("{}: symlink in destination path",p.display()))}}}Ok(())}
+fn save_journal(p: &Path, j: &Journal) -> Result<(), String> {
+    atomic_write(
+        p,
+        &serde_json::to_vec_pretty(j).map_err(|e| e.to_string())?,
+        true,
+    )
+}
+fn check_path(root: &Path, rel: &Path) -> Result<(), String> {
+    if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+        return Err("destination traversal rejected".into());
+    }
+    let mut p = root.to_path_buf();
+    for c in rel.components() {
+        p.push(c.as_os_str());
+        if let Ok(m) = fs::symlink_metadata(&p) {
+            if m.file_type().is_symlink() {
+                return Err(format!("{}: symlink in destination path", p.display()));
+            }
+        }
+    }
+    Ok(())
+}
 fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> {
     let mut errors = Vec::new();
 
@@ -270,8 +1210,14 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
             continue;
         }
 
-        let Some(write) = journal.writes.iter().find(|write| write.destination == *relative) else {
-            errors.push(format!("{relative}: installed path is absent from the journal plan"));
+        let Some(write) = journal
+            .writes
+            .iter()
+            .find(|write| write.destination == *relative)
+        else {
+            errors.push(format!(
+                "{relative}: installed path is absent from the journal plan"
+            ));
             continue;
         };
 
@@ -279,11 +1225,17 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
         match fs::symlink_metadata(&staged) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {}
             Ok(_) => {
-                errors.push(format!("{}: staged payload is not a regular file", staged.display()));
+                errors.push(format!(
+                    "{}: staged payload is not a regular file",
+                    staged.display()
+                ));
                 continue;
             }
             Err(error) => {
-                errors.push(format!("{}: staged payload unavailable: {error}", staged.display()));
+                errors.push(format!(
+                    "{}: staged payload unavailable: {error}",
+                    staged.display()
+                ));
                 continue;
             }
         }
@@ -291,7 +1243,10 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
         let expected = match fs::read(&staged) {
             Ok(bytes) => bytes,
             Err(error) => {
-                errors.push(format!("{}: cannot read staged payload: {error}", staged.display()));
+                errors.push(format!(
+                    "{}: cannot read staged payload: {error}",
+                    staged.display()
+                ));
                 continue;
             }
         };
@@ -353,7 +1308,10 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 
     let journal_relative = stage_relative.join("journal.json");
     check_path(&root, &journal_relative)?;
-    let expected_journal = root.join(&journal_relative).canonicalize().map_err(|e| e.to_string())?;
+    let expected_journal = root
+        .join(&journal_relative)
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
     if requested != expected_journal {
         return Err("journal must be journal.json inside its own staging directory".into());
     }
@@ -363,11 +1321,14 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
     for write in &journal.writes {
         let destination = Path::new(&write.destination);
         let components: Vec<_> = destination.components().collect();
-        let valid_root = components.first().map(|component| match component {
-            Component::Normal(name) => ["inbox", "projects", "reference", "attachments"]
-                .contains(&name.to_str().unwrap_or("")),
-            _ => false,
-        }).unwrap_or(false);
+        let valid_root = components
+            .first()
+            .map(|component| match component {
+                Component::Normal(name) => ["inbox", "projects", "reference", "attachments"]
+                    .contains(&name.to_str().unwrap_or("")),
+                _ => false,
+            })
+            .unwrap_or(false);
         if !valid_root
             || components.len() < 2
             || components
@@ -385,15 +1346,16 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 
         let staged = Path::new(&write.staged);
         if staged.components().count() != 1
-            || !staged.components().all(|component| matches!(component, Component::Normal(_)))
+            || !staged
+                .components()
+                .all(|component| matches!(component, Component::Normal(_)))
             || !staged_names.insert(write.staged.as_str())
         {
             return Err("invalid or duplicate staged payload path; no recovery performed".into());
         }
         let staged_path = stage.join(staged);
-        let metadata = fs::symlink_metadata(&staged_path).map_err(|e| {
-            format!("{}: staged payload unavailable: {e}", staged_path.display())
-        })?;
+        let metadata = fs::symlink_metadata(&staged_path)
+            .map_err(|e| format!("{}: staged payload unavailable: {e}", staged_path.display()))?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(format!(
                 "{}: staged payload must be a regular file; no recovery performed",
@@ -411,137 +1373,359 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 
     rollback(&root, &stage, &journal)
 }
-#[cfg(test)]mod tests{use super::*;
-#[test]fn attachment_content_allowlist(){assert_eq!(sniff(b"\xff\xd8\xffx").unwrap().1,"jpg");assert_eq!(sniff(b"\x89PNG\r\n\x1a\nx").unwrap().1,"png");assert_eq!(sniff(b"GIF89ax").unwrap().1,"gif");assert_eq!(sniff(b"RIFFxxxxWEBPx").unwrap().1,"webp");assert_eq!(sniff(b"%PDF-1.7").unwrap().1,"pdf");assert_eq!(sniff(b"text\n").unwrap().1,"txt");}
-#[test]fn rejects_executables_svg_and_binary(){assert!(sniff(b"\x7fELF").is_none());assert!(sniff(b"MZ").is_none());assert!(sniff(b"#!/bin/sh").is_none());assert!(sniff(b"<svg/>").is_none());assert!(sniff(b"a\0b").is_none());}
-#[test]fn generic_without_project_uses_reference_and_keeps_path(){assert_eq!(destination(Path::new("folder/sub/a-note.md"),"reference",None).unwrap(),PathBuf::from("reference/folder/sub/a-note.md"));}
-#[test]fn map_and_project_runbook_keep_first_class_types_and_valid_paths(){let meta=json!({"type":"map"});assert_eq!(classify(Path::new("map.md"),&meta,true),"map");assert_eq!(destination(Path::new("map.md"),"map",Some("p")).unwrap(),PathBuf::from("reference/maps/map.md"));let runbook=json!({"type":"runbook"});assert_eq!(classify(Path::new("projects/p/notes/recovery.md"),&runbook,true),"runbook");assert_eq!(destination(Path::new("projects/p/notes/recovery.md"),"runbook",Some("p")).unwrap(),PathBuf::from("projects/p/notes/recovery.md"));}
-#[test]fn capture_decision_and_state_use_approved_paths(){assert_eq!(destination(Path::new("inbox/a.md"),"capture",None).unwrap(),PathBuf::from("inbox/a.md"));assert_eq!(destination(Path::new("projects/p/decisions/d.md"),"decision",Some("p")).unwrap(),PathBuf::from("projects/p/decisions/d.md"));assert_eq!(destination(Path::new("projects/p/state.md"),"project-state",Some("p")).unwrap(),PathBuf::from("projects/p/state.md"));}
-#[test]fn ambiguous_wikilink_is_not_guessed(){let e=vec![Entry{relative:"a/Guide.md".into(),bytes:vec![],markdown:true},Entry{relative:"b/Guide.md".into(),bytes:vec![],markdown:true}];let mut t=HashMap::new();t.insert(PathBuf::from("a/Guide.md"),PathBuf::from("reference/a/guide.md"));t.insert(PathBuf::from("b/Guide.md"),PathBuf::from("reference/b/guide.md"));let(o,n)=wikilinks("[[Guide]]",Path::new("c.md"),&e,&t);assert_eq!(n,1);assert_eq!(o,"[[Guide]]");}
-#[test]fn wikilink_alias_and_heading_convert(){let e=vec![Entry{relative:"Guide.md".into(),bytes:vec![],markdown:true}];let mut t=HashMap::new();t.insert(PathBuf::from("Guide.md"),PathBuf::from("reference/guide.md"));t.insert(PathBuf::from("x.md"),PathBuf::from("reference/x.md"));let(o,n)=wikilinks("[[Guide#Decisions|design]]",Path::new("x.md"),&e,&t);assert_eq!(n,0);assert_eq!(o,"[design](guide.md#decisions)");}
-#[test]fn apply_failure_rolls_back_files_installed_earlier(){let t=tempfile::tempdir().unwrap();let root=t.path();fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join("reference-existing"),b"user").unwrap();let writes=vec![WritePlan{source:"a".into(),target:"reference/first.md".into(),bytes:b"new".to_vec(),action:"import".into()},WritePlan{source:"b".into(),target:"reference-existing".into(),bytes:b"conflict".to_vec(),action:"import".into()}];assert!(apply_transaction(root,&writes).is_err());assert!(!root.join("reference/first.md").exists());assert_eq!(fs::read(root.join("reference-existing")).unwrap(),b"user");}
-#[test]fn journal_recovery_removes_only_transaction_payloads(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import-recovery");fs::create_dir_all(&stage).unwrap();fs::create_dir_all(root.join("reference")).unwrap();let marker=crate::InstanceMarker{format_version:1,instance_id:Uuid::new_v4().to_string(),created_at:now_rfc3339().unwrap(),preferred_language:None};fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join(".engcrate/instance.json"),serde_json::to_vec(&marker).unwrap()).unwrap();fs::write(stage.join("payload"),b"transaction bytes").unwrap();fs::write(root.join("reference/note.md"),b"transaction bytes").unwrap();let journal=Journal{version:1,stage_dir:".engcrate/tmp/import-recovery".into(),writes:vec![JournalWrite{destination:"reference/note.md".into(),staged:"payload".into()}],installed:vec!["reference/note.md".into()]};let jp=stage.join("journal.json");fs::write(&jp,serde_json::to_vec(&journal).unwrap()).unwrap();recover_import(root,&jp).unwrap();assert!(!root.join("reference/note.md").exists());assert!(!stage.exists());}
-#[test]fn recovery_rejects_journal_destinations_outside_instance(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import-recovery");fs::create_dir_all(&stage).unwrap();let marker=crate::InstanceMarker{format_version:1,instance_id:Uuid::new_v4().to_string(),created_at:now_rfc3339().unwrap(),preferred_language:None};fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join(".engcrate/instance.json"),serde_json::to_vec(&marker).unwrap()).unwrap();fs::write(stage.join("payload"),b"transaction bytes").unwrap();let journal=Journal{version:1,stage_dir:".engcrate/tmp/import-recovery".into(),writes:vec![JournalWrite{destination:"../../outside".into(),staged:"payload".into()}],installed:Vec::new()};let jp=stage.join("journal.json");fs::write(&jp,serde_json::to_vec(&journal).unwrap()).unwrap();assert!(recover_import(root,&jp).is_err());}
-#[test]fn rollback_does_not_delete_changed_file(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import");fs::create_dir_all(&stage).unwrap();fs::write(stage.join("payload"),b"original").unwrap();fs::write(root.join("note"),b"user edit").unwrap();let j=Journal{version:1,stage_dir:".engcrate/tmp/import".into(),writes:vec![JournalWrite{destination:"note".into(),staged:"payload".into()}],installed:vec!["note".into()]};assert!(rollback(root,&stage,&j).is_err());assert_eq!(fs::read(root.join("note")).unwrap(),b"user edit");}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn attachment_content_allowlist() {
+        assert_eq!(sniff(b"\xff\xd8\xffx").unwrap().1, "jpg");
+        assert_eq!(sniff(b"\x89PNG\r\n\x1a\nx").unwrap().1, "png");
+        assert_eq!(sniff(b"GIF89ax").unwrap().1, "gif");
+        assert_eq!(sniff(b"RIFFxxxxWEBPx").unwrap().1, "webp");
+        assert_eq!(sniff(b"%PDF-1.7").unwrap().1, "pdf");
+        assert_eq!(sniff(b"text\n").unwrap().1, "txt");
+    }
+    #[test]
+    fn rejects_executables_svg_and_binary() {
+        assert!(sniff(b"\x7fELF").is_none());
+        assert!(sniff(b"MZ").is_none());
+        assert!(sniff(b"#!/bin/sh").is_none());
+        assert!(sniff(b"<svg/>").is_none());
+        assert!(sniff(b"a\0b").is_none());
+    }
+    #[test]
+    fn generic_without_project_uses_reference_and_keeps_path() {
+        assert_eq!(
+            destination(Path::new("folder/sub/a-note.md"), "reference", None).unwrap(),
+            PathBuf::from("reference/folder/sub/a-note.md")
+        );
+    }
+    #[test]
+    fn map_and_project_runbook_keep_first_class_types_and_valid_paths() {
+        let meta = json!({"type":"map"});
+        assert_eq!(classify(Path::new("map.md"), &meta, true), "map");
+        assert_eq!(
+            destination(Path::new("map.md"), "map", Some("p")).unwrap(),
+            PathBuf::from("reference/maps/map.md")
+        );
+        let runbook = json!({"type":"runbook"});
+        assert_eq!(
+            classify(Path::new("projects/p/notes/recovery.md"), &runbook, true),
+            "runbook"
+        );
+        assert_eq!(
+            destination(
+                Path::new("projects/p/notes/recovery.md"),
+                "runbook",
+                Some("p")
+            )
+            .unwrap(),
+            PathBuf::from("projects/p/notes/recovery.md")
+        );
+    }
+    #[test]
+    fn capture_decision_and_state_use_approved_paths() {
+        assert_eq!(
+            destination(Path::new("inbox/a.md"), "capture", None).unwrap(),
+            PathBuf::from("inbox/a.md")
+        );
+        assert_eq!(
+            destination(
+                Path::new("projects/p/decisions/d.md"),
+                "decision",
+                Some("p")
+            )
+            .unwrap(),
+            PathBuf::from("projects/p/decisions/d.md")
+        );
+        assert_eq!(
+            destination(Path::new("projects/p/state.md"), "project-state", Some("p")).unwrap(),
+            PathBuf::from("projects/p/state.md")
+        );
+    }
+    #[test]
+    fn ambiguous_wikilink_is_not_guessed() {
+        let e = vec![
+            Entry {
+                relative: "a/Guide.md".into(),
+                bytes: vec![],
+                markdown: true,
+            },
+            Entry {
+                relative: "b/Guide.md".into(),
+                bytes: vec![],
+                markdown: true,
+            },
+        ];
+        let mut t = HashMap::new();
+        t.insert(
+            PathBuf::from("a/Guide.md"),
+            PathBuf::from("reference/a/guide.md"),
+        );
+        t.insert(
+            PathBuf::from("b/Guide.md"),
+            PathBuf::from("reference/b/guide.md"),
+        );
+        let (o, n) = wikilinks("[[Guide]]", Path::new("c.md"), &e, &t);
+        assert_eq!(n, 1);
+        assert_eq!(o, "[[Guide]]");
+    }
+    #[test]
+    fn wikilink_alias_and_heading_convert() {
+        let e = vec![Entry {
+            relative: "Guide.md".into(),
+            bytes: vec![],
+            markdown: true,
+        }];
+        let mut t = HashMap::new();
+        t.insert(
+            PathBuf::from("Guide.md"),
+            PathBuf::from("reference/guide.md"),
+        );
+        t.insert(PathBuf::from("x.md"), PathBuf::from("reference/x.md"));
+        let (o, n) = wikilinks("[[Guide#Decisions|design]]", Path::new("x.md"), &e, &t);
+        assert_eq!(n, 0);
+        assert_eq!(o, "[design](guide.md#decisions)");
+    }
+    #[test]
+    fn apply_failure_rolls_back_files_installed_earlier() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::write(root.join("reference-existing"), b"user").unwrap();
+        let writes = vec![
+            WritePlan {
+                source: "a".into(),
+                target: "reference/first.md".into(),
+                bytes: b"new".to_vec(),
+                action: "import".into(),
+            },
+            WritePlan {
+                source: "b".into(),
+                target: "reference-existing".into(),
+                bytes: b"conflict".to_vec(),
+                action: "import".into(),
+            },
+        ];
+        assert!(apply_transaction(root, &writes).is_err());
+        assert!(!root.join("reference/first.md").exists());
+        assert_eq!(fs::read(root.join("reference-existing")).unwrap(), b"user");
+    }
+    #[test]
+    fn journal_recovery_removes_only_transaction_payloads() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        let stage = root.join(".engcrate/tmp/import-recovery");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+        fs::write(stage.join("payload"), b"transaction bytes").unwrap();
+        fs::write(root.join("reference/note.md"), b"transaction bytes").unwrap();
+        let journal = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import-recovery".into(),
+            writes: vec![JournalWrite {
+                destination: "reference/note.md".into(),
+                staged: "payload".into(),
+            }],
+            installed: vec!["reference/note.md".into()],
+        };
+        let jp = stage.join("journal.json");
+        fs::write(&jp, serde_json::to_vec(&journal).unwrap()).unwrap();
+        recover_import(root, &jp).unwrap();
+        assert!(!root.join("reference/note.md").exists());
+        assert!(!stage.exists());
+    }
+    #[test]
+    fn recovery_rejects_journal_destinations_outside_instance() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        let stage = root.join(".engcrate/tmp/import-recovery");
+        fs::create_dir_all(&stage).unwrap();
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+        fs::write(stage.join("payload"), b"transaction bytes").unwrap();
+        let journal = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import-recovery".into(),
+            writes: vec![JournalWrite {
+                destination: "../../outside".into(),
+                staged: "payload".into(),
+            }],
+            installed: Vec::new(),
+        };
+        let jp = stage.join("journal.json");
+        fs::write(&jp, serde_json::to_vec(&journal).unwrap()).unwrap();
+        assert!(recover_import(root, &jp).is_err());
+    }
+    #[test]
+    fn rollback_does_not_delete_changed_file() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        let stage = root.join(".engcrate/tmp/import");
+        fs::create_dir_all(&stage).unwrap();
+        fs::write(stage.join("payload"), b"original").unwrap();
+        fs::write(root.join("note"), b"user edit").unwrap();
+        let j = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import".into(),
+            writes: vec![JournalWrite {
+                destination: "note".into(),
+                staged: "payload".into(),
+            }],
+            installed: vec!["note".into()],
+        };
+        assert!(rollback(root, &stage, &j).is_err());
+        assert_eq!(fs::read(root.join("note")).unwrap(), b"user edit");
+    }
 
-#[test]
-fn recovery_leaves_matching_files_not_recorded_as_installed() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let stage = root.join(".engcrate/tmp/import-uninstalled");
-    fs::create_dir_all(&stage).unwrap();
-    fs::create_dir_all(root.join(".engcrate")).unwrap();
-    fs::create_dir_all(root.join("reference")).unwrap();
-    let marker = crate::InstanceMarker {
-        format_version: 1,
-        instance_id: Uuid::new_v4().to_string(),
-        created_at: now_rfc3339().unwrap(),
-        preferred_language: None,
-    };
-    fs::write(
-        root.join(".engcrate/instance.json"),
-        serde_json::to_vec(&marker).unwrap(),
-    )
-    .unwrap();
-    fs::write(stage.join("payload"), b"same bytes").unwrap();
-    fs::write(root.join("reference/user.md"), b"same bytes").unwrap();
-    let journal = Journal {
-        version: 1,
-        stage_dir: ".engcrate/tmp/import-uninstalled".into(),
-        writes: vec![JournalWrite {
-            destination: "reference/user.md".into(),
-            staged: "payload".into(),
-        }],
-        installed: Vec::new(),
-    };
-    let journal_path = stage.join("journal.json");
-    fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+    #[test]
+    fn recovery_leaves_matching_files_not_recorded_as_installed() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let stage = root.join(".engcrate/tmp/import-uninstalled");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+        fs::write(stage.join("payload"), b"same bytes").unwrap();
+        fs::write(root.join("reference/user.md"), b"same bytes").unwrap();
+        let journal = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import-uninstalled".into(),
+            writes: vec![JournalWrite {
+                destination: "reference/user.md".into(),
+                staged: "payload".into(),
+            }],
+            installed: Vec::new(),
+        };
+        let journal_path = stage.join("journal.json");
+        fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
 
-    recover_import(root, &journal_path).unwrap();
+        recover_import(root, &journal_path).unwrap();
 
-    assert_eq!(fs::read(root.join("reference/user.md")).unwrap(), b"same bytes");
-    assert!(!stage.exists());
-}
+        assert_eq!(
+            fs::read(root.join("reference/user.md")).unwrap(),
+            b"same bytes"
+        );
+        assert!(!stage.exists());
+    }
 
-#[test]
-fn recovery_rejects_journal_outside_its_staging_directory() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().join("instance");
-    let stage = root.join(".engcrate/tmp/import-external");
-    fs::create_dir_all(&stage).unwrap();
-    fs::create_dir_all(root.join(".engcrate")).unwrap();
-    fs::create_dir_all(root.join("reference")).unwrap();
-    let marker = crate::InstanceMarker {
-        format_version: 1,
-        instance_id: Uuid::new_v4().to_string(),
-        created_at: now_rfc3339().unwrap(),
-        preferred_language: None,
-    };
-    fs::write(
-        root.join(".engcrate/instance.json"),
-        serde_json::to_vec(&marker).unwrap(),
-    )
-    .unwrap();
-    fs::write(stage.join("payload"), b"transaction bytes").unwrap();
-    fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
-    let journal = Journal {
-        version: 1,
-        stage_dir: ".engcrate/tmp/import-external".into(),
-        writes: vec![JournalWrite {
-            destination: "reference/user.md".into(),
-            staged: "payload".into(),
-        }],
-        installed: vec!["reference/user.md".into()],
-    };
-    let journal_path = stage.join("journal.json");
-    fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
-    let external_journal = temp.path().join("external-journal.json");
-    fs::copy(&journal_path, &external_journal).unwrap();
+    #[test]
+    fn recovery_rejects_journal_outside_its_staging_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("instance");
+        let stage = root.join(".engcrate/tmp/import-external");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+        fs::write(stage.join("payload"), b"transaction bytes").unwrap();
+        fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
+        let journal = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import-external".into(),
+            writes: vec![JournalWrite {
+                destination: "reference/user.md".into(),
+                staged: "payload".into(),
+            }],
+            installed: vec!["reference/user.md".into()],
+        };
+        let journal_path = stage.join("journal.json");
+        fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+        let external_journal = temp.path().join("external-journal.json");
+        fs::copy(&journal_path, &external_journal).unwrap();
 
-    assert!(recover_import(&root, &external_journal).is_err());
-    assert_eq!(fs::read(root.join("reference/user.md")).unwrap(), b"transaction bytes");
-}
+        assert!(recover_import(&root, &external_journal).is_err());
+        assert_eq!(
+            fs::read(root.join("reference/user.md")).unwrap(),
+            b"transaction bytes"
+        );
+    }
 
-#[cfg(unix)]
-#[test]
-fn recovery_rejects_symlinked_staged_payload() {
-    use std::os::unix::fs::symlink;
+    #[cfg(unix)]
+    #[test]
+    fn recovery_rejects_symlinked_staged_payload() {
+        use std::os::unix::fs::symlink;
 
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let stage = root.join(".engcrate/tmp/import-symlink");
-    fs::create_dir_all(&stage).unwrap();
-    fs::create_dir_all(root.join(".engcrate")).unwrap();
-    fs::create_dir_all(root.join("reference")).unwrap();
-    let marker = crate::InstanceMarker {
-        format_version: 1,
-        instance_id: Uuid::new_v4().to_string(),
-        created_at: now_rfc3339().unwrap(),
-        preferred_language: None,
-    };
-    fs::write(
-        root.join(".engcrate/instance.json"),
-        serde_json::to_vec(&marker).unwrap(),
-    )
-    .unwrap();
-    let external_payload = temp.path().join("external-payload");
-    fs::write(&external_payload, b"transaction bytes").unwrap();
-    symlink(&external_payload, stage.join("payload")).unwrap();
-    fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
-    let journal = Journal {
-        version: 1,
-        stage_dir: ".engcrate/tmp/import-symlink".into(),
-        writes: vec![JournalWrite {
-            destination: "reference/user.md".into(),
-            staged: "payload".into(),
-        }],
-        installed: vec!["reference/user.md".into()],
-    };
-    let journal_path = stage.join("journal.json");
-    fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let stage = root.join(".engcrate/tmp/import-symlink");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+        let external_payload = temp.path().join("external-payload");
+        fs::write(&external_payload, b"transaction bytes").unwrap();
+        symlink(&external_payload, stage.join("payload")).unwrap();
+        fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
+        let journal = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import-symlink".into(),
+            writes: vec![JournalWrite {
+                destination: "reference/user.md".into(),
+                staged: "payload".into(),
+            }],
+            installed: vec!["reference/user.md".into()],
+        };
+        let journal_path = stage.join("journal.json");
+        fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
 
-    assert!(recover_import(root, &journal_path).is_err());
-    assert_eq!(fs::read(root.join("reference/user.md")).unwrap(), b"transaction bytes");
-}
-
+        assert!(recover_import(root, &journal_path).is_err());
+        assert_eq!(
+            fs::read(root.join("reference/user.md")).unwrap(),
+            b"transaction bytes"
+        );
+    }
 }

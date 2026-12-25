@@ -1794,7 +1794,9 @@ fn main_result() -> Result<(), String> {
                 let cwd = env::current_dir().map_err(|error| error.to_string())?;
                 let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
                 import::recover_import(&instance.root, Path::new(&args[2]))?;
-                println!("Import rollback completed; unchanged files owned by the journal were removed.");
+                println!(
+                    "Import rollback completed; unchanged files owned by the journal were removed."
+                );
                 return Ok(());
             }
             if args.len() < 2 || args.len() > 4 {
@@ -1804,14 +1806,19 @@ fn main_result() -> Result<(), String> {
             for option in args.iter().skip(2) {
                 match option.as_str() {
                     "--apply" if !apply => apply = true,
-                    _ => return Err("usage: engcrate import <SOURCE> [--apply] [--json]".to_string()),
+                    _ => {
+                        return Err("usage: engcrate import <SOURCE> [--apply] [--json]".to_string())
+                    }
                 }
             }
             let cwd = env::current_dir().map_err(|error| error.to_string())?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
             let report = import::import_path(Path::new(&args[1]), &instance.root, apply)?;
             if json_output {
-                println!("{}", serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?
+                );
             } else {
                 import::print_report(&report);
             }
