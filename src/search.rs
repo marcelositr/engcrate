@@ -675,12 +675,8 @@ fn collect_search_documents(
 
         let document_fingerprint = fingerprint(&text);
         if modified_ns > 0 && !force_scan {
-            if let Some((
-                cached_modified,
-                cached_length,
-                cached_fingerprint,
-                cached_warnings,
-            )) = cached_metadata.get(&path_text)
+            if let Some((cached_modified, cached_length, cached_fingerprint, cached_warnings)) =
+                cached_metadata.get(&path_text)
             {
                 if *cached_modified == modified_ns
                     && *cached_length == byte_len
@@ -1406,18 +1402,18 @@ mod tests {
             relative,
             "capture",
             "Preserved metadata fixture",
-            "unique-cache-old",
+            "redwoodtree",
             None,
             &[],
         );
 
-        let before = run_search(temp.path(), "unique-cache-old", None, None, 10).unwrap();
+        let before = run_search(temp.path(), "redwoodtree", None, None, 10).unwrap();
         assert_eq!(before.results.len(), 1);
 
         let path = temp.path().join(relative);
         let original_modified = fs::metadata(&path).unwrap().modified().unwrap();
         let original = fs::read_to_string(&path).unwrap();
-        let updated = original.replace("unique-cache-old", "unique-cache-new");
+        let updated = original.replace("redwoodtree", "blueoakleaf");
         assert_eq!(original.len(), updated.len());
         fs::write(&path, updated).unwrap();
 
@@ -1429,11 +1425,11 @@ mod tests {
             original_modified
         );
 
-        let after = run_search(temp.path(), "unique-cache-new", None, None, 10).unwrap();
+        let after = run_search(temp.path(), "blueoakleaf", None, None, 10).unwrap();
         assert_eq!(after.results.len(), 1);
         assert_eq!(after.updated_documents, 1);
 
-        let stale = run_search(temp.path(), "unique-cache-old", None, None, 10).unwrap();
+        let stale = run_search(temp.path(), "redwoodtree", None, None, 10).unwrap();
         assert!(stale.results.is_empty());
     }
 
