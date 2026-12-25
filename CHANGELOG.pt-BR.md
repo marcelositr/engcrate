@@ -10,5 +10,6 @@ Primeiro candidato ao beta privado Linux.
 - Fluxos CLI para inicialização e seleção de instâncias, captura, projetos, decisões, notas, validação, diagnóstico e consulta de versão.
 - Busca local FTS5 com índice SQLite reconstruível.
 - Servidor MCP local, somente leitura via stdio, com oito ferramentas de leitura documentadas.
+- Recuperação explícita do registro local de instâncias corrompido, preservando os bytes originais em um backup exclusivo.
 - Linux é a única plataforma oferecida e validada neste beta privado.
 - Importação, exportação e upgrade não fazem parte desta versão.
