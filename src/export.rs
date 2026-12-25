@@ -16,6 +16,7 @@ pub struct ExportReport {
     pub source: String,
     pub destination: String,
     pub dry_run: bool,
+    pub applied: bool,
     pub files: usize,
     pub total_bytes: u64,
     pub warnings: Vec<String>,
@@ -109,11 +110,115 @@ pub fn plan_export(source: &Path, destination: &Path) -> Result<ExportReport, St
         source: root.display().to_string(),
         destination: destination.display().to_string(),
         dry_run: true,
+        applied: false,
         files: items.len(),
         total_bytes,
         warnings,
         items,
     })
+}
+
+/// Build an export report and optionally publish the complete tree.
+///
+/// Publication is staged beside the destination and made visible with one
+/// same-filesystem directory rename. The source tree is never modified.
+pub fn export_path(
+    source: &Path,
+    destination: &Path,
+    apply: bool,
+) -> Result<ExportReport, String> {
+    let mut report = plan_export(source, destination)?;
+    report.dry_run = !apply;
+
+    if apply {
+        publish_export(&report)?;
+        report.applied = true;
+    }
+
+    Ok(report)
+}
+
+fn publish_export(report: &ExportReport) -> Result<(), String> {
+    let source_root = Path::new(&report.source);
+    let destination = Path::new(&report.destination);
+    let parent = destination
+        .parent()
+        .ok_or_else(|| format!("{}: destination has no parent directory", destination.display()))?;
+
+    let staging = tempfile::Builder::new()
+        .prefix(".engcrate-export-")
+        .tempdir_in(parent)
+        .map_err(|error| {
+            format!(
+                "{}: cannot create export staging directory: {error}",
+                parent.display()
+            )
+        })?;
+
+    for item in &report.items {
+        let source = source_root.join(&item.source);
+        let metadata = fs::symlink_metadata(&source).map_err(|error| {
+            format!(
+                "{}: cannot inspect source during export publication: {error}",
+                source.display()
+            )
+        })?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(format!(
+                "{}: source changed after export planning; regular files only",
+                source.display()
+            ));
+        }
+        if metadata.len() != item.bytes {
+            return Err(format!(
+                "{}: source changed after export planning; expected {} bytes, found {}",
+                source.display(),
+                item.bytes,
+                metadata.len()
+            ));
+        }
+
+        let target = staging.path().join(&item.destination);
+        let target_parent = target.parent().ok_or_else(|| {
+            format!("{}: export item has no parent directory", target.display())
+        })?;
+        fs::create_dir_all(target_parent).map_err(|error| {
+            format!(
+                "{}: cannot create staged export directory: {error}",
+                target_parent.display()
+            )
+        })?;
+
+        let copied = fs::copy(&source, &target).map_err(|error| {
+            format!(
+                "{}: cannot copy file into export staging: {error}",
+                source.display()
+            )
+        })?;
+        if copied != item.bytes {
+            return Err(format!(
+                "{}: source changed during export copy; expected {} bytes, copied {}",
+                source.display(),
+                item.bytes,
+                copied
+            ));
+        }
+    }
+
+    let staging_path = staging.keep();
+    if let Err(error) = fs::rename(&staging_path, destination) {
+        let cleanup = fs::remove_dir_all(&staging_path);
+        let cleanup_note = cleanup
+            .err()
+            .map(|cleanup_error| format!("; staging cleanup also failed: {cleanup_error}"))
+            .unwrap_or_default();
+        return Err(format!(
+            "{}: cannot publish complete export directory: {error}{cleanup_note}",
+            destination.display()
+        ));
+    }
+
+    Ok(())
 }
 
 fn resolve_destination(path: &Path) -> Result<PathBuf, String> {
@@ -348,6 +453,102 @@ mod tests {
             .unwrap();
         assert_eq!(attachment.bytes, b"preserve these bytes".len() as u64);
         assert_eq!(attachment.destination, attachment.source);
+    }
+
+    #[test]
+    fn dry_run_export_does_not_create_destination() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::write(root.join("README.md"), b"unchanged source").unwrap();
+
+        let report = export_path(&root, &destination, false).unwrap();
+
+        assert!(report.dry_run);
+        assert!(!report.applied);
+        assert!(!destination.exists());
+        assert_eq!(fs::read(root.join("README.md")).unwrap(), b"unchanged source");
+    }
+
+    #[test]
+    fn apply_publishes_exact_bytes_and_leaves_source_unchanged() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        let files = [
+            ("README.md", b"readme bytes".as_slice()),
+            ("inbox/note.md", b"markdown bytes".as_slice()),
+            ("attachments/data.bin", b"\\x00\\x01binary\\xff".as_slice()),
+            (".engcrate/private.json", b"private metadata".as_slice()),
+        ];
+        for (relative, bytes) in files {
+            let path = root.join(relative);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, bytes).unwrap();
+        }
+
+        let source_readme = fs::read(root.join("README.md")).unwrap();
+        let source_note = fs::read(root.join("inbox/note.md")).unwrap();
+        let source_attachment = fs::read(root.join("attachments/data.bin")).unwrap();
+
+        let report = export_path(&root, &destination, true).unwrap();
+
+        assert!(!report.dry_run);
+        assert!(report.applied);
+        assert_eq!(fs::read(destination.join("README.md")).unwrap(), source_readme);
+        assert_eq!(
+            fs::read(destination.join("inbox/note.md")).unwrap(),
+            source_note
+        );
+        assert_eq!(
+            fs::read(destination.join("attachments/data.bin")).unwrap(),
+            source_attachment
+        );
+        assert!(!destination.join(".engcrate").exists());
+        assert_eq!(fs::read(root.join("README.md")).unwrap(), source_readme);
+        assert_eq!(fs::read(root.join("inbox/note.md")).unwrap(), source_note);
+        assert_eq!(
+            fs::read(root.join("attachments/data.bin")).unwrap(),
+            source_attachment
+        );
+    }
+
+    #[test]
+    fn apply_publishes_into_an_existing_empty_destination() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::write(root.join("README.md"), b"readme").unwrap();
+        fs::create_dir(&destination).unwrap();
+
+        let report = export_path(&root, &destination, true).unwrap();
+
+        assert!(report.applied);
+        assert_eq!(fs::read(destination.join("README.md")).unwrap(), b"readme");
+    }
+
+    #[test]
+    fn failed_staging_does_not_publish_a_partial_destination() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        let destination = temporary.path().join("export");
+        instance(&root);
+        fs::write(root.join("README.md"), b"readme").unwrap();
+        fs::write(root.join("inbox/note.md"), b"note").unwrap();
+
+        let report = plan_export(&root, &destination).unwrap();
+        fs::remove_file(root.join("inbox/note.md")).unwrap();
+
+        let error = publish_export(&report).unwrap_err();
+
+        assert!(error.contains("cannot inspect source during export publication"));
+        assert!(!destination.exists());
+        assert!(fs::read_dir(temporary.path())
+            .unwrap()
+            .all(|entry| !entry.unwrap().file_name().to_string_lossy().starts_with(".engcrate-export-")));
     }
 
     #[test]
