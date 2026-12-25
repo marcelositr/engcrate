@@ -643,4 +643,21 @@ mod tests {
         assert!(error.contains("destination must not be a symlink"));
         assert!(fs::read_dir(outside).unwrap().next().is_none());
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_special_files_inside_exported_directories() {
+        use std::os::unix::net::UnixListener;
+
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        instance(&root);
+        let socket_path = root.join("inbox/local.sock");
+        let _socket = UnixListener::bind(&socket_path).unwrap();
+
+        let error = plan_export(&root, &temporary.path().join("export")).unwrap_err();
+
+        assert!(error.contains("special filesystem entries are not exportable"));
+        assert!(!temporary.path().join("export").exists());
+    }
 }
