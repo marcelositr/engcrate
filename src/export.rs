@@ -122,11 +122,7 @@ pub fn plan_export(source: &Path, destination: &Path) -> Result<ExportReport, St
 ///
 /// Publication is staged beside the destination and made visible with one
 /// same-filesystem directory rename. The source tree is never modified.
-pub fn export_path(
-    source: &Path,
-    destination: &Path,
-    apply: bool,
-) -> Result<ExportReport, String> {
+pub fn export_path(source: &Path, destination: &Path, apply: bool) -> Result<ExportReport, String> {
     let mut report = plan_export(source, destination)?;
     report.dry_run = !apply;
 
@@ -141,9 +137,12 @@ pub fn export_path(
 fn publish_export(report: &ExportReport) -> Result<(), String> {
     let source_root = Path::new(&report.source);
     let destination = Path::new(&report.destination);
-    let parent = destination
-        .parent()
-        .ok_or_else(|| format!("{}: destination has no parent directory", destination.display()))?;
+    let parent = destination.parent().ok_or_else(|| {
+        format!(
+            "{}: destination has no parent directory",
+            destination.display()
+        )
+    })?;
 
     let staging = tempfile::Builder::new()
         .prefix(".engcrate-export-")
@@ -179,9 +178,9 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
         }
 
         let target = staging.path().join(&item.destination);
-        let target_parent = target.parent().ok_or_else(|| {
-            format!("{}: export item has no parent directory", target.display())
-        })?;
+        let target_parent = target
+            .parent()
+            .ok_or_else(|| format!("{}: export item has no parent directory", target.display()))?;
         fs::create_dir_all(target_parent).map_err(|error| {
             format!(
                 "{}: cannot create staged export directory: {error}",
@@ -504,7 +503,10 @@ mod tests {
 
         assert!(!report.dry_run);
         assert!(report.applied);
-        assert_eq!(fs::read(destination.join("README.md")).unwrap(), source_readme);
+        assert_eq!(
+            fs::read(destination.join("README.md")).unwrap(),
+            source_readme
+        );
         assert_eq!(
             fs::read(destination.join("inbox/note.md")).unwrap(),
             source_note
@@ -553,15 +555,13 @@ mod tests {
 
         assert!(error.contains("cannot inspect source during export publication"));
         assert!(!destination.exists());
-        let staging_remains = fs::read_dir(temporary.path())
-            .unwrap()
-            .any(|entry| {
-                entry
-                    .unwrap()
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with(".engcrate-export-")
-            });
+        let staging_remains = fs::read_dir(temporary.path()).unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".engcrate-export-")
+        });
         assert!(!staging_remains);
     }
 
