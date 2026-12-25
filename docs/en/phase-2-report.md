@@ -1,6 +1,6 @@
 # Phase 2 report — complete CLI and validation
 
-**Status: APPROVED BY MUÇARELO; LOCAL LINUX TEST SUITE PASSED; PHASE 2 CLOSED.**
+**Status: APPROVED BY MUÇARELO; LOCAL LINUX TEST SUITE PASSED; PHASE 2 CLOSED.** Integrated into `main` by PR #4, merge commit `534d2e8c0cb8f7680c14a6c12c0f207957ccdf53`.
 
 Implementation branch: `fix/phase-2-write-confinement-final`  
 Audited correction commit: `c8b13e7` — `Fix Phase 2 portability checks and tests`  
