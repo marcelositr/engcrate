@@ -483,7 +483,7 @@ fn doctor_reports_corrupt_registry_without_hiding_resolution_source() {
 
 #[cfg(unix)]
 #[test]
-fn doctor_does_not_treat_dangling_registry_symlink_as_missing() {
+fn doctor_rejects_registry_symlink_even_when_target_is_valid() {
     use std::os::unix::fs::symlink;
 
     let temp = tempdir().unwrap();
@@ -506,12 +506,11 @@ fn doctor_does_not_treat_dangling_registry_symlink_as_missing() {
     );
 
     let registry_path = config.join("engcrate").join("instances.json");
+    let target_path = config.join("engcrate").join("registry-target.json");
+    let valid_registry = std::fs::read(&registry_path).unwrap();
+    std::fs::write(&target_path, valid_registry).unwrap();
     std::fs::remove_file(&registry_path).unwrap();
-    symlink(
-        config.join("engcrate").join("missing-target.json"),
-        &registry_path,
-    )
-    .unwrap();
+    symlink(&target_path, &registry_path).unwrap();
 
     let doctor = run(&bin, &vault, &config, &["doctor", "--json"]);
     assert!(doctor.status.success());
@@ -523,7 +522,7 @@ fn doctor_does_not_treat_dangling_registry_symlink_as_missing() {
     assert!(report["registry"]["error"]
         .as_str()
         .unwrap()
-        .contains("cannot read registry"));
+        .contains("registry must be a regular file"));
     let action = report["registry"]["suggested_action"].as_str().unwrap();
     assert!(action.contains("regular non-symlink file"));
     assert!(action.contains("bytes are readable"));
@@ -1006,6 +1005,29 @@ fn instance_recover_preserves_corrupt_registry_and_allows_reregistering_other_in
             .unwrap();
 
     let registry_path = config.join("engcrate").join("instances.json");
+    let valid_registry_before_recovery = std::fs::read(&registry_path).unwrap();
+    for empty_label in ["", "   "] {
+        let rejected = run(
+            &bin,
+            &first,
+            &config,
+            &[
+                "instance",
+                "recover",
+                first.to_str().unwrap(),
+                "--label",
+                empty_label,
+            ],
+        );
+        assert!(!rejected.status.success());
+        assert!(String::from_utf8_lossy(&rejected.stderr)
+            .contains("--label requires a non-empty label value"));
+        assert_eq!(
+            std::fs::read(&registry_path).unwrap(),
+            valid_registry_before_recovery
+        );
+    }
+
     let corrupt_bytes = b"\xff{ malformed registry bytes \x00".to_vec();
     std::fs::write(&registry_path, &corrupt_bytes).unwrap();
 
