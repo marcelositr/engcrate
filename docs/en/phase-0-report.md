@@ -72,7 +72,7 @@ Earlier successful matrix: [run #13](https://github.com/marcelositr/engcrate/act
 - [x] Fictitious examples cover all eight document types.
 - [x] Registry schema, fixture and validator pass fresh Linux/macOS/Windows CI.
 - [x] FTS5 spike passes Linux/macOS/Windows CI.
-- [ ] At the Phase 0 baseline, Portuguese translation of the normative docs listed above was still pending. Translation was completed during Phase 5; technical cross-review was completed during Phase 5 and is recorded in the Phase 5 report.
+- [x] At the Phase 0 baseline, Portuguese translation of the normative docs listed above was still pending. Translation was completed during Phase 5; technical cross-review was completed during Phase 5 and is recorded in the Phase 5 report.
 - [ ] Crates.io name reservation and manual .com.br check remain prerequisites for any future public distribution; they are not requirements for the current private Linux beta.
 
 ## Decisions and rationale
