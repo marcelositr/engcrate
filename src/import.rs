@@ -171,12 +171,246 @@ fn rewrite_markdown_attachment_links(body:&str,current_source:&Path,current_targ
 
 fn attachment_tree_bytes(root:&Path)->Result<u64,String>{let meta=match fs::symlink_metadata(root){Ok(m)=>m,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>return Ok(0),Err(e)=>return Err(e.to_string())};if meta.file_type().is_symlink(){return Err(format!("{}: attachments directory must not be a symlink",root.display()))}if !meta.is_dir(){return Err(format!("{}: attachments path is not a directory",root.display()))}let mut total=0u64;let mut stack=vec![root.to_path_buf()];while let Some(dir)=stack.pop(){for entry in fs::read_dir(&dir).map_err(|e|format!("{}: {e}",dir.display()))?{let entry=entry.map_err(|e|e.to_string())?;let path=entry.path();let m=fs::symlink_metadata(&path).map_err(|e|e.to_string())?;if m.file_type().is_symlink(){continue}if m.is_dir(){stack.push(path)}else if m.is_file(){total=total.saturating_add(m.len())}}}Ok(total)}
 fn sniff(b:&[u8])->Option<(&'static str,&'static str)>{if b.starts_with(b"\xff\xd8\xff"){return Some(("JPEG","jpg"))}if b.starts_with(b"\x89PNG\r\n\x1a\n"){return Some(("PNG","png"))}if b.starts_with(b"GIF87a")||b.starts_with(b"GIF89a"){return Some(("GIF","gif"))}if b.len()>=12&&&b[..4]==b"RIFF"&&&b[8..12]==b"WEBP"{return Some(("WebP","webp"))}if b.starts_with(b"%PDF-"){return Some(("PDF","pdf"))}if b.starts_with(b"\x7fELF")||b.starts_with(b"MZ")||b.starts_with(b"#!")||b.starts_with(&[0xfe,0xed,0xfa,0xce])||b.starts_with(&[0xfe,0xed,0xfa,0xcf])||b.starts_with(&[0xce,0xfa,0xed,0xfe])||b.starts_with(&[0xcf,0xfa,0xed,0xfe]){return None}let s=std::str::from_utf8(b).ok()?;let prefix=s.trim_start().to_ascii_lowercase();if prefix.starts_with("<svg")||(prefix.starts_with("<?xml")&&prefix.find("<svg").map(|i|i<1024).unwrap_or(false)){return None}if s.as_bytes().contains(&0)||s.chars().any(|c|c.is_control()&&!matches!(c,'\n'|'\r'|'\t')){return None}Some(("plain text","txt"))}
-fn apply_transaction(root:&Path,writes:&[WritePlan])->Result<(),String>{let tmp_rel=Path::new(".engcrate/tmp");check_path(root,tmp_rel)?;let tmp=root.join(tmp_rel);fs::create_dir_all(&tmp).map_err(|e|e.to_string())?;let stage=tmp.join(format!("import-{}",Uuid::new_v4()));fs::create_dir(&stage).map_err(|e|e.to_string())?;let mut j=Journal{version:1,stage_dir:stage.strip_prefix(root).unwrap_or(&stage).to_string_lossy().into(),writes:Vec::new(),installed:Vec::new()};for(i,w)in writes.iter().enumerate(){let name=format!("payload-{i:06}");if let Err(e)=fs::write(stage.join(&name),&w.bytes){let _=fs::remove_dir_all(&stage);return Err(format!("could not stage {}: {e}",w.source))}j.writes.push(JournalWrite{destination:w.target.to_string_lossy().into(),staged:name})}let jp=stage.join("journal.json");save_journal(&jp,&j)?;for w in writes{check_path(root,&w.target)?;let target=root.join(&w.target);let parent=target.parent().ok_or("target parent missing")?;fs::create_dir_all(parent).map_err(|e|e.to_string())?;check_path(root,w.target.parent().unwrap_or(Path::new("")))?;if let Err(e)=atomic_write(&target,&w.bytes,false){let rb=rollback(root,&stage,&j);return Err(format!("import failed: {e}; rollback: {rb:?}"))}j.installed.push(w.target.to_string_lossy().into());if let Err(e)=save_journal(&jp,&j){let rb=rollback(root,&stage,&j);return Err(format!("journal update failed: {e}; rollback: {rb:?}"))}}for w in writes{let target=root.join(&w.target);if let Err(e)=check_path(root,&w.target){let rb=rollback(root,&stage,&j);return Err(format!("post-write verification path check failed: {e}; rollback: {rb:?}"))}match fs::read(&target){Ok(actual) if actual==w.bytes=>{},_=>{let rb=rollback(root,&stage,&j);return Err(format!("post-write verification failed for {}; rollback: {rb:?}",target.display()))}}}fs::remove_dir_all(&stage).map_err(|e|format!("import applied but staging cleanup failed: {e}"))?;Ok(())}
+fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
+    let tmp_rel = Path::new(".engcrate/tmp");
+    check_path(root, tmp_rel)?;
+    let tmp = root.join(tmp_rel);
+    fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    check_path(root, tmp_rel)?;
+    let stage = tmp.join(format!("import-{}", Uuid::new_v4()));
+    fs::create_dir(&stage).map_err(|e| e.to_string())?;
+
+    let mut journal = Journal {
+        version: 1,
+        stage_dir: stage.strip_prefix(root).unwrap_or(&stage).to_string_lossy().into(),
+        writes: Vec::new(),
+        installed: Vec::new(),
+    };
+
+    for (index, write) in writes.iter().enumerate() {
+        let staged = format!("payload-{index:06}");
+        if let Err(error) = fs::write(stage.join(&staged), &write.bytes) {
+            let _ = fs::remove_dir_all(&stage);
+            return Err(format!("could not stage {}: {error}", write.source));
+        }
+        journal.writes.push(JournalWrite {
+            destination: write.target.to_string_lossy().into(),
+            staged,
+        });
+    }
+
+    let journal_path = stage.join("journal.json");
+    if let Err(error) = save_journal(&journal_path, &journal) {
+        let cleanup = fs::remove_dir_all(&stage);
+        return Err(match cleanup {
+            Ok(()) => format!("could not create import journal: {error}"),
+            Err(cleanup_error) => format!(
+                "could not create import journal: {error}; staging cleanup failed: {cleanup_error}"
+            ),
+        });
+    }
+
+    for write in writes {
+        let install = (|| -> Result<(), String> {
+            check_path(root, &write.target)?;
+            let target = root.join(&write.target);
+            let parent = target.parent().ok_or("target parent missing")?;
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            check_path(root, write.target.parent().unwrap_or(Path::new("")))?;
+            atomic_write(&target, &write.bytes, false)
+        })();
+
+        if let Err(error) = install {
+            let rollback_result = rollback(root, &stage, &journal);
+            return Err(format!("import failed: {error}; rollback: {rollback_result:?}"));
+        }
+
+        journal.installed.push(write.target.to_string_lossy().into());
+        if let Err(error) = save_journal(&journal_path, &journal) {
+            let rollback_result = rollback(root, &stage, &journal);
+            return Err(format!(
+                "journal update failed: {error}; rollback: {rollback_result:?}"
+            ));
+        }
+    }
+
+    for write in writes {
+        let target = root.join(&write.target);
+        if let Err(error) = check_path(root, &write.target) {
+            let rollback_result = rollback(root, &stage, &journal);
+            return Err(format!(
+                "post-write verification path check failed: {error}; rollback: {rollback_result:?}"
+            ));
+        }
+        match fs::read(&target) {
+            Ok(actual) if actual == write.bytes => {}
+            _ => {
+                let rollback_result = rollback(root, &stage, &journal);
+                return Err(format!(
+                    "post-write verification failed for {}; rollback: {rollback_result:?}",
+                    target.display()
+                ));
+            }
+        }
+    }
+
+    fs::remove_dir_all(&stage)
+        .map_err(|e| format!("import applied but staging cleanup failed: {e}"))?;
+    Ok(())
+}
 fn save_journal(p:&Path,j:&Journal)->Result<(),String>{atomic_write(p,&serde_json::to_vec_pretty(j).map_err(|e|e.to_string())?,true)}
 fn check_path(root:&Path,rel:&Path)->Result<(),String>{if rel.components().any(|c|!matches!(c,Component::Normal(_))){return Err("destination traversal rejected".into())}let mut p=root.to_path_buf();for c in rel.components(){p.push(c.as_os_str());if let Ok(m)=fs::symlink_metadata(&p){if m.file_type().is_symlink(){return Err(format!("{}: symlink in destination path",p.display()))}}}Ok(())}
-fn rollback(root:&Path,stage:&Path,j:&Journal)->Result<(),String>{let mut errors=Vec::new();for rel in j.installed.iter().rev(){if let Err(error)=check_path(root,Path::new(rel)){errors.push(format!("{rel}: {error}"));continue}let target=root.join(rel);let staged=j.writes.iter().find(|w|w.destination==*rel).map(|w|stage.join(&w.staged));let expected=staged.and_then(|p|fs::read(p).ok());if let Some(b)=expected{match fs::read(&target){Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},Ok(actual) if actual==b=>{if let Err(e)=fs::remove_file(&target){errors.push(format!("{}: {e}",target.display()))}},_=>errors.push(format!("{} changed; left untouched",target.display()))}}else{errors.push(format!("{} staging payload unavailable; left untouched",target.display()))}}if errors.is_empty(){fs::remove_dir_all(stage).map_err(|e|e.to_string())}else{Err(errors.join("; "))}}
-pub fn recover_import(root:&Path,journal:&Path)->Result<(),String>{let root=root.canonicalize().map_err(|e|e.to_string())?;crate::load_marker(&root)?;let p=if journal.is_absolute(){journal.to_path_buf()}else{root.join(journal)};let j:Journal=serde_json::from_slice(&fs::read(&p).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;if j.version!=1{return Err("unsupported journal version".into())}let stage_rel=Path::new(&j.stage_dir);if stage_rel.components().any(|c|!matches!(c,Component::Normal(_)))||!stage_rel.starts_with(Path::new(".engcrate/tmp")){return Err("journal staging path escapes .engcrate/tmp".into())}let stage=root.join(stage_rel);let stage_meta=fs::symlink_metadata(&stage).map_err(|e|e.to_string())?;if stage_meta.file_type().is_symlink()||!stage_meta.is_dir(){return Err("journal staging directory is not a regular in-instance directory".into())}for entry in &j.writes{let dest=Path::new(&entry.destination);if dest.components().any(|c|!matches!(c,Component::Normal(_)))||!dest.components().next().map(|c|matches!(c,Component::Normal(v) if ["inbox","projects","reference","attachments"].contains(&v.to_str().unwrap_or("")))).unwrap_or(false){return Err(format!("unsafe journal destination '{}'; no recovery performed",entry.destination))}let staged=Path::new(&entry.staged);if staged.components().count()!=1||!staged.components().all(|c|matches!(c,Component::Normal(_))){return Err("unsafe staged payload path; no recovery performed".into())}}let mut recovery=j;recovery.installed=recovery.writes.iter().map(|w|w.destination.clone()).collect();rollback(&root,&stage,&recovery)}
+fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> {
+    let mut errors = Vec::new();
 
+    for relative in journal.installed.iter().rev() {
+        let destination = Path::new(relative);
+        if let Err(error) = check_path(root, destination) {
+            errors.push(format!("{relative}: {error}"));
+            continue;
+        }
+
+        let Some(write) = journal.writes.iter().find(|write| write.destination == *relative) else {
+            errors.push(format!("{relative}: installed path is absent from the journal plan"));
+            continue;
+        };
+
+        let staged = stage.join(&write.staged);
+        match fs::symlink_metadata(&staged) {
+            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {}
+            Ok(_) => {
+                errors.push(format!("{}: staged payload is not a regular file", staged.display()));
+                continue;
+            }
+            Err(error) => {
+                errors.push(format!("{}: staged payload unavailable: {error}", staged.display()));
+                continue;
+            }
+        }
+
+        let expected = match fs::read(&staged) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                errors.push(format!("{}: cannot read staged payload: {error}", staged.display()));
+                continue;
+            }
+        };
+        let target = root.join(destination);
+        match fs::read(&target) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Ok(actual) if actual == expected => {
+                if let Err(error) = fs::remove_file(&target) {
+                    errors.push(format!("{}: {error}", target.display()));
+                }
+            }
+            _ => errors.push(format!("{} changed; left untouched", target.display())),
+        }
+    }
+
+    if errors.is_empty() {
+        fs::remove_dir_all(stage).map_err(|e| e.to_string())
+    } else {
+        Err(errors.join("; "))
+    }
+}
+pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
+    let root = root.canonicalize().map_err(|e| e.to_string())?;
+    crate::load_marker(&root)?;
+
+    let requested = if journal_path.is_absolute() {
+        journal_path.to_path_buf()
+    } else {
+        root.join(journal_path)
+    };
+    let requested_metadata = fs::symlink_metadata(&requested).map_err(|e| e.to_string())?;
+    if requested_metadata.file_type().is_symlink() || !requested_metadata.is_file() {
+        return Err("journal must be a regular file, not a symlink".into());
+    }
+    let requested = requested.canonicalize().map_err(|e| e.to_string())?;
+    let journal: Journal =
+        serde_json::from_slice(&fs::read(&requested).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    if journal.version != 1 {
+        return Err("unsupported journal version".into());
+    }
+
+    let stage_relative = Path::new(&journal.stage_dir);
+    let stage_components: Vec<_> = stage_relative.components().collect();
+    if stage_components.len() != 3
+        || !stage_relative.starts_with(Path::new(".engcrate/tmp"))
+        || stage_components
+            .iter()
+            .any(|component| !matches!(component, Component::Normal(_)))
+    {
+        return Err("journal staging path must be a direct child of .engcrate/tmp".into());
+    }
+    check_path(&root, stage_relative)?;
+    let stage = root.join(stage_relative);
+    let stage_metadata = fs::symlink_metadata(&stage).map_err(|e| e.to_string())?;
+    if stage_metadata.file_type().is_symlink() || !stage_metadata.is_dir() {
+        return Err("journal staging directory is not a regular in-instance directory".into());
+    }
+
+    let journal_relative = stage_relative.join("journal.json");
+    check_path(&root, &journal_relative)?;
+    let expected_journal = root.join(&journal_relative).canonicalize().map_err(|e| e.to_string())?;
+    if requested != expected_journal {
+        return Err("journal must be journal.json inside its own staging directory".into());
+    }
+
+    let mut destinations = std::collections::HashSet::new();
+    let mut staged_names = std::collections::HashSet::new();
+    for write in &journal.writes {
+        let destination = Path::new(&write.destination);
+        let components: Vec<_> = destination.components().collect();
+        let valid_root = components.first().map(|component| match component {
+            Component::Normal(name) => ["inbox", "projects", "reference", "attachments"]
+                .contains(&name.to_str().unwrap_or("")),
+            _ => false,
+        }).unwrap_or(false);
+        if !valid_root
+            || components.len() < 2
+            || components
+                .iter()
+                .any(|component| !matches!(component, Component::Normal(_)))
+        {
+            return Err(format!(
+                "unsafe journal destination '{}'; no recovery performed",
+                write.destination
+            ));
+        }
+        if !destinations.insert(write.destination.as_str()) {
+            return Err("duplicate destination in import journal; no recovery performed".into());
+        }
+
+        let staged = Path::new(&write.staged);
+        if staged.components().count() != 1
+            || !staged.components().all(|component| matches!(component, Component::Normal(_)))
+            || !staged_names.insert(write.staged.as_str())
+        {
+            return Err("invalid or duplicate staged payload path; no recovery performed".into());
+        }
+        let staged_path = stage.join(staged);
+        let metadata = fs::symlink_metadata(&staged_path).map_err(|e| {
+            format!("{}: staged payload unavailable: {e}", staged_path.display())
+        })?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(format!(
+                "{}: staged payload must be a regular file; no recovery performed",
+                staged_path.display()
+            ));
+        }
+    }
+
+    let mut installed = std::collections::HashSet::new();
+    for destination in &journal.installed {
+        if !destinations.contains(destination.as_str()) || !installed.insert(destination.as_str()) {
+            return Err("journal installed list contains an unknown or duplicate destination; no recovery performed".into());
+        }
+    }
+
+    rollback(&root, &stage, &journal)
+}
 #[cfg(test)]mod tests{use super::*;
 #[test]fn attachment_content_allowlist(){assert_eq!(sniff(b"\xff\xd8\xffx").unwrap().1,"jpg");assert_eq!(sniff(b"\x89PNG\r\n\x1a\nx").unwrap().1,"png");assert_eq!(sniff(b"GIF89ax").unwrap().1,"gif");assert_eq!(sniff(b"RIFFxxxxWEBPx").unwrap().1,"webp");assert_eq!(sniff(b"%PDF-1.7").unwrap().1,"pdf");assert_eq!(sniff(b"text\n").unwrap().1,"txt");}
 #[test]fn rejects_executables_svg_and_binary(){assert!(sniff(b"\x7fELF").is_none());assert!(sniff(b"MZ").is_none());assert!(sniff(b"#!/bin/sh").is_none());assert!(sniff(b"<svg/>").is_none());assert!(sniff(b"a\0b").is_none());}
@@ -186,7 +420,7 @@ pub fn recover_import(root:&Path,journal:&Path)->Result<(),String>{let root=root
 #[test]fn ambiguous_wikilink_is_not_guessed(){let e=vec![Entry{relative:"a/Guide.md".into(),bytes:vec![],markdown:true},Entry{relative:"b/Guide.md".into(),bytes:vec![],markdown:true}];let mut t=HashMap::new();t.insert(PathBuf::from("a/Guide.md"),PathBuf::from("reference/a/guide.md"));t.insert(PathBuf::from("b/Guide.md"),PathBuf::from("reference/b/guide.md"));let(o,n)=wikilinks("[[Guide]]",Path::new("c.md"),&e,&t);assert_eq!(n,1);assert_eq!(o,"[[Guide]]");}
 #[test]fn wikilink_alias_and_heading_convert(){let e=vec![Entry{relative:"Guide.md".into(),bytes:vec![],markdown:true}];let mut t=HashMap::new();t.insert(PathBuf::from("Guide.md"),PathBuf::from("reference/guide.md"));t.insert(PathBuf::from("x.md"),PathBuf::from("reference/x.md"));let(o,n)=wikilinks("[[Guide#Decisions|design]]",Path::new("x.md"),&e,&t);assert_eq!(n,0);assert_eq!(o,"[design](guide.md#decisions)");}
 #[test]fn apply_failure_rolls_back_files_installed_earlier(){let t=tempfile::tempdir().unwrap();let root=t.path();fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join("reference-existing"),b"user").unwrap();let writes=vec![WritePlan{source:"a".into(),target:"reference/first.md".into(),bytes:b"new".to_vec(),action:"import".into()},WritePlan{source:"b".into(),target:"reference-existing".into(),bytes:b"conflict".to_vec(),action:"import".into()}];assert!(apply_transaction(root,&writes).is_err());assert!(!root.join("reference/first.md").exists());assert_eq!(fs::read(root.join("reference-existing")).unwrap(),b"user");}
-#[test]fn journal_recovery_removes_only_transaction_payloads(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import-recovery");fs::create_dir_all(&stage).unwrap();fs::create_dir_all(root.join("reference")).unwrap();let marker=crate::InstanceMarker{format_version:1,instance_id:Uuid::new_v4().to_string(),created_at:now_rfc3339().unwrap(),preferred_language:None};fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join(".engcrate/instance.json"),serde_json::to_vec(&marker).unwrap()).unwrap();fs::write(stage.join("payload"),b"transaction bytes").unwrap();fs::write(root.join("reference/note.md"),b"transaction bytes").unwrap();let journal=Journal{version:1,stage_dir:".engcrate/tmp/import-recovery".into(),writes:vec![JournalWrite{destination:"reference/note.md".into(),staged:"payload".into()}],installed:Vec::new()};let jp=stage.join("journal.json");fs::write(&jp,serde_json::to_vec(&journal).unwrap()).unwrap();recover_import(root,&jp).unwrap();assert!(!root.join("reference/note.md").exists());assert!(!stage.exists());}
+#[test]fn journal_recovery_removes_only_transaction_payloads(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import-recovery");fs::create_dir_all(&stage).unwrap();fs::create_dir_all(root.join("reference")).unwrap();let marker=crate::InstanceMarker{format_version:1,instance_id:Uuid::new_v4().to_string(),created_at:now_rfc3339().unwrap(),preferred_language:None};fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join(".engcrate/instance.json"),serde_json::to_vec(&marker).unwrap()).unwrap();fs::write(stage.join("payload"),b"transaction bytes").unwrap();fs::write(root.join("reference/note.md"),b"transaction bytes").unwrap();let journal=Journal{version:1,stage_dir:".engcrate/tmp/import-recovery".into(),writes:vec![JournalWrite{destination:"reference/note.md".into(),staged:"payload".into()}],installed:vec!["reference/note.md".into()]};let jp=stage.join("journal.json");fs::write(&jp,serde_json::to_vec(&journal).unwrap()).unwrap();recover_import(root,&jp).unwrap();assert!(!root.join("reference/note.md").exists());assert!(!stage.exists());}
 #[test]fn recovery_rejects_journal_destinations_outside_instance(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import-recovery");fs::create_dir_all(&stage).unwrap();let marker=crate::InstanceMarker{format_version:1,instance_id:Uuid::new_v4().to_string(),created_at:now_rfc3339().unwrap(),preferred_language:None};fs::create_dir_all(root.join(".engcrate")).unwrap();fs::write(root.join(".engcrate/instance.json"),serde_json::to_vec(&marker).unwrap()).unwrap();fs::write(stage.join("payload"),b"transaction bytes").unwrap();let journal=Journal{version:1,stage_dir:".engcrate/tmp/import-recovery".into(),writes:vec![JournalWrite{destination:"../../outside".into(),staged:"payload".into()}],installed:Vec::new()};let jp=stage.join("journal.json");fs::write(&jp,serde_json::to_vec(&journal).unwrap()).unwrap();assert!(recover_import(root,&jp).is_err());}
 #[test]fn rollback_does_not_delete_changed_file(){let t=tempfile::tempdir().unwrap();let root=t.path();let stage=root.join(".engcrate/tmp/import");fs::create_dir_all(&stage).unwrap();fs::write(stage.join("payload"),b"original").unwrap();fs::write(root.join("note"),b"user edit").unwrap();let j=Journal{version:1,stage_dir:".engcrate/tmp/import".into(),writes:vec![JournalWrite{destination:"note".into(),staged:"payload".into()}],installed:vec!["note".into()]};assert!(rollback(root,&stage,&j).is_err());assert_eq!(fs::read(root.join("note")).unwrap(),b"user edit");}
 }
