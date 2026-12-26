@@ -26,7 +26,8 @@ MAN1_PT_BR_PAGES = \
 build:
 	$(CARGO) build --release --locked
 
-install: build
+install:
+	test -x target/release/engcrate || { echo "run make build first"; exit 1; }
 	$(INSTALL) -D -m 0755 target/release/engcrate "$(DESTDIR)$(BINDIR)/engcrate"
 	for page in $(MAN1_PAGES); do \
 		$(INSTALL) -D -m 0644 "$$page" "$(DESTDIR)$(MANDIR)/man1/$$(basename "$$page")" || exit $$?; \
