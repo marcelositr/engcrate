@@ -1,6 +1,4 @@
-use crate::{
-    document_type_matches_location, parse_frontmatter, slugify, validate_document,
-};
+use crate::{document_type_matches_location, parse_frontmatter, slugify, validate_document};
 use serde_json::{json, Value};
 use std::fs::{self, File};
 use std::io::Read;
