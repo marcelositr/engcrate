@@ -1,11 +1,11 @@
 # Linux installation
 
-Engcrate is currently distributed only as a private Linux beta. The repository is private; access to it is required. Do not treat these instructions as a public installation promise for other platforms.
+Engcrate 1.0.0 is currently a private, unreleased Linux candidate on main. The repository is private; access to it is required. No release tag or public binary/package has been published.
 
 ## Requirements
 
 - Linux.
-- Rust 1.88 or newer for the integrated `main` beta. The 1.0 / final-audit candidate declares Rust 1.89 as its MSRV.
+- Rust 1.89 or newer (the declared MSRV of the 1.0.0 candidate).
 - A working C compiler and system linker. The bundled SQLite build compiles native C code; a system SQLite installation is not required.
 - Git, when installing directly from the private repository.
 
@@ -19,7 +19,7 @@ Configure Git authentication for the private repository first. Cargo uses Git to
 cargo install --git https://github.com/marcelositr/engcrate.git --branch main --locked
 ```
 
-Cargo installs the `engcrate` executable into its configured binary directory, normally `~/.cargo/bin`. Ensure that directory is in your `PATH`.
+Cargo installs the `engcrate` executable into its configured binary directory, normally `~/.cargo/bin`. Ensure that directory is in your `PATH`. This method installs the executable only; it does not install the system manual pages.
 
 Check the installation:
 
@@ -28,19 +28,25 @@ engcrate version
 engcrate --help
 ```
 
-## Install the 1.0 audit candidate
+## Install the executable and manual pages
 
-The final-audit candidate is not integrated into `main`. Use the private branch `audit/final-code-docs` and Rust 1.89 or newer when testing that candidate. It remains a Linux-only candidate and is not a released 1.0 package.
+From a source checkout of main, run:
+
+```sh
+sudo make install
+```
+
+This builds the Release executable and installs it under `/usr/local/bin`, with section 1 manual pages under `/usr/local/share/man/man1`. Override `PREFIX`, `BINDIR`, `MANDIR` or `DESTDIR` for packaging and staged installs. See the [Unix manual pages guide](man-pages.md).
 
 ## Install from an existing checkout
 
 From the repository root on the branch or tag you intend to install. The current private beta is integrated into `main`:
 
 ```sh
-cargo install --path . --locked
+make install
 ```
 
-This installs the executable into Cargo's configured binary directory.
+This installs the executable and manual pages using the Makefile. To install only the executable with Cargo, use `cargo install --path . --locked`.
 
 ## Build and run the local release binary
 
