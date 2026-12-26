@@ -48,6 +48,26 @@ fn import(root: &Path, source: &Path, config: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
+fn empty_gitkeep_files_are_ignored_but_non_empty_files_are_preserved() {
+    let (_t, root, source, config) = setup();
+    fs::create_dir_all(source.join("nested")).unwrap();
+    fs::write(source.join(".gitkeep"), b"").unwrap();
+    fs::write(source.join("nested/.gitkeep"), b"keep this content").unwrap();
+
+    let out = import(&root, &source, &config, &["--apply"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!root.join("attachments/gitkeep.txt").exists());
+    assert_eq!(
+        fs::read(root.join("attachments/nested/gitkeep.txt")).unwrap(),
+        b"keep this content"
+    );
+}
+
+#[test]
 fn source_and_destination_trees_must_not_overlap() {
     let (_t, root, _source, config) = setup();
     let out = import(&root, &root, &config, &[]);
