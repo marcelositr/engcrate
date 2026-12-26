@@ -841,7 +841,7 @@ fn destination(p: &Path, k: &str, project: Option<&str>) -> Result<PathBuf, Stri
         "project-note" | "runbook" | "postmortem" if project.is_some() => PathBuf::from("projects")
             .join(project.unwrap())
             .join("notes")
-            .join(file)
+            .join(file),
         "map" => PathBuf::from("reference/maps").join(file),
         _ => PathBuf::from("reference").join(file),
     })
