@@ -1,6 +1,6 @@
 # Desenho da importação
 
-Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas em `phase-6-1.0`; a suíte local completa de testes Linux, incluindo os casos hostis da Fase 6, foi executada e suas evidências estão registradas no [relatório candidato da Fase 6](fase-6.md). A revisão final de consistência documental bilíngue foi concluída e os metadados do pacote estão em `1.0.0`; ainda faltam a validação local e o aceite do dono para o release. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
+Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas na candidata da Fase 6. A linha de base do commit `4ceb290` passou na suíte Linux executada pelo responsável (181 aprovados, 0 falhas e 1 ignorado); as alterações da auditoria final estão isoladas em `audit/final-code-docs` e exigem revalidação local. A documentação bilíngue foi revisada em cruzamento e corrigida. O aceite do responsável para o release continua pendente. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
 
 ## Mapeamento de destinos aprovado
 
@@ -39,6 +39,10 @@ O destino `notes/` na raiz está explicitamente proibido. Diretórios aprovados 
 - `engcrate import recover <JOURNAL>`: rollback conservador a partir de um journal de transação retido.
 
 O comando de importação nunca faz commit nem push.
+
+## Limites de varredura da importação
+
+O scanner da origem é limitado a 4.096 entradas de filesystem, 32 níveis de diretório, 500 arquivos Markdown, 1 MiB por arquivo Markdown e 256 MiB de bytes lidos no total. A inspeção do tamanho agregado dos anexos já existentes no destino também é limitada a 4.096 entradas e 32 níveis de diretório. Exceder um orçamento global de inspeção da origem ou do destino aborta o planejamento; não produz importação parcial considerada bem-sucedida.
 
 ## Anexos
 
