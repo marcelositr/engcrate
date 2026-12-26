@@ -1,6 +1,6 @@
 # Import design
 
-Status: approved import design. Import and independent export are implemented on `phase-6-1.0`; the full local Linux test suite, including Phase 6 hostile cases, has been executed and its evidence is recorded in the [Phase 6 candidate report](phase-6-report.md). The final bilingual documentation consistency review is complete and package metadata is set to `1.0.0`; local validation and owner release acceptance remain pending. Upgrade/migration is not implemented because no newer content format has been defined.
+Status: approved import design. Import and independent export are implemented in the Phase 6 candidate. Baseline commit `4ceb290` passed the owner-run Linux suite (181 passed, 0 failed, 1 ignored); final audit changes are isolated on `audit/final-code-docs` and require local revalidation. The bilingual documentation has been cross-reviewed and corrected. Owner release acceptance remains pending. Upgrade/migration is not implemented because no newer content format has been defined.
 
 ## Approved destination mapping
 
@@ -39,6 +39,10 @@ The root-level `notes/` destination is explicitly forbidden. Existing approved d
 - `engcrate import recover <JOURNAL>`: conservative rollback from a retained transaction journal.
 
 The import command never commits or pushes.
+
+## Import scan limits
+
+The source scanner is bounded to 4,096 filesystem entries, 32 directory levels, 500 Markdown files, 1 MiB per Markdown file and 256 MiB total bytes read. Existing destination attachments are also bounded during aggregate-size inspection to 4,096 entries and 32 directory levels. Exceeding a global source or destination inspection budget aborts planning; it does not produce a partial successful import.
 
 ## Attachments
 
