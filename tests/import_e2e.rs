@@ -249,14 +249,19 @@ fn import_report_counts_only_actual_markdown_conversions() {
         String::from_utf8_lossy(&out.stderr)
     );
     let report = String::from_utf8_lossy(&out.stdout);
-    assert!(report.contains("Imported: 4  Converted: 2  Excluded: 0"), "{report}");
+    assert!(
+        report.contains("Imported: 4  Converted: 2  Excluded: 0"),
+        "{report}"
+    );
     assert!(report.contains("import: plain.md -> reference/plain.md"));
     assert!(report.contains("import: unknown-frontmatter.md -> reference/unknown-frontmatter.md"));
     assert!(report.contains("convert: wikilink.md -> reference/wikilink.md"));
     assert!(report.contains("convert: relative-link.md -> reference/relative-link.md"));
-    assert!(fs::read_to_string(root.join("reference/unknown-frontmatter.md"))
-        .unwrap()
-        .contains("custom_field: keep-me"));
+    assert!(
+        fs::read_to_string(root.join("reference/unknown-frontmatter.md"))
+            .unwrap()
+            .contains("custom_field: keep-me")
+    );
 }
 
 #[test]
