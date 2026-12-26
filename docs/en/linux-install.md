@@ -5,7 +5,7 @@ Engcrate is currently distributed only as a private Linux beta. The repository i
 ## Requirements
 
 - Linux.
-- Rust 1.88 or newer, with Cargo. The project declares Rust 1.88 as its minimum supported compiler version.
+- Rust 1.88 or newer for the integrated `main` beta. The 1.0 / final-audit candidate declares Rust 1.89 as its MSRV.
 - A working C compiler and system linker. The bundled SQLite build compiles native C code; a system SQLite installation is not required.
 - Git, when installing directly from the private repository.
 
@@ -27,6 +27,10 @@ Check the installation:
 engcrate version
 engcrate --help
 ```
+
+## Install the 1.0 audit candidate
+
+The final-audit candidate is not integrated into `main`. Use the private branch `audit/final-code-docs` and Rust 1.89 or newer when testing that candidate. It remains a Linux-only candidate and is not a released 1.0 package.
 
 ## Install from an existing checkout
 
