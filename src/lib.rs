@@ -326,7 +326,7 @@ pub fn first_nonempty_line(body: &str) -> Option<String> {
 }
 
 pub fn render_document(metadata: &Value, body: &str) -> Result<String, String> {
-    let yaml = serde_yaml_ng::to_string(metadata)
+    let yaml = serde_saphyr::to_string(metadata)
         .map_err(|e| format!("could not serialize frontmatter: {e}"))?;
     Ok(format!("---\n{}---\n\n{}", yaml, body))
 }
