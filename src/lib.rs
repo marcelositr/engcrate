@@ -1690,7 +1690,15 @@ fn scan_attachments_inner(
 fn inspect_stored_attachment(
     path: &Path,
     read_budget: Option<u64>,
-) -> Result<(u64, Option<(&'static str, &'static str)>, u64, Option<String>), String> {
+) -> Result<
+    (
+        u64,
+        Option<(&'static str, &'static str)>,
+        u64,
+        Option<String>,
+    ),
+    String,
+> {
     let before = fs::symlink_metadata(path).map_err(|error| {
         format!(
             "{}: cannot inspect attachment metadata: {error}",
@@ -2393,16 +2401,13 @@ mod attachment_validation_tests {
         scan_attachments(root, &mut report).unwrap();
 
         assert!(report.warnings.iter().any(|warning| {
-            warning.contains("credentials.txt:2")
-                && warning.contains("credential assignment")
+            warning.contains("credentials.txt:2") && warning.contains("credential assignment")
         }));
         assert!(report.warnings.iter().any(|warning| {
-            warning.contains("credentials.txt:3")
-                && warning.contains("credential assignment")
+            warning.contains("credentials.txt:3") && warning.contains("credential assignment")
         }));
         assert!(report.warnings.iter().any(|warning| {
-            warning.contains("private-key.txt:1")
-                && warning.contains("private-key material")
+            warning.contains("private-key.txt:1") && warning.contains("private-key material")
         }));
         let warnings = report.warnings.join("\n");
         for secret in [
