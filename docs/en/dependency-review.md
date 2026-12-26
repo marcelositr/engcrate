@@ -74,3 +74,23 @@ Other reviewed expressions include permissive MIT/Apache combinations, Apache-2.
 - [x] Selected direct/transitive license expressions and available license texts inspected.
 - [ ] `r-efi` upstream license-text/notice packaging confirmed before any non-Linux distribution.
 - [x] Isolated clean Release build measured after `cargo clean`: **6 min 05 s (365.177 s)**.
+
+## 1.0 candidate dependency snapshot
+
+This section supersedes the beta dependency versions above for the `audit/final-code-docs` / 1.0 candidate branch. The preceding 115-package inventory and its footprint measurements are historical evidence for the 0.2 beta lockfile; they are not the current 1.0 dependency inventory.
+
+| Dependency | 1.0 candidate resolution | Product use |
+|---|---:|---|
+| `jsonschema` | 0.63.2 | Runtime validation of Draft 2020-12 schemas. |
+| `serde` / `serde_json` | 1.0 line | Typed metadata and JSON contracts; `serde_json::Value` remains the internal metadata representation. |
+| `serde-saphyr` | 3.2.0 | YAML frontmatter parsing and serialization. |
+| `rusqlite` | 0.41.0 | Derived SQLite FTS5 index. |
+| `libsqlite3-sys` | 0.39.1 | Bundled SQLite implementation resolved by rusqlite. |
+| `tempfile` | 3.27.0 | Editor scratch files and same-filesystem staging. |
+| `libc` | 0.2 line | Unix filesystem and process primitives; standard-library file locking is used for the cross-platform registry lock. |
+| `time` | 0.3 line | UTC RFC3339 timestamps. |
+| `uuid` | 1.20 line | Stable instance/document identifiers. |
+
+The candidate declares Rust 1.89 as its MSRV. `serde_yaml_ng` and `unsafe-libyaml` are no longer in the dependency tree. The lockfile contains 123 package entries. The owner-run `cargo audit` scan covered 123 dependencies and reported no vulnerabilities or warnings. This is a vulnerability scan, not a substitute for regenerating the full SPDX/license inventory for the candidate lockfile.
+
+See [ADR 0011](adr/0011-dependency-refresh-1.0.md) for the decision and its scope. The exact candidate dependency set has been built and tested on Linux; Windows/macOS runtime and packaging checks remain deferred under ADR 0008.
