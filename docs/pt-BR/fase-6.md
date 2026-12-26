@@ -1,9 +1,9 @@
 # Relatório da Fase 6: importação Markdown e exportação independente
 
-Data: 2026-12-25  
-Branch: `phase-6-1.0`  
-Versão do produto durante a auditoria: `0.2.0-beta.1`  
-Estado: **CANDIDATA TÉCNICA DOCUMENTADA; CRITÉRIOS DE LANÇAMENTO 1.0 AINDA NÃO ENCERRADOS**
+Data: 2026-12-26  
+Branch: `audit/final-code-docs` (baseada no commit `4ceb290` de `phase-6-1.0`)  
+Versão do produto: candidata `1.0.0`; a `main` integrada continua em `0.2.0-beta.1`  
+Estado: **CORREÇÕES DA AUDITORIA FINAL DE CÓDIGO/DOCUMENTAÇÃO PREPARADAS; REVALIDAÇÃO LOCAL E ACEITE DO RELEASE PENDENTES**
 
 ## Escopo e decisões
 
@@ -11,7 +11,7 @@ A Fase 6 adiciona importação genérica de Markdown e vaults Obsidian, exporta�
 
 O critério de migração foi explicitamente retirado do aceite da Fase 6 e da versão 1.0 com aprovação do dono. Os formatos de instância e documento continuam na versão 1; não existe transição de conteúdo entre uma versão de origem e outra de destino. O índice de busca SQLite é derivado e reconstruível. Uma futura mudança incompatível de formato deverá entregar um projeto real de migração, dry-run, relatório e diff por arquivo, backup recuperável, aplicação atômica, verificação e rollback antes de lançar esse formato. Não existe comando `upgrade` fictício.
 
-A candidata permanece na branch privada `phase-6-1.0`. Ela ainda não foi integrada à `main`. O repositório continua privado e a CI do GitHub Actions permanece pausada por decisão explícita do dono.
+As alterações candidatas estão isoladas na branch privada `audit/final-code-docs`, baseada no commit `4ceb290` de `phase-6-1.0`. Ainda não foram integradas à `main`. O repositório continua privado e a CI do GitHub Actions permanece pausada por decisão explícita do dono.
 
 ## Comportamentos entregues
 
@@ -45,22 +45,22 @@ A candidata permanece na branch privada `phase-6-1.0`. Ela ainda não foi integr
 
 ## Evidências de verificação Linux
 
-O dono executou a suíte local de validação no Linux após atualizar para o commit `0c1149c`:
+O dono executou a suíte local completa de validação no Linux na linha de base do commit `4ceb290`, após a correção de `.gitkeep` na importação/exportação:
 
 | Verificação | Resultado |
 |---|---:|
-| Testes unitários | 82 aprovados |
-| CLI E2E | 31 aprovados |
+| Testes unitários | 97 aprovados |
+| CLI E2E | 33 aprovados |
 | Testes golden | 4 aprovados |
-| Import E2E | 17 aprovados |
-| MCP E2E | 18 aprovados |
+| Import E2E | 23 aprovados |
+| MCP E2E | 21 aprovados |
 | Search E2E | 2 aprovados, 1 ignorado (benchmark manual de 10 mil notas) |
 | Write-confinement E2E | 1 aprovado |
-| **Total** | **155 aprovados, 0 falhas, 1 ignorado** |
+| **Total** | **181 aprovados, 0 falhas, 1 ignorado** |
 | `cargo fmt --all -- --check` | Aprovado |
 | `git diff --check` | Aprovado |
 
-O commit posterior `a4d83c4` alterou somente `docs/en/threat-model.md`. O dono fez o pull com sucesso e informou que `git status --short` não produziu saída. Não foi necessário novo build para essa alteração exclusivamente documental. Nenhum resultado de CI é alegado.
+Esse resultado de 181 testes é evidência da linha de base no commit `4ceb290`, anterior às alterações de código da auditoria final descritas abaixo. A branch de auditoria final ainda não foi executada localmente. Nenhum resultado de CI é alegado.
 
 ## Propriedades de segurança e limitações residuais
 
@@ -79,10 +79,10 @@ A Fase 6 não entrega repositório público, publicação no crates.io, ação s
 
 ## Critérios restantes para o release
 
-Este relatório registra a candidata da Fase 6; não declara o lançamento 1.0 nem encerra a fase. A revisão final de consistência documental bilíngue dos documentos centrais da Fase 6 foi concluída, e os links internos revisados resolvem corretamente. Restam os seguintes critérios:
+Este relatório registra a candidata da Fase 6/1.0; não declara o lançamento 1.0 nem encerra a fase. A documentação bilíngue foi revisada em cruzamento e corrigida nesta branch. Restam os seguintes critérios:
 
 1. Os metadados da versão do pacote em `Cargo.toml` e a entrada do pacote raiz em `Cargo.lock` agora estão em `1.0.0`; as versões dos formatos de conteúdo e do índice permanecem inalteradas.
-2. Reexecutar as verificações locais de formatação, testes e diff após a mudança de versão; não declarar resultados que não foram executados.
+2. Executar formatação, suíte completa de testes, build Release, auditoria de dependências e verificações de diff na branch `audit/final-code-docs`; não declarar resultados antes da execução.
 3. Obter o aceite explícito do dono antes de integrar a branch à `main` ou executar qualquer ação de release/publicação.
 
 A implementação de migração não é critério de lançamento.
