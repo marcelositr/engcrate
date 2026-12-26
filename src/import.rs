@@ -290,8 +290,9 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
         }
         let kind = classify(&e.relative, &meta, project.is_some());
         let target = destination(&e.relative, &kind, project.as_deref())?;
+        let original_body = body.clone();
         let body = if unknown.is_empty() {
-            body.clone()
+            body
         } else {
             format!(
                 "{}\n\n> Original frontmatter preserved verbatim:\n>\n{}",
@@ -384,17 +385,9 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             target,
             bytes: rendered.into_bytes(),
             action: "import".into(),
-            markdown_body: Some(if unknown.is_empty() {
-                body
-            } else {
-                // Keep the original body separate so preserved source frontmatter
-                // is not interpreted as Markdown links during conversion.
-                let original_body = match split_doc(&text, &e.relative) {
-                    Ok((_, original_body, _)) => original_body,
-                    Err(_) => unreachable!("document was already parsed above"),
-                };
-                original_body
-            }),
+            // Keep the original body separate so preserved source frontmatter
+            // is not interpreted as Markdown links during conversion.
+            markdown_body: Some(original_body),
             metadata: Some(normalized),
             raw_frontmatter: if unknown.is_empty() {
                 None
