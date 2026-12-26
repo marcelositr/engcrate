@@ -8,8 +8,8 @@ All notable product changes are recorded here. This project uses product SemVer 
 - Independent Markdown-and-attachment export with dry-run planning, explicit publication and no-overwrite destination rules.
 - Fail-closed native content creation when managed documents use an unknown or unsupported schema version.
 - Expanded compatibility documentation separating product, instance, document, registry and index versions.
-- The full local Linux test suite, including Phase 6 hostile cases, passed: 155 passed, 0 failed, 1 manual benchmark ignored. Owner-run evidence and residual limitations are recorded in the [Phase 6 candidate report](docs/en/phase-6-report.md).
-- The bilingual documentation review is complete and package metadata is set to `1.0.0`. Local validation and explicit owner release acceptance remain pending. No upgrade/migration command is provided because no newer content format has been defined.
+- The `phase-6-1.0` baseline at commit `4ceb290` passed the owner-run Linux suite: 181 passed, 0 failed, 1 ignored. Additional code fixes from the final audit are isolated in `audit/final-code-docs` and await local revalidation. Baseline evidence and residual limitations are recorded in the [Phase 6 candidate report](docs/en/phase-6-report.md).
+- The bilingual candidate documentation has been reviewed and corrected; the final audit branch still requires owner-run local revalidation and explicit release acceptance. No upgrade/migration command is provided because no newer content format has been defined.
 
 ## [0.2.0-beta.1] - 2026-12-25
 
