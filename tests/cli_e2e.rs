@@ -382,7 +382,6 @@ fn instance_register_rejects_blank_labels_and_extra_arguments() {
     assert_eq!(std::fs::read(&registry_path).unwrap(), original_registry);
 }
 
-#[cfg(unix)]
 #[test]
 fn concurrent_instance_registrations_preserve_every_entry() {
     use std::sync::{Arc, Barrier};
