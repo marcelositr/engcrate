@@ -1,6 +1,55 @@
 pub(crate) const MAX_ATTACHMENT_BYTES: u64 = 10 * 1024 * 1024;
 pub(crate) const WARN_ATTACHMENT_TOTAL_BYTES: u64 = 100 * 1024 * 1024;
 
+/// Detect SVG documents after the optional XML prolog and comments.
+fn is_svg_document(text: &str) -> bool {
+    let mut rest = text
+        .strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .trim_start();
+
+    loop {
+        if rest.starts_with("<!--") {
+            let end = rest.find("-->")?;
+            rest = rest[end + 3..].trim_start();
+        } else if rest.starts_with("<?") {
+            let end = rest.find("?>")?;
+            rest = rest[end + 2..].trim_start();
+        } else if rest.starts_with("<!DOCTYPE") {
+            let mut bracket_depth = 0usize;
+            let mut quote = None;
+            let mut end = None;
+            for (index, character) in rest.char_indices().skip(9) {
+                if let Some(active_quote) = quote {
+                    if character == active_quote {
+                        quote = None;
+                    }
+                    continue;
+                }
+                match character {
+                    '"' | '\'' => quote = Some(character),
+                    '[' => bracket_depth += 1,
+                    ']' => bracket_depth = bracket_depth.saturating_sub(1),
+                    '>' if bracket_depth == 0 => {
+                        end = Some(index + character.len_utf8());
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            rest = rest.get(end?..)?.trim_start();
+        } else {
+            break;
+        }
+    }
+
+    let name = rest.strip_prefix('<')?.split(|character: char| {
+        character.is_ascii_whitespace() || matches!(character, '/' | '>')
+    }).next()?;
+    name.eq_ignore_ascii_case("svg").then_some(())
+        .is_some()
+}
+
 /// Identify allowed attachment content independently of its filename extension.
 pub(crate) fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     if bytes.starts_with(b"\xff\xd8\xff") {
@@ -29,14 +78,7 @@ pub(crate) fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
         return None;
     }
     let text = std::str::from_utf8(bytes).ok()?;
-    let prefix = text.trim_start().to_ascii_lowercase();
-    if prefix.starts_with("<svg")
-        || (prefix.starts_with("<?xml")
-            && prefix
-                .find("<svg")
-                .map(|index| index < 1024)
-                .unwrap_or(false))
-    {
+    if is_svg_document(text) {
         return None;
     }
     if text.as_bytes().contains(&0)
@@ -69,6 +111,11 @@ mod tests {
         assert!(sniff(b"MZ").is_none());
         assert!(sniff(b"#!/bin/sh").is_none());
         assert!(sniff(b"<svg/>").is_none());
+        assert!(sniff(b"\xef\xbb\xbf<svg xmlns='http://www.w3.org/2000/svg'/>").is_none());
+        assert!(sniff(b"<!-- exported by a tool -->\n<svg/>").is_none());
+        assert!(sniff(b"<?xml version='1.0'?>\n<!-- comment -->\n<svg/>").is_none());
+        assert!(sniff(b"<!DOCTYPE svg [<!ENTITY x 'y'>]>\n<svg/>").is_none());
+        assert_eq!(sniff(b"<!-- ordinary text comment -->\nplain text").unwrap().1, "txt");
         assert!(sniff(b"a\0b").is_none());
     }
 }
