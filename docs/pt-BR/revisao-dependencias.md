@@ -91,6 +91,34 @@ Esta seção substitui as versões do beta acima para a branch candidata 1.0 `au
 | `time` | linha 0.3 | Timestamps UTC RFC3339. |
 | `uuid` | 1.20 | Identificadores estáveis de instâncias/documentos. |
 
-A candidata declara Rust 1.89 como MSRV. `serde_yaml_ng` e `unsafe-libyaml` não fazem mais parte da árvore de dependências. O lockfile contém 123 entradas de pacotes. A execução de `cargo audit` feita pelo responsável examinou 123 dependências e não reportou vulnerabilidades nem avisos. Essa verificação de vulnerabilidades não substitui a regeneração do inventário SPDX/licenças completo para o lockfile candidato.
+A candidata declara Rust 1.89 como MSRV. `serde_yaml_ng` e `unsafe-libyaml` não fazem mais parte da árvore de dependências. O lockfile contém 123 entradas de pacotes. A execução de `cargo audit` feita pelo responsável examinou 123 dependências e não reportou vulnerabilidades nem avisos. O inventário completo de metadados SPDX/licenças da candidata e os resultados da política local cargo-deny estão registrados em [Política de dependências da candidata 1.0 e verificação local](#politica-de-dependencias-da-candidata-10-e-verificacao-local).
 
 Consulte a [ADR 0011](adr/0011-atualizacao-dependencias-1.0.md) para a decisão e seu escopo. O conjunto exato de dependências candidato foi compilado e testado no Linux; as verificações de runtime e empacotamento em Windows/macOS continuam adiadas conforme a ADR 0008.
+
+
+## Política de dependências da candidata 1.0 e verificação local
+
+A candidata 1.0 agora possui uma política versionada no repositório em `deny.toml`, verificada localmente com cargo-deny 0.22.3. A política inclui dependências de desenvolvimento e usa uma allowlist explícita de licenças:
+
+- MIT
+- Apache-2.0
+- Apache-2.0 WITH LLVM-exception
+- BSD-2-Clause
+- BSD-3-Clause
+- Unicode-3.0
+- Zlib
+- Unlicense
+
+A única exceção específica da candidata é para `borrow-or-share 0.2.4`, que declara MIT-0. MIT-0 não é permitido globalmente. O aviso de licença upstream desse pacote também oferece uma dedicação ao domínio público/alternativa CC0 e licenciamento duplo independente MIT/Apache-2.0; a exceção fica restrita ao pacote e à versão resolvidos neste lockfile.
+
+O Cargo metadata do lockfile candidato informa 123 entradas de pacotes: o pacote do workspace mais 122 pacotes externos. Todos os 122 pacotes externos declaram metadados de licença; nenhum está sem o campo `license`. Esse inventário de metadados é separado da revisão jurídica dos textos de licença e dos avisos necessários para redistribuição.
+
+Verificações locais na branch candidata:
+
+- `cargo deny check licenses`: aprovado.
+- `cargo deny check`: advisories, bans, licenses e sources aprovados.
+- `cargo audit`: código de saída 0; nenhuma advisory foi reportada.
+
+A verificação completa do cargo-deny apresenta cinco avisos de pacotes duplicados: `getrandom` (0.3.4/0.4.4), `r-efi` (5.3.0/7.2.0), `syn` (2.0.119/3.0.10), `windows-link` (0.2.1/0.101.0) e `windows-sys` (0.61.2/0.101.0). São dependências transitivas, surgem de caminhos e requisitos de versão distintos e permanecem como avisos visíveis, sem supressão ou unificação forçada. As verificações não classificam essas duplicidades como bans ou vulnerabilidades.
+
+Esses resultados foram obtidos localmente pelo responsável; a CI foi intencionalmente ignorada nesta auditoria. A revisão pendente dos textos/avisos de licença upstream do `r-efi` continua obrigatória antes de qualquer distribuição de binários fora do Linux. Este documento registra metadados de dependências e resultados de ferramentas, não constitui parecer jurídico.
