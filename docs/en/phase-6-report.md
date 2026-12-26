@@ -79,11 +79,10 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 ## Remaining release gates
 
-This report records the Phase 6 candidate; it does not declare a 1.0 release or close the phase. Remaining gates are:
+This report records the Phase 6 candidate; it does not declare a 1.0 release or close the phase. The final bilingual documentation consistency review for the Phase 6 core documents is complete, and the reviewed internal links resolve. Remaining gates are:
 
-1. Complete the final bilingual documentation and consistency review.
-2. Update product version metadata and lockfile coherently for the approved 1.0 candidate, without changing content-format or index versions unnecessarily.
-3. Re-run the owner's local formatting, test, and diff checks after any non-documentation change; do not claim results not run.
-4. Obtain the owner's explicit acceptance before integrating the branch into `main` or taking any release/publication action.
+1. Update product version metadata and the lockfile coherently for the approved 1.0 candidate, without changing content-format or index versions unnecessarily.
+2. Re-run the owner's local formatting, test, and diff checks after any non-documentation change; do not claim results not run.
+3. Obtain the owner's explicit acceptance before integrating the branch into `main` or taking any release/publication action.
 
 No migration implementation is a release gate.
