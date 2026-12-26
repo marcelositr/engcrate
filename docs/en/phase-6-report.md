@@ -101,7 +101,6 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 This report records the integrated Phase 6 implementation and the `1.0.0-beta.1` pre-release candidate. GitHub tag and pre-release creation are tracked separately from this code/documentation update.
 
-1. Final candidate HEAD `035ec84aa56201b6695e00c0395e6ab8c3e89363` passed `cargo test --all-targets` (194 passed, 0 failed, 1 ignored), `cargo build --release --all-targets`, `cargo fmt --all -- --check`, and `git diff --check`. `cargo audit` and `cargo deny check` passed on the preceding lockfile state; the final change only scopes the direct `libc` dependency to Unix targets and does not change the lockfile.
-2. The independent final audit approved the candidate for merge, and the changes were integrated into `main`. The owner-run Linux validation evidence is recorded above. CI remains paused; no CI result is claimed.
+The source code was validated on Linux at commit `035ec84aa56201b6695e00c0395e6ab8c3e89363`: 194 tests passed, 0 failed, 1 ignored; `cargo build --release --all-targets`, formatting and diff checks passed. `cargo audit` and `cargo deny check` also passed on the reviewed dependency state. The subsequent changes in this update adjust only package-version metadata, lockfile package metadata and documentation. The owner must rerun the local validation commands against the exact `1.0.0-beta.1` checkout before creating the GitHub tag and pre-release. The independent final audit approved the source candidate, which was integrated into `main` by PR #8; man pages were integrated by PR #9. CI remains paused and was not run.
 
 No migration implementation is a release gate. CI remains paused and was not run.
