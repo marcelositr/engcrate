@@ -9,6 +9,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub(crate) mod attachment;
 pub mod export;
 pub mod import;
 pub mod knowledge;
