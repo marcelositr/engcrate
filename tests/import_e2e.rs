@@ -413,7 +413,7 @@ fn wikilinks_to_future_schema_documents_remain_unresolved() {
 #[test]
 fn wikilinks_to_project_notes_without_state_remain_unresolved() {
     let (_t, root, source, config) = setup();
-    fs::write(source.join("A.md"), "See [[Orbit idea]] for details.\n").unwrap();
+    fs::write(source.join("A.md"), "See [[idea]] for details.\n").unwrap();
     fs::create_dir_all(source.join("projects/orbit/notes")).unwrap();
     fs::write(
         source.join("projects/orbit/notes/idea.md"),
