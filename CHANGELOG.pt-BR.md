@@ -9,7 +9,7 @@ As mudanças relevantes do produto são registradas aqui. O versionamento SemVer
 - Bloqueio seguro de criação nativa de conteúdo quando documentos gerenciados usam versões de schema desconhecidas ou não suportadas.
 - Documentação ampliada de compatibilidade, separando versões do produto, instância, documento, registro e índice.
 - A suíte local completa de testes Linux, incluindo os casos hostis da Fase 6, passou: 155 aprovados, 0 falhas e 1 benchmark manual ignorado. As evidências executadas pelo dono e as limitações residuais estão no [relatório candidato da Fase 6](docs/pt-BR/fase-6.md).
-- A revisão final de consistência documental bilíngue, a atualização da versão do produto e o aceite do dono para o release continuam em andamento. Não existe comando de upgrade/migração porque nenhum formato de conteúdo mais novo foi definido.
+- A revisão final de consistência documental bilíngue foi concluída. A atualização dos metadados de versão do produto e do lockfile, seguida do aceite do dono para o release, continua pendente. Não existe comando de upgrade/migração porque nenhum formato de conteúdo mais novo foi definido.
 
 ## [0.2.0-beta.1] - 2026-12-25
 
