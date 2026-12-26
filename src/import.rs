@@ -105,6 +105,16 @@ impl JournalWrite {
     }
 }
 
+fn charge_read_budget(total: &mut u64, amount: u64, label: &str) -> Result<(), String> {
+    *total = total.saturating_add(amount);
+    if *total > MAX_TOTAL_READ_BYTES {
+        return Err(format!(
+            "{label}: recovery read budget exceeds {MAX_TOTAL_READ_BYTES} bytes"
+        ));
+    }
+    Ok(())
+}
+
 fn read_regular_file_limited(path: &Path, maximum: u64, label: &str) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| format!("{}: cannot inspect {label}: {error}", path.display()))?;
@@ -1927,6 +1937,11 @@ where
         return Err("journal must be journal.json inside its own staging directory".into());
     }
 
+    if journal.writes.len() > MAX_SOURCE_ENTRIES {
+        return Err(format!(
+            "import journal exceeds the {MAX_SOURCE_ENTRIES}-write limit; no recovery performed"
+        ));
+    }
     let mut destinations = std::collections::HashSet::new();
     let mut staged_names = std::collections::HashSet::new();
     for write in &journal.writes {
@@ -1990,6 +2005,7 @@ where
     // recorded subset would leave a partially applied import. Preflight every
     // destination before publishing any missing payload during recovery.
     let mut pending_installs = Vec::new();
+    let mut recovery_read_bytes = 0u64;
     for write in &journal.writes {
         let staged_path = stage.join(&write.staged);
         let destination = Path::new(&write.destination);
@@ -1999,6 +2015,7 @@ where
         let staged_result = match fs::symlink_metadata(&staged_path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
                 let bytes = read_regular_file_limited(&staged_path, MAX_ATTACHMENT, "staged payload")?;
+                charge_read_budget(&mut recovery_read_bytes, bytes.len() as u64, "recovery preflight")?;
                 if !write.matches(&bytes) {
                     return Err(format!(
                         "{}: staged payload size or SHA-256 mismatch; no recovery performed",
@@ -2027,6 +2044,7 @@ where
                 match fs::symlink_metadata(&target) {
                     Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
                         let actual = read_regular_file_limited(&target, write.size, "recovery destination")?;
+                        charge_read_budget(&mut recovery_read_bytes, actual.len() as u64, "recovery preflight")?;
                         if !write.matches(&actual) {
                             return Err(format!(
                                 "{} changed; left untouched; no recovery performed",
@@ -2061,6 +2079,7 @@ where
                         "{}: staged payload is absent and destination cannot prove completion: {error}; no recovery performed",
                         staged_path.display()
                     ))?;
+                charge_read_budget(&mut recovery_read_bytes, actual.len() as u64, "recovery preflight")?;
                 if !write.matches(&actual) {
                     return Err(format!(
                         "{}: staged payload is absent and destination hash or size does not match; no recovery performed",
@@ -2111,6 +2130,7 @@ where
     // Verify every destination against the journal's durable size and hash
     // before removing the journal. Staged payloads may already be absent after
     // an interrupted cleanup, but their destinations must still match exactly.
+    let mut verification_read_bytes = 0u64;
     for write in &journal.writes {
         let target = root.join(&write.destination);
         check_path(&root, Path::new(&write.destination))?;
@@ -2119,6 +2139,7 @@ where
                 "{}: destination verification failed: {error}; no recovery cleanup performed",
                 target.display()
             ))?;
+        charge_read_budget(&mut verification_read_bytes, actual.len() as u64, "recovery verification")?;
         if !write.matches(&actual) {
             return Err(format!(
                 "{}: destination size or SHA-256 verification failed; no recovery cleanup performed",
