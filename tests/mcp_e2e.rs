@@ -974,18 +974,34 @@ fn specialized_note_types_are_valid_searchable_and_readable_through_mcp() {
     write_note(
         &root.join("reference/operations.md"),
         "runbook",
-        "Operations runbook",
+        "Reference operations runbook",
         None,
         None,
-        "Distinctive recovery playbook marker for the operations team.",
+        "specializedrunbook recovery playbook marker for reference operations.",
+    );
+    write_note(
+        &root.join("reference/incident-review.md"),
+        "postmortem",
+        "Reference incident postmortem",
+        None,
+        None,
+        "specializedpostmortem incident lessons marker for reference operations.",
+    );
+    write_note(
+        &root.join("projects/demo/notes/operations.md"),
+        "runbook",
+        "Project operations runbook",
+        Some("demo"),
+        None,
+        "specializedrunbook recovery playbook marker for the demo project.",
     );
     write_note(
         &root.join("projects/demo/notes/incident-review.md"),
         "postmortem",
-        "Incident postmortem",
+        "Project incident postmortem",
         Some("demo"),
         None,
-        "Distinctive incident lessons marker for the demo project.",
+        "specializedpostmortem incident lessons marker for the demo project.",
     );
 
     let responses = run_mcp(
@@ -993,50 +1009,75 @@ fn specialized_note_types_are_valid_searchable_and_readable_through_mcp() {
         &[
             call(1, "validate_instance", json!({})),
             call(2, "read_note", json!({"path":"reference/operations.md"})),
+            call(3, "read_note", json!({"path":"reference/incident-review.md"})),
             call(
-                3,
+                4,
+                "read_note",
+                json!({"path":"projects/demo/notes/operations.md"}),
+            ),
+            call(
+                5,
                 "read_note",
                 json!({"path":"projects/demo/notes/incident-review.md"}),
             ),
             call(
-                4,
+                6,
                 "search_notes",
-                json!({"query":"recovery playbook marker","types":["runbook"]}),
+                json!({"query":"specializedrunbook","types":["runbook"]}),
             ),
             call(
-                5,
+                7,
                 "search_notes",
-                json!({"query":"incident lessons marker","types":["postmortem"]}),
+                json!({"query":"specializedpostmortem","types":["postmortem"]}),
             ),
         ],
     );
 
     assert!(
         !tool_is_error(&responses[0]),
-        "validator must accept specialized types in their approved locations: {:?}",
+        "validator must accept both specialized types in both approved locations: {:?}",
         responses[0]
     );
-    assert!(!tool_is_error(&responses[1]), "{:?}", responses[1]);
-    assert_eq!(tool_data(&responses[1])["type"], "runbook");
-    assert_eq!(tool_data(&responses[1])["path"], "reference/operations.md");
-    assert!(!tool_is_error(&responses[2]), "{:?}", responses[2]);
-    assert_eq!(tool_data(&responses[2])["type"], "postmortem");
-    assert_eq!(
-        tool_data(&responses[2])["path"],
-        "projects/demo/notes/incident-review.md"
-    );
-    assert!(!tool_is_error(&responses[3]), "{:?}", responses[3]);
-    assert_eq!(tool_data(&responses[3])["results"][0]["type"], "runbook");
-    assert_eq!(
-        tool_data(&responses[3])["results"][0]["path"],
-        "reference/operations.md"
-    );
-    assert!(!tool_is_error(&responses[4]), "{:?}", responses[4]);
-    assert_eq!(tool_data(&responses[4])["results"][0]["type"], "postmortem");
-    assert_eq!(
-        tool_data(&responses[4])["results"][0]["path"],
-        "projects/demo/notes/incident-review.md"
-    );
+    for (index, expected_type, expected_path) in [
+        (1, "runbook", "reference/operations.md"),
+        (2, "postmortem", "reference/incident-review.md"),
+        (3, "runbook", "projects/demo/notes/operations.md"),
+        (4, "postmortem", "projects/demo/notes/incident-review.md"),
+    ] {
+        assert!(!tool_is_error(&responses[index]), "{:?}", responses[index]);
+        assert_eq!(tool_data(&responses[index])["type"], expected_type);
+        assert_eq!(tool_data(&responses[index])["path"], expected_path);
+    }
+
+    for (index, expected_type, expected_paths) in [
+        (
+            5,
+            "runbook",
+            [
+                "reference/operations.md",
+                "projects/demo/notes/operations.md",
+            ],
+        ),
+        (
+            6,
+            "postmortem",
+            [
+                "reference/incident-review.md",
+                "projects/demo/notes/incident-review.md",
+            ],
+        ),
+    ] {
+        assert!(!tool_is_error(&responses[index]), "{:?}", responses[index]);
+        let results = tool_data(&responses[index])["results"].as_array().unwrap();
+        assert_eq!(results.len(), 2);
+        assert!(results.iter().all(|result| result["type"] == expected_type));
+        for path in expected_paths {
+            assert!(
+                results.iter().any(|result| result["path"] == path),
+                "search results for {expected_type} did not include {path}: {results:?}"
+            );
+        }
+    }
 }
 
 #[test]
