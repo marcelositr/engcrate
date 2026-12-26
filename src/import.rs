@@ -2181,15 +2181,23 @@ mod tests {
         let writes = vec![
             WritePlan {
                 source: "a".into(),
+                source_path: PathBuf::from("a"),
                 target: "reference/first.md".into(),
                 bytes: b"new".to_vec(),
                 action: "import".into(),
+                markdown_body: None,
+                metadata: None,
+                raw_frontmatter: None,
             },
             WritePlan {
                 source: "b".into(),
+                source_path: PathBuf::from("b"),
                 target: "reference-existing".into(),
                 bytes: b"conflict".to_vec(),
                 action: "import".into(),
+                markdown_body: None,
+                metadata: None,
+                raw_frontmatter: None,
             },
         ];
         assert!(apply_transaction(root, &writes).is_err());
