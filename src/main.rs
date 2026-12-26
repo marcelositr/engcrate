@@ -1192,9 +1192,7 @@ fn main_result() -> Result<(), String> {
                     Some(id.as_str()),
                     &env::current_dir().map_err(|e| e.to_string())?,
                 )?;
-                let mut registry = load_registry()?;
-                registry.active_instance_id = Some(resolved.marker.instance_id.clone());
-                save_registry(&registry)?;
+                set_active_instance(&resolved.marker.instance_id)?;
                 println!(
                     "Default instance: {} ({})",
                     resolved.root.display(),
