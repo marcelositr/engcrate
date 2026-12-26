@@ -438,14 +438,22 @@ fn concurrent_instance_registrations_preserve_every_entry() {
         }
     });
 
-    let listed = run(&bin, temp.path(), &shared_config, &["instance", "list", "--json"]);
+    let listed = run(
+        &bin,
+        temp.path(),
+        &shared_config,
+        &["instance", "list", "--json"],
+    );
     assert!(
         listed.status.success(),
         "{}",
         String::from_utf8_lossy(&listed.stderr)
     );
     let registry: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
-    assert_eq!(registry["instances"].as_array().unwrap().len(), vaults.len());
+    assert_eq!(
+        registry["instances"].as_array().unwrap().len(),
+        vaults.len()
+    );
 }
 
 #[test]
