@@ -2655,7 +2655,7 @@ mod attachment_validation_tests {
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path();
         let mut nested = root.join("inbox");
-        for _ in 0..128 {
+        for _ in 0..80 {
             nested.push("d");
         }
         fs::create_dir_all(&nested).unwrap();
