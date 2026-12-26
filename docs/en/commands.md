@@ -1,6 +1,6 @@
 # CLI command contract
 
-This document records the implemented CLI command syntax and stable human/JSON output contracts. Search, the derived index and the local read-only MCP server are integrated in `main`. Import and export are integrated into the 1.0.0 candidate on `main`. The candidate has been validated on Linux; CI remains paused.
+This document records the implemented CLI command syntax and stable human/JSON output contracts. Search, the derived index and the local read-only MCP server are integrated in `main`. Import and export are integrated into the `1.0.0-beta.1` release on `main`. The candidate has been validated on Linux; CI remains paused.
 
 ## Implemented commands
 
