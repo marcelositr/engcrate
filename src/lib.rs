@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
@@ -1500,6 +1500,7 @@ fn scan_attachments_inner(
         ));
         return Ok(());
     }
+    let mut attachment_total_bytes = 0u64;
     let mut pending = vec![(attachments.clone(), 0usize)];
     while let Some((directory, depth)) = pending.pop() {
         let entries = match fs::read_dir(&directory) {
@@ -1601,10 +1602,92 @@ fn scan_attachments_inner(
                         path.display()
                     ));
                 }
+
+                match inspect_stored_attachment(&path) {
+                    Ok((size, content)) => {
+                        attachment_total_bytes = attachment_total_bytes.saturating_add(size);
+                        if size > crate::attachment::MAX_ATTACHMENT_BYTES {
+                            report.errors.push(format!(
+                                "{}: attachment is {} bytes, exceeding the 10 MiB per-file limit",
+                                path.display(),
+                                size
+                            ));
+                        } else {
+                            match content {
+                                Some((kind, expected_extension)) => {
+                                    if extension != expected_extension {
+                                        report.warnings.push(format!(
+                                            "{}: attachment content is {kind}, but its extension is '.{}'; rename it to '.{}'",
+                                            path.display(),
+                                            extension,
+                                            expected_extension
+                                        ));
+                                    }
+                                }
+                                None => report.errors.push(format!(
+                                    "{}: attachment content is not an allowed JPEG, PNG, GIF, WebP, PDF or UTF-8 plain-text payload",
+                                    path.display()
+                                )),
+                            }
+                        }
+                    }
+                    Err(error) => report.errors.push(error),
+                }
             }
         }
     }
+    if attachment_total_bytes > crate::attachment::WARN_ATTACHMENT_TOTAL_BYTES {
+        report.warnings.push(format!(
+            "stored attachments total {} bytes, exceeding the 100 MiB repository-growth warning threshold",
+            attachment_total_bytes
+        ));
+    }
     Ok(())
+}
+
+fn inspect_stored_attachment(
+    path: &Path,
+) -> Result<(u64, Option<(&'static str, &'static str)>), String> {
+    let before = fs::symlink_metadata(path).map_err(|error| {
+        format!("{}: cannot inspect attachment metadata: {error}", path.display())
+    })?;
+    if before.file_type().is_symlink() || !before.is_file() {
+        return Err(format!(
+            "{}: attachment changed to a non-regular file during validation",
+            path.display()
+        ));
+    }
+    if before.len() > crate::attachment::MAX_ATTACHMENT_BYTES {
+        return Ok((before.len(), None));
+    }
+
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    let file = options.open(path).map_err(|error| {
+        format!("{}: cannot safely open attachment: {error}", path.display())
+    })?;
+    let opened = file.metadata().map_err(|error| {
+        format!("{}: cannot inspect opened attachment: {error}", path.display())
+    })?;
+    if !opened.is_file() || opened.len() != before.len() {
+        return Err(format!(
+            "{}: attachment changed during validation; retry after filesystem activity stops",
+            path.display()
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.take(crate::attachment::MAX_ATTACHMENT_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read attachment: {error}", path.display()))?;
+    if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
+        return Ok((opened.len().max(bytes.len() as u64), None));
+    }
+    Ok((opened.len(), crate::attachment::sniff(&bytes)))
 }
 
 fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
