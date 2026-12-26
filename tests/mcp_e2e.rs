@@ -192,7 +192,7 @@ fn imported_nested_note_is_readable_through_mcp() {
     fs::create_dir_all(source.path().join("guides/linux")).unwrap();
     fs::write(
         source.path().join("guides/linux/terminal.md"),
-        "# Terminal guide\\n\\nImported nested content.\\n",
+        "# Terminal guide\n\nImported nested content.\n",
     )
     .unwrap();
 
