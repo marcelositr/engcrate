@@ -1248,7 +1248,7 @@ fn is_markdown_file(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn is_windows_reserved_component(value: &str) -> bool {
+pub(crate) fn is_windows_reserved_component(value: &str) -> bool {
     let base = value.split('.').next().unwrap_or("");
     let uppercase = base.to_ascii_uppercase();
     matches!(
