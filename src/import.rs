@@ -2108,9 +2108,9 @@ where
     }
     let installed_count = pending_count;
 
-    // Verify every destination against its staged payload before removing
-    // the journal. Every payload must exist because the journal is written only
-    // after all staged files have been synced.
+    // Verify every destination against the journal's durable size and hash
+    // before removing the journal. Staged payloads may already be absent after
+    // an interrupted cleanup, but their destinations must still match exactly.
     for write in &journal.writes {
         let target = root.join(&write.destination);
         check_path(&root, Path::new(&write.destination))?;
