@@ -839,19 +839,13 @@ fn destination(p: &Path, k: &str, project: Option<&str>) -> Result<PathBuf, Stri
             .join("decisions")
             .join(file),
         "project-note" | "runbook" | "postmortem" if project.is_some() => {
-            let slug = project.unwrap();
-            let base = PathBuf::from("projects").join(slug);
-            let relative = p
-                .strip_prefix(base.join("notes"))
-                .or_else(|_| p.strip_prefix(&base))
-                .unwrap_or(p);
             PathBuf::from("projects")
-                .join(slug)
+                .join(project.unwrap())
                 .join("notes")
-                .join(safe_name(relative, Some("md"))?)
+                .join(file)
         }
         "map" => PathBuf::from("reference/maps").join(file),
-        _ => PathBuf::from("reference").join(name),
+        _ => PathBuf::from("reference").join(file),
     })
 }
 fn wikilinks(
