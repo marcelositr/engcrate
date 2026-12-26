@@ -1257,7 +1257,12 @@ pub(crate) fn is_windows_reserved_component(value: &str) -> bool {
     ) || ["COM", "LPT"].iter().any(|prefix| {
         uppercase
             .strip_prefix(prefix)
-            .map(|suffix| matches!(suffix, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"))
+            .map(|suffix| {
+                matches!(
+                    suffix,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            })
             .unwrap_or(false)
     })
 }
@@ -2491,9 +2496,7 @@ mod phase2_validation_tests {
                 "{name}"
             );
         }
-        assert!(
-            !validate_managed_path(&root, &root.join("projects/con/state.md")).is_empty()
-        );
+        assert!(!validate_managed_path(&root, &root.join("projects/con/state.md")).is_empty());
     }
 
     #[cfg(unix)]
