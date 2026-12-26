@@ -2,6 +2,8 @@
 
 Status: APROVADA PELO MUÇARELO E PELO RESPONSÁVEL; Fase 3 integrada à `main` pelo PR #5 em 23/12/2026, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Commit de implementação auditado: `5854672`.
 
+Este relatório é um registro histórico da implementação da Fase 3 e da linha de base de dependências do beta 0.2. Os pins exatos `rusqlite 0.40.2` / `libsqlite3-sys 0.38.2` registrados abaixo foram substituídos para a candidata 1.0 pela [ADR 0011](adr/0011-atualizacao-dependencias-1.0.md); os resultados da Fase 3 continuam válidos para o código e lockfile testados naquele momento.
+
 ## Escopo entregue
 
 - Índice SQLite FTS5 descartável em `.engcrate/index.sqlite`; Markdown continua sendo a única fonte da verdade.
