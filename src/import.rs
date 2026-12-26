@@ -598,7 +598,7 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             .as_ref()
             .expect("Markdown write must retain normalized metadata");
         write.bytes = render_document(metadata, &body)?.into_bytes();
-        if converted != attachments_rewritten {
+        if converted != body {
             write.action = "convert".into();
         }
     }
