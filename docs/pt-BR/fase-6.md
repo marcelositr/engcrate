@@ -100,7 +100,7 @@ A Fase 6 não entrega repositório público, publicação no crates.io, ação s
 
 Este relatório registra a candidata da Fase 6/1.0; não declara o lançamento 1.0 nem encerra a fase. A documentação bilíngue foi revisada em cruzamento e corrigida nesta branch. Restam os seguintes critérios:
 
-1. As alterações atuais de recuperação e bloqueio MCP por journal pendente passaram na suíte local completa: 195 aprovados, 0 falhas e 1 ignorado. O build Release e as verificações de dependências foram concluídos antes dessas alterações mais recentes e ainda não foram repetidos no HEAD atual.
+1. As alterações atuais de recuperação e bloqueio MCP por journal pendente passaram na suíte local completa: 195 aprovados, 0 falhas e 1 ignorado. O build Release ainda não foi repetido no HEAD atual. As verificações de dependências (`cargo audit` e `cargo deny check`) foram repetidas contra o lockfile atual e passaram, conforme documentado acima.
 2. Obter o aceite explícito do dono antes de integrar a candidata à `main` ou executar qualquer ação de release/publicação. Este relatório não implica merge, release ou publicação.
 
 A implementação de migração não é critério de lançamento.
