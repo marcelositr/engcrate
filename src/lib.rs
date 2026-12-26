@@ -2310,11 +2310,11 @@ mod attachment_validation_tests {
             .any(|error| error.contains("external.txt")
                 && error.contains("symlink escapes the instance root")));
         assert!(!report.errors.iter().any(|error| {
-            error.contains("external.txt")
-                && error.contains("attachment content is not an allowed")
+            error.contains("external.txt") && error.contains("attachment content is not an allowed")
         }));
-        assert!(!report.warnings.iter().any(|warning| {
-            warning.contains("external.txt") && warning.contains("extension")
-        }));
+        assert!(!report
+            .warnings
+            .iter()
+            .any(|warning| { warning.contains("external.txt") && warning.contains("extension") }));
     }
 }
