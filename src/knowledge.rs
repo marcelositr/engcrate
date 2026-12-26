@@ -1,4 +1,6 @@
-use crate::{parse_frontmatter, slugify, validate_document};
+use crate::{
+    document_type_matches_location, parse_frontmatter, slugify, validate_document,
+};
 use serde_json::{json, Value};
 use std::fs::{self, File};
 use std::io::Read;
@@ -216,7 +218,7 @@ fn read_note_with_limit(root: &Path, input: &str, maximum: u64) -> Result<Value,
         _ => None,
     };
     if let Some(expected_type) = expected {
-        if parsed.metadata["type"].as_str() != Some(expected_type) {
+        if !document_type_matches_location(parsed.metadata["type"].as_str(), expected_type) {
             return Err(format!(
                 "note type does not match its managed location; expected {expected_type}"
             ));
