@@ -672,6 +672,9 @@ fn collect_directory(
                 path.display()
             ));
         }
+        if metadata.is_file() && name == ".gitkeep" && metadata.len() == 0 {
+            continue;
+        }
         if metadata.is_dir() {
             collect_directory(root, &path, files)?;
         } else if metadata.is_file() {
@@ -728,13 +731,15 @@ mod tests {
     }
 
     #[test]
-    fn inventory_preserves_all_selected_files_and_excludes_private_metadata() {
+    fn inventory_ignores_empty_gitkeep_and_preserves_non_empty_files() {
         let temporary = tempdir().unwrap();
         let root = temporary.path().join("instance");
         instance(&root);
         let files = [
             ("README.md", b"readme".as_slice()),
             ("AGENTS.md", b"agents".as_slice()),
+            ("inbox/.gitkeep", b"keep".as_slice()),
+            ("reference/.gitkeep", b"".as_slice()),
             ("inbox/capture.md", b"capture".as_slice()),
             ("projects/demo/state.md", b"state".as_slice()),
             ("reference/manual.md", b"reference".as_slice()),
@@ -771,15 +776,17 @@ mod tests {
                 "README.md",
                 "archive/old.md",
                 "attachments/unknown.bin",
+                "inbox/.gitkeep",
                 "inbox/capture.md",
                 "projects/demo/state.md",
                 "reference/manual.md",
             ]
         );
-        assert_eq!(report.files, 7);
+        assert_eq!(report.files, 8);
         let expected_bytes: u64 = [
             b"readme".len(),
             b"agents".len(),
+            b"keep".len(),
             b"capture".len(),
             b"state".len(),
             b"reference".len(),
