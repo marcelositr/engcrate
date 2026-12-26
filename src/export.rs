@@ -834,6 +834,36 @@ mod tests {
     }
 
     #[test]
+    fn export_rejects_excessive_source_entry_count() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        instance(&root);
+        let attachments = root.join("attachments");
+        for index in 0..=MAX_EXPORT_ENTRIES {
+            fs::write(attachments.join(format!("file-{index}.txt")), b"x").unwrap();
+        }
+
+        let error = plan_export(&root, &temporary.path().join("export")).unwrap_err();
+        assert!(error.contains("export source"));
+        assert!(error.contains("entry inspection limit"));
+    }
+
+    #[test]
+    fn export_rejects_excessive_source_directory_depth() {
+        let temporary = tempdir().unwrap();
+        let root = temporary.path().join("instance");
+        instance(&root);
+        let mut nested = root.join("attachments");
+        for index in 0..=MAX_EXPORT_DEPTH {
+            nested.push(format!("d{index}"));
+        }
+        fs::create_dir_all(&nested).unwrap();
+
+        let error = plan_export(&root, &temporary.path().join("export")).unwrap_err();
+        assert!(error.contains("directory depth limit"));
+    }
+
+    #[test]
     fn empty_instance_has_an_empty_export_inventory() {
         let temporary = tempdir().unwrap();
         let root = temporary.path().join("instance");
