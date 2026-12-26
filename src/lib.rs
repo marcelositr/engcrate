@@ -1649,7 +1649,10 @@ fn inspect_stored_attachment(
     path: &Path,
 ) -> Result<(u64, Option<(&'static str, &'static str)>), String> {
     let before = fs::symlink_metadata(path).map_err(|error| {
-        format!("{}: cannot inspect attachment metadata: {error}", path.display())
+        format!(
+            "{}: cannot inspect attachment metadata: {error}",
+            path.display()
+        )
     })?;
     if before.file_type().is_symlink() || !before.is_file() {
         return Err(format!(
@@ -1668,11 +1671,14 @@ fn inspect_stored_attachment(
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     }
-    let file = options.open(path).map_err(|error| {
-        format!("{}: cannot safely open attachment: {error}", path.display())
-    })?;
+    let file = options
+        .open(path)
+        .map_err(|error| format!("{}: cannot safely open attachment: {error}", path.display()))?;
     let opened = file.metadata().map_err(|error| {
-        format!("{}: cannot inspect opened attachment: {error}", path.display())
+        format!(
+            "{}: cannot inspect opened attachment: {error}",
+            path.display()
+        )
     })?;
     if !opened.is_file() || opened.len() != before.len() {
         return Err(format!(
@@ -2209,7 +2215,6 @@ mod registry_recovery_backup_tests {
     }
 }
 
-
 #[cfg(test)]
 mod attachment_validation_tests {
     use super::*;
@@ -2232,18 +2237,31 @@ mod attachment_validation_tests {
 
         let mut exact_limit = fs::File::create(attachments.join("maximum-size.txt")).unwrap();
         exact_limit
-            .write_all(&vec![b'a'; crate::attachment::MAX_ATTACHMENT_BYTES as usize])
+            .write_all(&vec![
+                b'a';
+                crate::attachment::MAX_ATTACHMENT_BYTES as usize
+            ])
             .unwrap();
 
         let mut report = ValidationReport::default();
         scan_attachments(root, &mut report).unwrap();
 
-        assert!(report.errors.iter().any(|error| error.contains("active.svg")
-            && error.contains("not an allowed")));
-        assert!(report.warnings.iter().any(|warning| warning.contains("mismatched.txt")
-            && warning.contains("extension")));
-        assert!(!report.errors.iter().any(|error| error.contains("maximum-size.txt")));
-        assert!(!report.warnings.iter().any(|warning| warning.contains("maximum-size.txt")));
+        assert!(report
+            .errors
+            .iter()
+            .any(|error| error.contains("active.svg") && error.contains("not an allowed")));
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("mismatched.txt") && warning.contains("extension")));
+        assert!(!report
+            .errors
+            .iter()
+            .any(|error| error.contains("maximum-size.txt")));
+        assert!(!report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("maximum-size.txt")));
     }
 
     #[test]
@@ -2261,10 +2279,14 @@ mod attachment_validation_tests {
         let mut report = ValidationReport::default();
         scan_attachments(root, &mut report).unwrap();
 
-        assert!(report.errors.iter().any(|error| error.contains("oversized.txt")
-            && error.contains("10 MiB")));
-        assert!(report.warnings.iter().any(|warning| warning.contains("100 MiB")
-            && warning.contains("bytes")));
+        assert!(report
+            .errors
+            .iter()
+            .any(|error| error.contains("oversized.txt") && error.contains("10 MiB")));
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("100 MiB") && warning.contains("bytes")));
     }
 
     #[cfg(unix)]
@@ -2282,11 +2304,14 @@ mod attachment_validation_tests {
         let mut report = ValidationReport::default();
         scan_attachments(&root, &mut report).unwrap();
 
-        assert!(report.errors.iter().any(|error| {
-            error.contains("external.txt") && error.contains("symlink escapes the instance root")
-        }));
+        assert!(report
+            .errors
+            .iter()
+            .any(|error| error.contains("external.txt")
+                && error.contains("symlink escapes the instance root")));
         assert!(!report.errors.iter().any(|error| {
-            error.contains("external.txt") && error.contains("attachment content is not an allowed")
+            error.contains("external.txt")
+                && error.contains("attachment content is not an allowed")
         }));
         assert!(!report.warnings.iter().any(|warning| {
             warning.contains("external.txt") && warning.contains("extension")
