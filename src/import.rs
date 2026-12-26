@@ -1476,7 +1476,7 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
     let tmp_rel = Path::new(".engcrate/tmp");
     check_path(root, tmp_rel)?;
     let tmp = root.join(tmp_rel);
-    fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    crate::create_dir_all_durable(&tmp)?;
     check_path(root, tmp_rel)?;
     let stage = tmp.join(format!("import-{}", Uuid::new_v4()));
     fs::create_dir(&stage).map_err(|e| e.to_string())?;
