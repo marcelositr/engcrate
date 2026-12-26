@@ -1,11 +1,11 @@
 # Instalação no Linux
 
-O Engcrate 1.0.0 está atualmente como candidata privada, ainda não lançada, para Linux na main. O repositório é privado; é necessário ter acesso a ele. Nenhuma tag de release ou pacote/binário público foi publicado.
+O Engcrate `1.0.0-beta.1` é a versão beta atual para Linux. É necessário ter acesso ao repositório para instalar a partir do código-fonte.
 
 ## Requisitos
 
 - Linux.
-- Rust 1.89 ou mais recente, MSRV declarado da candidata 1.0.0.
+- Rust 1.89 ou mais recente, MSRV declarado da versão `1.0.0-beta.1`.
 - Compilador C e linker funcionais. A compilação da SQLite incorporada compila código C nativo; não é necessário instalar a SQLite do sistema.
 - Git, para instalar diretamente do repositório privado.
 
@@ -41,7 +41,7 @@ Isso compila o executável Release e instala o binário em `/usr/local/bin` e as
 
 ## Instalar a partir de um checkout existente
 
-Na raiz do repositório, usando a branch ou tag que deseja instalar. O beta privado atual está integrado à `main`:
+Na raiz do repositório, usando a branch ou tag que deseja instalar. O beta atual está integrado à `main`:
 
 ```sh
 make install
