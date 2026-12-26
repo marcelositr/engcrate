@@ -1682,6 +1682,16 @@ fn walk_markdown_inner(
                 .and_then(|value| value.to_str())
                 .unwrap_or("");
             if name == ".gitkeep" {
+                let placeholder = fs::symlink_metadata(&path).map_err(|error| {
+                    format!("{}: cannot inspect placeholder: {error}", path.display())
+                })?;
+                if placeholder.is_file() && placeholder.len() == 0 {
+                    continue;
+                }
+                report.errors.push(format!(
+                    "{}: .gitkeep is reserved for empty directory placeholders; remove its content or rename it",
+                    path.display()
+                ));
                 continue;
             }
             if is_markdown_file(&path) {
