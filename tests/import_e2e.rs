@@ -225,6 +225,41 @@ fn wikilinks_resolve_after_full_inventory_and_unknown_frontmatter_is_preserved()
 }
 
 #[test]
+fn import_report_counts_only_actual_markdown_conversions() {
+    let (_t, root, source, config) = setup();
+    fs::write(source.join("plain.md"), "# Plain note\n").unwrap();
+    fs::write(
+        source.join("unknown-frontmatter.md"),
+        "---\ntitle: Preserved metadata\ncustom_field: keep-me\n---\nNo links here.\n",
+    )
+    .unwrap();
+    fs::write(source.join("wikilink.md"), "See [[Wiki target]].\n").unwrap();
+    fs::write(source.join("Wiki target.md"), "# Wiki target\n").unwrap();
+    fs::write(
+        source.join("relative-link.md"),
+        "See [the target](Linked.md).\n",
+    )
+    .unwrap();
+    fs::write(source.join("Linked.md"), "# Linked target\n").unwrap();
+
+    let out = import(&root, &source, &config, &["--apply"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report = String::from_utf8_lossy(&out.stdout);
+    assert!(report.contains("Imported: 4  Converted: 2  Excluded: 0"), "{report}");
+    assert!(report.contains("import: plain.md -> reference/plain.md"));
+    assert!(report.contains("import: unknown-frontmatter.md -> reference/unknown-frontmatter.md"));
+    assert!(report.contains("convert: wikilink.md -> reference/wikilink.md"));
+    assert!(report.contains("convert: relative-link.md -> reference/relative-link.md"));
+    assert!(fs::read_to_string(root.join("reference/unknown-frontmatter.md"))
+        .unwrap()
+        .contains("custom_field: keep-me"));
+}
+
+#[test]
 fn markdown_extension_is_normalized_to_md() {
     let (_t, root, source, config) = setup();
     fs::write(source.join("overview.markdown"), "# Overview\n").unwrap();
