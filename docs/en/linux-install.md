@@ -1,11 +1,11 @@
 # Linux installation
 
-Engcrate 1.0.0 is currently a private, unreleased Linux candidate on main. The repository is private; access to it is required. No release tag or public binary/package has been published.
+Engcrate `1.0.0-beta.1` is the current Linux pre-release. Repository access is required to install from source.
 
 ## Requirements
 
 - Linux.
-- Rust 1.89 or newer (the declared MSRV of the 1.0.0 candidate).
+- Rust 1.89 or newer (the declared MSRV of `1.0.0-beta.1`).
 - A working C compiler and system linker. The bundled SQLite build compiles native C code; a system SQLite installation is not required.
 - Git, when installing directly from the private repository.
 
