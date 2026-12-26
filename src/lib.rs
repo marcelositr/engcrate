@@ -367,6 +367,45 @@ pub fn new_document(
     render_document(&metadata, body)
 }
 
+fn create_dir_all_durable(path: &Path) -> Result<(), String> {
+    let mut missing = Vec::new();
+    let mut current = path;
+    loop {
+        match fs::symlink_metadata(current) {
+            Ok(metadata) => {
+                if !metadata.is_dir() || metadata.file_type().is_symlink() {
+                    return Err(format!(
+                        "{}: directory path must contain only real directories",
+                        current.display()
+                    ));
+                }
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                missing.push(current.to_path_buf());
+                current = current.parent().ok_or_else(|| {
+                    format!("{}: cannot find an existing parent directory", path.display())
+                })?;
+            }
+            Err(error) => {
+                return Err(format!(
+                    "{}: cannot inspect directory path: {error}",
+                    current.display()
+                ));
+            }
+        }
+    }
+
+    fs::create_dir_all(path)
+        .map_err(|error| format!("{}: cannot create directory: {error}", path.display()))?;
+    for directory in missing.iter().rev() {
+        if let Some(parent) = directory.parent() {
+            sync_directory(parent)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(unix)]
 pub(crate) fn sync_directory(path: &Path) -> Result<(), String> {
     File::open(path)
@@ -384,8 +423,7 @@ pub fn atomic_write(path: &Path, contents: &[u8], overwrite: bool) -> Result<(),
     let parent = path
         .parent()
         .ok_or_else(|| format!("{}: destination has no parent directory", path.display()))?;
-    fs::create_dir_all(parent)
-        .map_err(|e| format!("{}: cannot create parent directory: {e}", parent.display()))?;
+    create_dir_all_durable(parent)?;
     let mut temp = NamedTempFile::new_in(parent).map_err(|e| {
         format!(
             "{}: cannot create temporary file for atomic write: {e}",
@@ -2332,6 +2370,12 @@ mod tests {
         let source = root.join("inbox/note.md");
         let error = safe_relative_target(&root, &source, "../../outside.md").unwrap_err();
         assert!(error.contains("escapes the instance root"));
+    }
+
+    #[test]
+    fn directory_sync_succeeds_for_existing_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        sync_directory(temp.path()).unwrap();
     }
 
     #[test]
