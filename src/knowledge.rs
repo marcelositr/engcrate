@@ -167,8 +167,16 @@ fn resolve_managed_note(root: &Path, input: &str) -> Result<(PathBuf, String), S
 }
 
 fn read_bounded(path: &Path, maximum: u64) -> Result<String, String> {
-    let mut file =
-        File::open(path).map_err(|error| format!("cannot open managed note: {error}"))?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let mut file = options
+        .open(path)
+        .map_err(|error| format!("cannot open managed note: {error}"))?;
     let before = file
         .metadata()
         .map_err(|error| format!("cannot inspect managed note: {error}"))?;
