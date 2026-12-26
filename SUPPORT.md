@@ -2,7 +2,7 @@
 
 ## English
 
-Engcrate is currently a private Linux beta. Support is provided on a best-effort basis during the private evaluation.
+Engcrate remains a private Linux beta on `main`; the separate `audit/final-code-docs` branch is a 1.0 candidate awaiting local revalidation and owner acceptance. Support is provided on a best-effort basis during this private evaluation.
 
 For a reproducible bug:
 
@@ -18,7 +18,7 @@ Feature requests must explain the problem and fit the approved product principle
 
 ## Português (Brasil)
 
-O Engcrate está atualmente em beta privado para Linux. O suporte é prestado conforme a disponibilidade durante a avaliação privada.
+O Engcrate continua em beta privado para Linux na `main`; a branch separada `audit/final-code-docs` é uma candidata 1.0 aguardando revalidação local e aceite do responsável. O suporte é prestado conforme a disponibilidade durante esta avaliação privada.
 
 Para relatar um problema reproduzível:
 
