@@ -384,7 +384,10 @@ pub(crate) fn create_dir_all_durable(path: &Path) -> Result<(), String> {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 missing.push(current.to_path_buf());
                 current = current.parent().ok_or_else(|| {
-                    format!("{}: cannot find an existing parent directory", path.display())
+                    format!(
+                        "{}: cannot find an existing parent directory",
+                        path.display()
+                    )
                 })?;
             }
             Err(error) => {
