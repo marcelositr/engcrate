@@ -9,6 +9,14 @@ use std::os::fd::{AsRawFd, FromRawFd};
 #[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
 
+const MAX_EXPORT_ENTRIES: usize = 4096;
+const MAX_EXPORT_DEPTH: usize = 32;
+
+#[derive(Default)]
+struct ExportScanBudget {
+    entries: usize,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ExportItem {
     pub source: String,
@@ -50,9 +58,10 @@ pub fn plan_export(source: &Path, destination: &Path) -> Result<ExportReport, St
     }
 
     let mut files = Vec::new();
+    let mut budget = ExportScanBudget::default();
     for name in ["README.md", "AGENTS.md"] {
         let path = root.join(name);
-        collect_file(&root, &path, &mut files)?;
+        collect_file(&root, &path, &mut files, &mut budget)?;
     }
     for name in ["inbox", "projects", "reference", "archive", "attachments"] {
         let path = root.join(name);
@@ -73,7 +82,10 @@ pub fn plan_export(source: &Path, destination: &Path) -> Result<ExportReport, St
             Ok(metadata) if !metadata.is_dir() => {
                 return Err(format!("{}: expected a regular directory", path.display()));
             }
-            Ok(_) => collect_directory(&root, &path, &mut files)?,
+            Ok(_) => {
+                count_export_entry(&mut budget, &path)?;
+                collect_directory(&root, &path, &mut files, &mut budget, 1)?;
+            }
         }
     }
 
@@ -691,7 +703,23 @@ fn portable_relative_path(path: &Path) -> Result<String, String> {
     Ok(components.join("/"))
 }
 
-fn collect_file(root: &Path, path: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+fn count_export_entry(budget: &mut ExportScanBudget, path: &Path) -> Result<(), String> {
+    budget.entries = budget.entries.saturating_add(1);
+    if budget.entries > MAX_EXPORT_ENTRIES {
+        return Err(format!(
+            "{}: export source exceeds the {MAX_EXPORT_ENTRIES}-entry inspection limit",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn collect_file(
+    root: &Path,
+    path: &Path,
+    files: &mut Vec<PathBuf>,
+    budget: &mut ExportScanBudget,
+) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(format!(
@@ -703,6 +731,7 @@ fn collect_file(root: &Path, path: &Path, files: &mut Vec<PathBuf>) -> Result<()
             path.display()
         )),
         Ok(metadata) if metadata.is_file() => {
+            count_export_entry(budget, path)?;
             let relative = path
                 .strip_prefix(root)
                 .map_err(|_| "export path escaped instance root".to_string())?;
@@ -717,52 +746,65 @@ fn collect_directory(
     root: &Path,
     directory: &Path,
     files: &mut Vec<PathBuf>,
+    budget: &mut ExportScanBudget,
+    initial_depth: usize,
 ) -> Result<(), String> {
-    let mut entries = fs::read_dir(directory)
-        .map_err(|error| {
-            format!(
-                "{}: cannot read export directory: {error}",
-                directory.display()
-            )
-        })?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| {
-            format!(
-                "{}: cannot read directory entry: {error}",
-                directory.display()
-            )
-        })?;
-    entries.sort_by_key(|entry| entry.file_name());
+    let mut stack = vec![(directory.to_path_buf(), initial_depth)];
+    while let Some((current, depth)) = stack.pop() {
+        if depth > MAX_EXPORT_DEPTH {
+            return Err(format!(
+                "{}: export source exceeds the {MAX_EXPORT_DEPTH}-level directory depth limit",
+                current.display()
+            ));
+        }
+        let mut entries = fs::read_dir(&current)
+            .map_err(|error| {
+                format!(
+                    "{}: cannot read export directory: {error}",
+                    current.display()
+                )
+            })?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                format!(
+                    "{}: cannot read directory entry: {error}",
+                    current.display()
+                )
+            })?;
+        entries.sort_by_key(|entry| entry.file_name());
 
-    for entry in entries {
-        let path = entry.path();
-        let name = entry.file_name();
-        if name == ".git" || name == ".obsidian" {
-            continue;
-        }
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("{}: cannot inspect export entry: {error}", path.display()))?;
-        if metadata.file_type().is_symlink() {
-            return Err(format!(
-                "{}: symlinks are not followed during export",
-                path.display()
-            ));
-        }
-        if metadata.is_file() && name == ".gitkeep" && metadata.len() == 0 {
-            continue;
-        }
-        if metadata.is_dir() {
-            collect_directory(root, &path, files)?;
-        } else if metadata.is_file() {
-            let relative = path
-                .strip_prefix(root)
-                .map_err(|_| "export path escaped instance root".to_string())?;
-            files.push(relative.to_path_buf());
-        } else {
-            return Err(format!(
-                "{}: special filesystem entries are not exportable",
-                path.display()
-            ));
+        for entry in entries {
+            let path = entry.path();
+            let name = entry.file_name();
+            if name == ".git" || name == ".obsidian" {
+                continue;
+            }
+            count_export_entry(budget, &path)?;
+            let metadata = fs::symlink_metadata(&path).map_err(|error| {
+                format!("{}: cannot inspect export entry: {error}", path.display())
+            })?;
+            if metadata.file_type().is_symlink() {
+                return Err(format!(
+                    "{}: symlinks are not followed during export",
+                    path.display()
+                ));
+            }
+            if metadata.is_file() && name == ".gitkeep" && metadata.len() == 0 {
+                continue;
+            }
+            if metadata.is_dir() {
+                stack.push((path, depth + 1));
+            } else if metadata.is_file() {
+                let relative = path
+                    .strip_prefix(root)
+                    .map_err(|_| "export path escaped instance root".to_string())?;
+                files.push(relative.to_path_buf());
+            } else {
+                return Err(format!(
+                    "{}: special filesystem entries are not exportable",
+                    path.display()
+                ));
+            }
         }
     }
     Ok(())
