@@ -644,8 +644,7 @@ fn scan(
             .extension()
             .and_then(|extension| extension.to_str())
             .map(|extension| {
-                extension.eq_ignore_ascii_case("md")
-                    || extension.eq_ignore_ascii_case("markdown")
+                extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("markdown")
             })
             .unwrap_or(false);
 
@@ -690,11 +689,17 @@ fn scan(
                     relative.display()
                 ));
             }
-            exclude(report, &relative, "attachment grew beyond 10 MiB while being read");
+            exclude(
+                report,
+                &relative,
+                "attachment grew beyond 10 MiB while being read",
+            );
             continue;
         }
         if bytes.len() as u64 > remaining {
-            return Err("import source exceeded the total read budget of 256 MiB while being read".into());
+            return Err(
+                "import source exceeded the total read budget of 256 MiB while being read",
+            );
         }
         budget.bytes_read = budget.bytes_read.saturating_add(bytes.len() as u64);
         out.push(Entry {
