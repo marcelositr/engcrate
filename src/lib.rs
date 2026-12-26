@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
@@ -9,6 +9,9 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub(crate) mod attachment;
+pub mod export;
+pub mod import;
 pub mod knowledge;
 pub mod mcp;
 pub mod search;
@@ -121,19 +124,22 @@ pub fn parse_frontmatter(input: &str, path: &Path) -> Result<ParsedDocument, Str
         )
     })?;
     let yaml = &input[first_end + 1..yaml_end];
-    let yaml_value: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).map_err(|e| {
-        let line = e.location().map(|l| l.line()).unwrap_or(1);
+    let options = serde_saphyr::options! {
+        strict_booleans: true,
+        leading_zero_numbers_as_strings: true,
+        no_schema: true,
+        duplicate_keys: serde_saphyr::DuplicateKeyPolicy::Error,
+        merge_keys: serde_saphyr::MergeKeyPolicy::Merge,
+        reject_unsupported_tags: true,
+        ignore_binary_tag_for_string: true,
+    };
+    let metadata: Value = serde_saphyr::from_str_with_options(yaml, options).map_err(|e| {
+        let line = e.location().map(|location| location.line()).unwrap_or(1);
         format!(
             "{}:{}: invalid YAML frontmatter: {}; correct the YAML syntax",
             path.display(),
             line + 1,
             e
-        )
-    })?;
-    let metadata = serde_json::to_value(yaml_value).map_err(|e| {
-        format!(
-            "{}: could not convert frontmatter to JSON: {e}",
-            path.display()
         )
     })?;
     if !metadata.is_object() {
@@ -320,7 +326,11 @@ pub fn first_nonempty_line(body: &str) -> Option<String> {
 }
 
 pub fn render_document(metadata: &Value, body: &str) -> Result<String, String> {
-    let yaml = serde_yaml_ng::to_string(metadata)
+    let options = serde_saphyr::ser_options! {
+        yaml_12: true,
+        no_lang_directive: true,
+    };
+    let yaml = serde_saphyr::to_string_with_options(metadata, options)
         .map_err(|e| format!("could not serialize frontmatter: {e}"))?;
     Ok(format!("---\n{}---\n\n{}", yaml, body))
 }
@@ -364,12 +374,66 @@ pub fn new_document(
     render_document(&metadata, body)
 }
 
+pub(crate) fn create_dir_all_durable(path: &Path) -> Result<(), String> {
+    let mut missing = Vec::new();
+    let mut current = path;
+    loop {
+        match fs::metadata(current) {
+            Ok(metadata) => {
+                if !metadata.is_dir() {
+                    return Err(format!(
+                        "{}: directory path component is not a directory",
+                        current.display()
+                    ));
+                }
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                missing.push(current.to_path_buf());
+                current = current.parent().ok_or_else(|| {
+                    format!(
+                        "{}: cannot find an existing parent directory",
+                        path.display()
+                    )
+                })?;
+            }
+            Err(error) => {
+                return Err(format!(
+                    "{}: cannot inspect directory path: {error}",
+                    current.display()
+                ));
+            }
+        }
+    }
+
+    fs::create_dir_all(path)
+        .map_err(|error| format!("{}: cannot create directory: {error}", path.display()))?;
+    for directory in missing.iter().rev() {
+        if let Some(parent) = directory.parent() {
+            sync_directory(parent)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+pub(crate) fn sync_directory(path: &Path) -> Result<(), String> {
+    File::open(path)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|error| format!("{}: cannot sync directory: {error}", path.display()))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn sync_directory(_path: &Path) -> Result<(), String> {
+    // Directory syncing is not portable through the standard library.
+    Ok(())
+}
+
 pub fn atomic_write(path: &Path, contents: &[u8], overwrite: bool) -> Result<(), String> {
     let parent = path
         .parent()
         .ok_or_else(|| format!("{}: destination has no parent directory", path.display()))?;
-    fs::create_dir_all(parent)
-        .map_err(|e| format!("{}: cannot create parent directory: {e}", parent.display()))?;
+    create_dir_all_durable(parent)?;
     let mut temp = NamedTempFile::new_in(parent).map_err(|e| {
         format!(
             "{}: cannot create temporary file for atomic write: {e}",
@@ -393,6 +457,12 @@ pub fn atomic_write(path: &Path, contents: &[u8], overwrite: bool) -> Result<(),
             )
         })?;
     }
+    sync_directory(parent).map_err(|error| {
+        format!(
+            "{}: file was published but its parent directory could not be synced: {error}",
+            path.display()
+        )
+    })?;
     Ok(())
 }
 
@@ -403,7 +473,15 @@ pub fn marker_path(root: &Path) -> PathBuf {
 const MAX_INSTANCE_MARKER_BYTES: u64 = 64 * 1024;
 
 fn read_utf8_limited(path: &Path, maximum: u64, label: &str) -> Result<String, String> {
-    let mut file = fs::File::open(path)
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let mut file = options
+        .open(path)
         .map_err(|error| format!("{}: cannot open {label}: {error}", path.display()))?;
     let before = file
         .metadata()
@@ -436,6 +514,25 @@ pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let canonical_root = root
         .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let metadata_dir = canonical_root.join(".engcrate");
+    let metadata = fs::symlink_metadata(&metadata_dir).map_err(|error| {
+        format!(
+            "{}: cannot inspect generated metadata directory: {error}",
+            metadata_dir.display()
+        )
+    })?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "{}: generated metadata directory must not be a symlink; restore a real .engcrate directory inside the instance",
+            metadata_dir.display()
+        ));
+    }
+    if !metadata.is_dir() {
+        return Err(format!(
+            "{}: generated metadata path is not a directory; restore .engcrate",
+            metadata_dir.display()
+        ));
+    }
     let canonical_marker = path.canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance marker: {e}; run engcrate init or register the correct instance", path.display()))?;
     if !canonical_marker.starts_with(&canonical_root) {
@@ -582,7 +679,71 @@ pub fn load_registry() -> Result<Registry, String> {
     parse_registry_bytes(&bytes, &path)
 }
 
-pub fn save_registry(registry: &Registry) -> Result<(), String> {
+struct RegistryLock {
+    // The OS releases the advisory lock when this file handle is dropped.
+    _file: File,
+}
+
+fn lock_registry() -> Result<RegistryLock, String> {
+    let registry = registry_path()?;
+    let parent = registry.parent().ok_or_else(|| {
+        format!(
+            "{}: registry path has no parent directory",
+            registry.display()
+        )
+    })?;
+    fs::create_dir_all(parent).map_err(|error| {
+        format!(
+            "{}: cannot create registry directory: {error}",
+            parent.display()
+        )
+    })?;
+    let filename = registry
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("instances.json");
+    let lock_parent = parent.parent().unwrap_or(parent);
+    let lock_path = lock_parent.join(format!(".{filename}.lock"));
+    let mut options = OpenOptions::new();
+    options.read(true).write(true).create(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let file = options.open(&lock_path).map_err(|error| {
+        format!(
+            "{}: cannot open registry lock: {error}",
+            lock_path.display()
+        )
+    })?;
+    if !file
+        .metadata()
+        .map_err(|error| {
+            format!(
+                "{}: cannot inspect registry lock: {error}",
+                lock_path.display()
+            )
+        })?
+        .is_file()
+    {
+        return Err(format!(
+            "{}: registry lock is not a regular file",
+            lock_path.display()
+        ));
+    }
+    file.lock().map_err(|error| {
+        format!(
+            "{}: cannot acquire registry lock: {error}",
+            lock_path.display()
+        )
+    })?;
+    Ok(RegistryLock { _file: file })
+}
+
+fn save_registry_unlocked(registry: &Registry) -> Result<(), String> {
     let path = registry_path()?;
     let value =
         serde_json::to_value(registry).map_err(|e| format!("cannot serialize registry: {e}"))?;
@@ -591,6 +752,11 @@ pub fn save_registry(registry: &Registry) -> Result<(), String> {
     let bytes =
         serde_json::to_vec_pretty(&value).map_err(|e| format!("cannot serialize registry: {e}"))?;
     atomic_write(&path, &bytes, true)
+}
+
+pub fn save_registry(registry: &Registry) -> Result<(), String> {
+    let _lock = lock_registry()?;
+    save_registry_unlocked(registry)
 }
 
 fn create_registry_backup_at(
@@ -610,6 +776,7 @@ fn create_registry_backup_at(
     temporary
         .persist_noclobber(backup_path)
         .map_err(|error| error.error)?;
+    File::open(parent)?.sync_all()?;
     Ok(())
 }
 
@@ -653,6 +820,8 @@ pub fn recover_instance_registry(
         .canonicalize()
         .map_err(|error| format!("{}: cannot resolve instance path: {error}", root.display()))?;
     let marker = load_marker(&root)?;
+    let path_string = registry_path_string(&root)?;
+    let _lock = lock_registry()?;
     let registry_file = registry_path()?;
 
     let metadata = fs::symlink_metadata(&registry_file).map_err(|error| {
@@ -693,7 +862,7 @@ pub fn recover_instance_registry(
         active_instance_id: Some(marker.instance_id.clone()),
         instances: vec![RegistryEntry {
             instance_id: marker.instance_id.clone(),
-            path: root.to_string_lossy().to_string(),
+            path: path_string,
             label,
         }],
     };
@@ -735,8 +904,9 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
         .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance path: {e}", root.display()))?;
     let marker = load_marker(&root)?;
+    let path_string = registry_path_string(&root)?;
+    let _lock = lock_registry()?;
     let mut registry = load_registry()?;
-    let path_string = root.to_string_lossy().to_string();
     if let Some(other) = registry
         .instances
         .iter()
@@ -760,8 +930,24 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
             label,
         });
     }
-    save_registry(&registry)?;
+    save_registry_unlocked(&registry)?;
     Ok(marker)
+}
+
+pub fn set_active_instance(instance_id: &str) -> Result<(), String> {
+    let _lock = lock_registry()?;
+    let mut registry = load_registry()?;
+    if !registry
+        .instances
+        .iter()
+        .any(|entry| entry.instance_id == instance_id)
+    {
+        return Err(format!(
+            "instance UUID {instance_id} is not registered; run engcrate instance register <PATH>"
+        ));
+    }
+    registry.active_instance_id = Some(instance_id.to_string());
+    save_registry_unlocked(&registry)
 }
 
 fn resolve_registered(value: &str) -> Result<ResolvedInstance, String> {
@@ -817,14 +1003,14 @@ pub fn resolve_instance(explicit: Option<&str>, cwd: &Path) -> Result<ResolvedIn
         };
     }
     if let Some(value) = std::env::var_os("ENGCRATE_INSTANCE") {
-        let value = value.to_string_lossy().to_string();
-        return if Uuid::parse_str(&value).is_ok() {
-            let mut found = resolve_registered(&value)?;
-            found.source = "ENGCRATE_INSTANCE UUID";
-            Ok(found)
-        } else {
-            resolve_path(Path::new(&value), "ENGCRATE_INSTANCE path")
-        };
+        if let Some(value_text) = value.to_str() {
+            if Uuid::parse_str(value_text).is_ok() {
+                let mut found = resolve_registered(value_text)?;
+                found.source = "ENGCRATE_INSTANCE UUID";
+                return Ok(found);
+            }
+        }
+        return resolve_path(Path::new(&value), "ENGCRATE_INSTANCE path");
     }
     let mut current = Some(cwd);
     while let Some(dir) = current {
@@ -987,51 +1173,71 @@ pub fn safe_relative_target(
 }
 
 fn markdown_targets(text: &str) -> Vec<(String, usize)> {
+    let ranges = import::markdown_outside_code_ranges(text);
     let mut targets = Vec::new();
-    for (line_index, line) in text.lines().enumerate() {
-        let line_number = line_index + 1;
-        let mut rest = line;
-        while let Some(start) = rest.find("](") {
-            rest = &rest[start + 2..];
-            if let Some(after_open) = rest.strip_prefix('<') {
-                if let Some(end) = after_open.find('>') {
-                    targets.push((after_open[..end].to_string(), line_number));
-                    rest = &after_open[end + 1..];
-                    continue;
+
+    for range in &ranges {
+        let segment = &text[range.clone()];
+        let first_line = text[..range.start]
+            .bytes()
+            .filter(|byte| *byte == b'\n')
+            .count()
+            + 1;
+        for (line_index, line) in segment.lines().enumerate() {
+            let line_number = first_line + line_index;
+            let mut rest = line;
+            while let Some(start) = rest.find("](") {
+                rest = &rest[start + 2..];
+                if let Some(after_open) = rest.strip_prefix('<') {
+                    if let Some(end) = after_open.find('>') {
+                        targets.push((after_open[..end].to_string(), line_number));
+                        rest = &after_open[end + 1..];
+                        continue;
+                    }
                 }
-            }
-            if let Some(end) = rest.find(')') {
-                let raw = rest[..end].trim();
-                targets.push((
-                    raw.split_whitespace().next().unwrap_or("").to_string(),
-                    line_number,
-                ));
-                rest = &rest[end + 1..];
-            } else {
-                break;
-            }
-        }
-        if let Some((_, destination)) = line.split_once("]: ") {
-            let destination = destination.trim();
-            if destination.starts_with('<') {
-                if let Some(end) = destination[1..].find('>') {
-                    targets.push((destination[1..end + 1].to_string(), line_number));
+                if let Some(end) = rest.find(')') {
+                    let raw = rest[..end].trim();
+                    targets.push((
+                        raw.split_whitespace().next().unwrap_or("").to_string(),
+                        line_number,
+                    ));
+                    rest = &rest[end + 1..];
+                } else {
+                    break;
                 }
-            } else {
-                targets.push((
-                    destination
-                        .split_whitespace()
-                        .next()
-                        .unwrap_or("")
-                        .to_string(),
-                    line_number,
-                ));
             }
         }
     }
+
+    let mut line_start = 0;
+    for (line_index, line) in text.split_inclusive('\n').enumerate() {
+        let line_end = line_start + line.trim_end_matches('\n').len();
+        if ranges
+            .iter()
+            .any(|range| range.start <= line_start && range.end >= line_end)
+        {
+            if let Some((_, destination)) = line.split_once("]: ") {
+                let destination = destination.trim();
+                if destination.starts_with('<') {
+                    if let Some(end) = destination[1..].find('>') {
+                        targets.push((destination[1..end + 1].to_string(), line_index + 1));
+                    }
+                } else {
+                    targets.push((
+                        destination
+                            .split_whitespace()
+                            .next()
+                            .unwrap_or("")
+                            .to_string(),
+                        line_index + 1,
+                    ));
+                }
+            }
+        }
+        line_start += line.len();
+    }
     targets
 }
-
 fn is_markdown_file(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
@@ -1039,8 +1245,39 @@ fn is_markdown_file(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+pub(crate) fn is_windows_reserved_component(value: &str) -> bool {
+    let base = value.split('.').next().unwrap_or("");
+    let uppercase = base.to_ascii_uppercase();
+    matches!(
+        uppercase.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|prefix| {
+        uppercase
+            .strip_prefix(prefix)
+            .map(|suffix| {
+                matches!(
+                    suffix,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            })
+            .unwrap_or(false)
+    })
+}
+
 fn is_kebab_component(value: &str) -> bool {
-    !value.is_empty() && value.is_ascii() && slugify(value) == value
+    !value.is_empty()
+        && value.is_ascii()
+        && slugify(value) == value
+        && !is_windows_reserved_component(value)
+}
+
+fn registry_path_string(path: &Path) -> Result<String, String> {
+    path.to_str().map(str::to_owned).ok_or_else(|| {
+        format!(
+            "{}: instance path is not valid UTF-8 and cannot be stored in the instance registry; choose a UTF-8 path",
+            path.display()
+        )
+    })
 }
 
 fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
@@ -1137,6 +1374,15 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
         }
     }
     errors
+}
+
+pub(crate) fn document_type_matches_location(
+    actual_type: Option<&str>,
+    expected_type: &str,
+) -> bool {
+    actual_type == Some(expected_type)
+        || (matches!(actual_type, Some("runbook") | Some("postmortem"))
+            && matches!(expected_type, "reference" | "project-note"))
 }
 
 fn expected_document_type(root: &Path, path: &Path) -> Option<&'static str> {
@@ -1306,11 +1552,28 @@ pub const MCP_MAX_SCAN_DEPTH: usize = 32;
 
 pub(crate) struct ScanBudget {
     entries: usize,
+    bytes_read: u64,
 }
 
 impl ScanBudget {
     pub(crate) fn mcp() -> Self {
-        Self { entries: 0 }
+        Self {
+            entries: 0,
+            bytes_read: 0,
+        }
+    }
+
+    pub(crate) fn consume_bytes(&mut self, bytes: u64, path: &Path) -> Result<(), String> {
+        let total = self.bytes_read.saturating_add(bytes);
+        if total > crate::knowledge::MAX_SCAN_BYTES {
+            return Err(format!(
+                "{}: MCP filesystem scan exceeds the {}-byte total read limit",
+                path.display(),
+                crate::knowledge::MAX_SCAN_BYTES
+            ));
+        }
+        self.bytes_read = total;
+        Ok(())
     }
 
     fn visit(&mut self, depth: usize, path: &Path) -> Result<(), String> {
@@ -1357,67 +1620,94 @@ fn walk_markdown_inner(
     mut budget: Option<&mut ScanBudget>,
     depth: usize,
 ) -> Result<(), String> {
-    let entries =
-        fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
-    for entry in entries {
-        let entry =
-            entry.map_err(|e| format!("{}: cannot read directory entry: {e}", dir.display()))?;
-        let path = entry.path();
-        let file_type = entry
-            .file_type()
-            .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
-        if let Some(current) = budget.as_deref_mut() {
-            let entry_depth = if file_type.is_dir() { depth + 1 } else { depth };
-            current.visit(entry_depth, &path)?;
-        }
-        if dir == root {
-            let name = path
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or("");
-            if !matches!(name, "inbox" | "projects" | "reference" | "archive") {
+    let mut pending = vec![(dir.to_path_buf(), depth)];
+    while let Some((current_dir, current_depth)) = pending.pop() {
+        let entries = fs::read_dir(&current_dir).map_err(|error| {
+            format!("{}: cannot list directory: {error}", current_dir.display())
+        })?;
+        for entry in entries {
+            let entry = entry.map_err(|error| {
+                format!(
+                    "{}: cannot read directory entry: {error}",
+                    current_dir.display()
+                )
+            })?;
+            let path = entry.path();
+            if current_dir == root {
+                let name = path
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("");
+                if !matches!(name, "inbox" | "projects" | "reference" | "archive") {
+                    continue;
+                }
+            }
+            let file_type = entry
+                .file_type()
+                .map_err(|error| format!("{}: cannot inspect entry: {error}", path.display()))?;
+            if let Some(current) = budget.as_deref_mut() {
+                let entry_depth = if file_type.is_dir() {
+                    current_depth + 1
+                } else {
+                    current_depth
+                };
+                current.visit(entry_depth, &path)?;
+            }
+            if file_type.is_symlink() {
+                match path.canonicalize() {
+                    Ok(target) if !target.starts_with(root) => report.errors.push(format!(
+                        "{}: symlink escapes the instance root; replace it with a regular in-instance file or link",
+                        path.display()
+                    )),
+                    Ok(_) => report.warnings.push(format!(
+                        "{}: symlink was not traversed; replace it with a regular file if it must be validated",
+                        path.display()
+                    )),
+                    Err(error) => report.errors.push(format!(
+                        "{}: symlink target cannot be resolved ({error}); repair or remove the broken link",
+                        path.display()
+                    )),
+                }
                 continue;
             }
-        }
-        if file_type.is_symlink() {
-            match path.canonicalize() {
-                Ok(target) if !target.starts_with(root) => report.errors.push(format!(
-                    "{}: symlink escapes the instance root; replace it with a regular in-instance file or link",
-                    path.display()
-                )),
-                Ok(_) => report.warnings.push(format!(
-                    "{}: symlink was not traversed; replace it with a regular file if it must be validated",
-                    path.display()
-                )),
-                Err(error) => report.errors.push(format!(
-                    "{}: symlink target cannot be resolved ({error}); repair or remove the broken link",
-                    path.display()
-                )),
-            }
-            continue;
-        }
-        if file_type.is_dir() {
-            let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") {
-                continue;
-            }
-            validate_managed_directory(root, &path, report);
-            walk_markdown_inner(root, &path, files, report, budget.as_deref_mut(), depth + 1)?;
-        } else if dir != root && file_type.is_file() {
-            let name = path
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or("");
-            if name == ".gitkeep" {
-                continue;
-            }
-            if is_markdown_file(&path) {
-                files.push(path);
-            } else {
-                report.errors.push(format!(
-                    "{}: managed content must be a Markdown .md file; move binary attachments to attachments/",
-                    path.display()
-                ));
+            if file_type.is_dir() {
+                let name = path
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("");
+                if current_dir == root
+                    && !matches!(name, "inbox" | "projects" | "reference" | "archive")
+                {
+                    continue;
+                }
+                validate_managed_directory(root, &path, report);
+                pending.push((path, current_depth + 1));
+            } else if current_dir != root && file_type.is_file() {
+                let name = path
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("");
+                if name == ".gitkeep" {
+                    let placeholder = fs::symlink_metadata(&path).map_err(|error| {
+                        format!("{}: cannot inspect placeholder: {error}", path.display())
+                    })?;
+                    if placeholder.is_file() && placeholder.len() == 0 {
+                        continue;
+                    }
+                    report.errors.push(format!(
+                        "{}: .gitkeep is reserved for empty directory placeholders; remove its content or rename it",
+                        path.display()
+                    ));
+                    continue;
+                }
+                if is_markdown_file(&path) {
+                    files.push(path);
+                } else {
+                    report.errors.push(format!(
+                        "{}: managed content must be a Markdown .md file; move binary attachments to attachments/",
+                        path.display()
+                    ));
+                }
             }
         }
     }
@@ -1477,6 +1767,7 @@ fn scan_attachments_inner(
         ));
         return Ok(());
     }
+    let mut attachment_total_bytes = 0u64;
     let mut pending = vec![(attachments.clone(), 0usize)];
     while let Some((directory, depth)) = pending.pop() {
         let entries = match fs::read_dir(&directory) {
@@ -1552,6 +1843,16 @@ fn scan_attachments_inner(
                     .and_then(|name| name.to_str())
                     .unwrap_or("");
                 if name == ".gitkeep" {
+                    let placeholder = fs::symlink_metadata(&path).map_err(|error| {
+                        format!("{}: cannot inspect placeholder: {error}", path.display())
+                    })?;
+                    if placeholder.is_file() && placeholder.len() == 0 {
+                        continue;
+                    }
+                    report.errors.push(format!(
+                        "{}: .gitkeep is reserved for empty directory placeholders; remove its content or rename it",
+                        path.display()
+                    ));
                     continue;
                 }
                 let stem = path
@@ -1578,10 +1879,158 @@ fn scan_attachments_inner(
                         path.display()
                     ));
                 }
+
+                match inspect_stored_attachment(
+                    &path,
+                    budget.as_deref().map(|current| {
+                        crate::knowledge::MAX_SCAN_BYTES.saturating_sub(current.bytes_read)
+                    }),
+                ) {
+                    Ok((size, content, bytes_read, text)) => {
+                        if let Some(current) = budget.as_deref_mut() {
+                            current.consume_bytes(bytes_read, &path)?;
+                        }
+                        attachment_total_bytes = attachment_total_bytes.saturating_add(size);
+                        if let Some(text) = text.as_deref() {
+                            scan_secret_warnings(&path, text, report);
+                        }
+                        if size > crate::attachment::MAX_ATTACHMENT_BYTES {
+                            report.errors.push(format!(
+                                "{}: attachment is {} bytes, exceeding the 10 MiB per-file limit",
+                                path.display(),
+                                size
+                            ));
+                        } else {
+                            match content {
+                                Some((kind, expected_extension)) => {
+                                    if extension != expected_extension {
+                                        report.warnings.push(format!(
+                                            "{}: attachment content is {kind}, but its extension is '.{}'; rename it to '.{}'",
+                                            path.display(),
+                                            extension,
+                                            expected_extension
+                                        ));
+                                    }
+                                }
+                                None => report.errors.push(format!(
+                                    "{}: attachment content is not an allowed JPEG, PNG, GIF, WebP, PDF or UTF-8 plain-text payload",
+                                    path.display()
+                                )),
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        if budget.is_some() && error.contains("MCP filesystem scan exceeds the") {
+                            return Err(error);
+                        }
+                        report.errors.push(error);
+                    }
+                }
             }
         }
     }
+    if attachment_total_bytes > crate::attachment::WARN_ATTACHMENT_TOTAL_BYTES {
+        report.warnings.push(format!(
+            "stored attachments total {} bytes, exceeding the 100 MiB repository-growth warning threshold",
+            attachment_total_bytes
+        ));
+    }
     Ok(())
+}
+
+fn inspect_stored_attachment(
+    path: &Path,
+    read_budget: Option<u64>,
+) -> Result<
+    (
+        u64,
+        Option<(&'static str, &'static str)>,
+        u64,
+        Option<String>,
+    ),
+    String,
+> {
+    let before = fs::symlink_metadata(path).map_err(|error| {
+        format!(
+            "{}: cannot inspect attachment metadata: {error}",
+            path.display()
+        )
+    })?;
+    if before.file_type().is_symlink() || !before.is_file() {
+        return Err(format!(
+            "{}: attachment changed to a non-regular file during validation",
+            path.display()
+        ));
+    }
+    if before.len() > crate::attachment::MAX_ATTACHMENT_BYTES {
+        return Ok((before.len(), None, 0, None));
+    }
+
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let file = options
+        .open(path)
+        .map_err(|error| format!("{}: cannot safely open attachment: {error}", path.display()))?;
+    let opened = file.metadata().map_err(|error| {
+        format!(
+            "{}: cannot inspect opened attachment: {error}",
+            path.display()
+        )
+    })?;
+    if !opened.is_file() || opened.len() != before.len() {
+        return Err(format!(
+            "{}: attachment changed during validation; retry after filesystem activity stops",
+            path.display()
+        ));
+    }
+    let read_limit = opened
+        .len()
+        .min(crate::attachment::MAX_ATTACHMENT_BYTES + 1);
+    if let Some(remaining) = read_budget {
+        if read_limit > remaining {
+            return Err(format!(
+                "{}: MCP filesystem scan exceeds the {}-byte total read limit",
+                path.display(),
+                crate::knowledge::MAX_SCAN_BYTES
+            ));
+        }
+    }
+    let mut bytes = Vec::new();
+    file.take(read_limit)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read attachment: {error}", path.display()))?;
+    if bytes.len() as u64 != opened.len() {
+        if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
+            return Ok((
+                opened.len().max(bytes.len() as u64),
+                None,
+                bytes.len() as u64,
+                None,
+            ));
+        }
+        return Err(format!(
+            "{}: attachment changed during validation; retry after filesystem activity stops",
+            path.display()
+        ));
+    }
+    if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
+        return Ok((opened.len(), None, bytes.len() as u64, None));
+    }
+    let bytes_read = bytes.len() as u64;
+    let content = crate::attachment::sniff(&bytes);
+    let text = if content.is_some_and(|(kind, _)| kind == "plain text") {
+        // The content sniffer has already verified UTF-8 and rejected binary
+        // and active content, so reuse these bytes for secret scanning.
+        Some(String::from_utf8(bytes).expect("plain-text attachment must be valid UTF-8"))
+    } else {
+        None
+    };
+    Ok((opened.len(), content, bytes_read, text))
 }
 
 fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
@@ -1589,6 +2038,61 @@ fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
         .canonicalize()
         .map(|attachments| resolved.starts_with(attachments))
         .unwrap_or_else(|_| resolved.starts_with(root.join("attachments")))
+}
+
+/// Refuse content writes unless every managed Markdown document can be inspected
+/// and declares the currently supported content schema.
+pub fn ensure_supported_content_format(root: &Path) -> Result<(), String> {
+    const CURRENT_DOCUMENT_SCHEMA_VERSION: u64 = 1;
+
+    let mut files = Vec::new();
+    let mut report = ValidationReport::default();
+    walk_markdown(root, root, &mut files, &mut report)?;
+
+    if let Some(issue) = report.errors.first().or(report.warnings.first()) {
+        return Err(format!(
+            "cannot safely write because the managed content tree could not be fully inspected: {issue}"
+        ));
+    }
+
+    for path in files {
+        let metadata = fs::symlink_metadata(&path).map_err(|error| {
+            format!(
+                "{}: cannot inspect Markdown before writing: {error}",
+                path.display()
+            )
+        })?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(format!(
+                "{}: Markdown changed to a non-regular file during the content-format check; refusing to write",
+                path.display()
+            ));
+        }
+
+        let text = fs::read_to_string(&path).map_err(|error| {
+            format!(
+                "{}: cannot read Markdown before writing: {error}",
+                path.display()
+            )
+        })?;
+        let parsed = parse_frontmatter(&text, &path).map_err(|error| {
+            format!("{error}; refusing to write until the managed Markdown can be inspected safely")
+        })?;
+        let version = parsed
+            .metadata
+            .get("schema_version")
+            .and_then(Value::as_u64);
+        if version != Some(CURRENT_DOCUMENT_SCHEMA_VERSION) {
+            return Err(format!(
+                "{}: unsupported or missing content schema_version {:?}; this Engcrate build supports schema version {}; writing is blocked to preserve the document. Use a compatible Engcrate version or a future explicit migration.",
+                path.display(),
+                parsed.metadata.get("schema_version"),
+                CURRENT_DOCUMENT_SCHEMA_VERSION
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 pub fn validate_instance(root: &Path, strict: bool) -> Result<ValidationReport, String> {
@@ -1606,6 +2110,9 @@ pub fn validate_instance_with_limits(
 ) -> Result<ValidationReport, String> {
     let mut report = ValidationReport::default();
     let marker = load_marker(root)?;
+    if let Err(error) = import::ensure_no_pending_import(root, "validation") {
+        report.errors.push(error);
+    }
     let marker_value =
         serde_json::to_value(marker).map_err(|e| format!("cannot serialize marker: {e}"))?;
     if let Err(errors) = validate_json_schema(&marker_value, INSTANCE_SCHEMA, "instance marker") {
@@ -1650,6 +2157,9 @@ pub fn validate_instance_with_limits(
                     path.display()
                 ));
             }
+            if let Some(budget) = scan_budget.as_mut() {
+                budget.consume_bytes(metadata.len(), &path)?;
+            }
             let text = read_limited_markdown(&path, read_limit)?;
             total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
             text
@@ -1671,7 +2181,8 @@ pub fn validate_instance_with_limits(
             Ok(parsed) => {
                 report.errors.extend(validate_document(&parsed, &path));
                 if let Some(expected_type) = expected_document_type(root, &path) {
-                    if parsed.metadata["type"].as_str() != Some(expected_type) {
+                    let actual_type = parsed.metadata["type"].as_str();
+                    if !document_type_matches_location(actual_type, expected_type) {
                         report.errors.push(format!(
                             "{}: document type does not match its location; expected '{}', correct the type or move the file",
                             path.display(),
@@ -1814,11 +2325,80 @@ mod tests {
     }
 
     #[test]
+    fn markdown_target_scanner_ignores_inline_and_fenced_code() {
+        let input = r#"Code `[inline-fake](missing-inline.pdf)` and [real](docs/real.md)
+```md
+[block-fake](missing-block.pdf)
+[block-ref]: missing-block-ref.pdf
+```
+~~~text
+[tilde-fake](missing-tilde.pdf)
+~~~
+[real-ref]: docs/reference.md
+"#;
+
+        assert_eq!(
+            markdown_targets(input),
+            vec![
+                ("docs/real.md".to_string(), 1),
+                ("docs/reference.md".to_string(), 9),
+            ]
+        );
+    }
+
+    #[test]
     fn parses_frontmatter_and_preserves_body() {
         let input = "---\nschema_version: 1\ntype: capture\ntitle: Test\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nBody\nSecond line\n";
         let parsed = parse_frontmatter(input, &PathBuf::from("fixture.md")).unwrap();
         assert_eq!(parsed.metadata["type"], "capture");
         assert_eq!(parsed.body, "Body\nSecond line\n");
+    }
+
+    #[test]
+    fn frontmatter_preserves_json_scalar_interpretation() {
+        let input = "---\ntitle: off\nidentifier: 0012\nenabled: true\n---\nBody\n";
+        let parsed = parse_frontmatter(input, &PathBuf::from("scalars.md")).unwrap();
+
+        assert_eq!(parsed.metadata["title"], "off");
+        assert_eq!(parsed.metadata["identifier"], "0012");
+        assert_eq!(parsed.metadata["enabled"], true);
+    }
+
+    #[test]
+    fn yaml_scalar_strings_survive_render_parse_roundtrip() {
+        let metadata = json!({
+            "title": "off",
+            "identifier": "0012",
+            "enabled": true
+        });
+        let rendered = render_document(&metadata, "Body").unwrap();
+        let parsed = parse_frontmatter(&rendered, &PathBuf::from("roundtrip.md")).unwrap();
+
+        assert_eq!(parsed.metadata["title"], "off");
+        assert_eq!(parsed.metadata["identifier"], "0012");
+        assert_eq!(parsed.metadata["enabled"], true);
+    }
+
+    #[test]
+    fn frontmatter_resolves_yaml_aliases_and_merge_keys() {
+        let input = "---\ndefaults: &defaults\n  custom_field: preserved\n  enabled: true\nmetadata:\n  <<: *defaults\n  title: Test\n---\nBody\n";
+        let parsed = parse_frontmatter(input, &PathBuf::from("aliases.md")).unwrap();
+
+        assert_eq!(parsed.metadata["metadata"]["custom_field"], "preserved");
+        assert_eq!(parsed.metadata["metadata"]["enabled"], true);
+        assert_eq!(parsed.metadata["metadata"]["title"], "Test");
+    }
+
+    #[test]
+    fn frontmatter_rejects_duplicate_keys_and_unsupported_tags() {
+        let duplicate = "---\ntitle: first\ntitle: second\n---\nBody\n";
+        let duplicate_error =
+            parse_frontmatter(duplicate, &PathBuf::from("duplicate.md")).unwrap_err();
+        assert!(duplicate_error.contains("invalid YAML frontmatter"));
+
+        let tagged = "---\ntitle: !custom value\n---\nBody\n";
+        let tagged_error = parse_frontmatter(tagged, &PathBuf::from("tagged.md")).unwrap_err();
+        assert!(tagged_error.contains("invalid YAML frontmatter"));
     }
 
     #[test]
@@ -1912,6 +2492,20 @@ mod tests {
     }
 
     #[test]
+    fn atomic_write_durably_creates_nested_parent_directories() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("one/two/note.md");
+        atomic_write(&path, b"durable", false).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"durable");
+    }
+
+    #[test]
+    fn directory_sync_succeeds_for_existing_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        sync_directory(temp.path()).unwrap();
+    }
+
+    #[test]
     fn atomic_write_refuses_to_overwrite_user_content() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("note.md");
@@ -1971,6 +2565,36 @@ mod phase2_validation_tests {
     }
 
     #[test]
+    fn windows_reserved_device_names_are_rejected_as_managed_components() {
+        for name in ["con", "prn", "aux", "nul", "com1", "com9", "lpt1", "lpt9"] {
+            assert!(!is_kebab_component(name), "{name}");
+        }
+        for name in ["CON", "NUL.md", "COM1", "LPT9", "CONIN$", "CONOUT$"] {
+            assert!(is_windows_reserved_component(name), "{name}");
+        }
+
+        let root = PathBuf::from("vault");
+        for name in ["con.md", "nul.md", "com1.md", "lpt9.md"] {
+            assert!(
+                !validate_managed_path(&root, &root.join("reference").join(name)).is_empty(),
+                "{name}"
+            );
+        }
+        assert!(!validate_managed_path(&root, &root.join("projects/con/state.md")).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn registry_paths_reject_non_utf8_without_lossy_conversion() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let path = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/engcrate-\xff".to_vec()));
+        let error = registry_path_string(&path).unwrap_err();
+
+        assert!(error.contains("not valid UTF-8"));
+    }
+
+    #[test]
     fn secret_scanner_returns_categories_without_values() {
         assert_eq!(
             secret_category("api_key = FICTITIOUS-NEVER-PRINT"),
@@ -2019,5 +2643,221 @@ mod registry_recovery_backup_tests {
         assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
         assert_eq!(fs::read(&backup).unwrap(), existing);
         assert_eq!(fs::read(&registry).unwrap(), b"corrupt registry");
+    }
+}
+
+#[cfg(test)]
+mod attachment_validation_tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn only_empty_gitkeep_files_are_ignored_by_validation() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+        fs::write(attachments.join(".gitkeep"), b"").unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+        assert!(report.errors.is_empty());
+
+        fs::write(
+            attachments.join(".gitkeep"),
+            b"credential = FICTITIOUS-SECRET",
+        )
+        .unwrap();
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report.errors.iter().any(|error| {
+            error.contains(".gitkeep is reserved for empty directory placeholders")
+        }));
+    }
+
+    #[test]
+    fn managed_directory_walk_handles_deep_trees_iteratively() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let mut nested = root.join("inbox");
+        for _ in 0..80 {
+            nested.push("d");
+        }
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("note.md"), b"deep note").unwrap();
+
+        let mut files = Vec::new();
+        let mut report = ValidationReport::default();
+        walk_markdown(root, root, &mut files, &mut report).unwrap();
+
+        assert_eq!(files.len(), 1);
+        assert!(files[0].ends_with("note.md"));
+    }
+
+    #[test]
+    fn managed_content_ignores_only_empty_gitkeep_files() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        fs::create_dir_all(root.join("inbox")).unwrap();
+        fs::write(root.join("inbox/.gitkeep"), b"").unwrap();
+
+        let mut files = Vec::new();
+        let mut report = ValidationReport::default();
+        walk_markdown(root, root, &mut files, &mut report).unwrap();
+        assert!(report.errors.is_empty());
+
+        fs::write(root.join("inbox/.gitkeep"), b"not an empty placeholder").unwrap();
+        let mut files = Vec::new();
+        let mut report = ValidationReport::default();
+        walk_markdown(root, root, &mut files, &mut report).unwrap();
+
+        assert!(report.errors.iter().any(|error| error.contains(".gitkeep")));
+    }
+
+    #[test]
+    fn validates_attachment_content_extension_and_per_file_size() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+
+        fs::write(attachments.join("plain-note.txt"), b"valid UTF-8 text\n").unwrap();
+        fs::write(
+            attachments.join("mismatched.txt"),
+            b"\x89PNG\r\n\x1a\nnot-a-complete-image-but-a-recognized-signature",
+        )
+        .unwrap();
+        fs::write(attachments.join("active.svg"), b"<svg><script/></svg>").unwrap();
+
+        let mut exact_limit = fs::File::create(attachments.join("maximum-size.txt")).unwrap();
+        exact_limit
+            .write_all(&vec![
+                b'a';
+                crate::attachment::MAX_ATTACHMENT_BYTES as usize
+            ])
+            .unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report
+            .errors
+            .iter()
+            .any(|error| error.contains("active.svg") && error.contains("not an allowed")));
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("mismatched.txt") && warning.contains("extension")));
+        assert!(!report
+            .errors
+            .iter()
+            .any(|error| error.contains("maximum-size.txt")));
+        assert!(!report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("maximum-size.txt")));
+    }
+
+    #[test]
+    fn rejects_oversized_attachment_and_warns_on_aggregate_growth() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+
+        let oversized = attachments.join("oversized.txt");
+        let file = fs::File::create(&oversized).unwrap();
+        file.set_len(crate::attachment::WARN_ATTACHMENT_TOTAL_BYTES + 1)
+            .unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report
+            .errors
+            .iter()
+            .any(|error| error.contains("oversized.txt") && error.contains("10 MiB")));
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("100 MiB") && warning.contains("bytes")));
+    }
+
+    #[test]
+    fn scans_plain_text_attachments_for_secrets_without_exposing_values() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+        fs::write(
+            attachments.join("credentials.txt"),
+            "service: example\napi_key = FICTITIOUS-SECRET-VALUE\npassword: FICTITIOUS-PASSWORD\n",
+        )
+        .unwrap();
+        fs::write(
+            attachments.join("private-key.txt"),
+            "-----BEGIN PRIVATE KEY-----\nFICTITIOUS-PRIVATE-KEY-MATERIAL\n-----END PRIVATE KEY-----\n",
+        )
+        .unwrap();
+        fs::write(
+            attachments.join("ordinary.txt"),
+            "ordinary project notes without credentials\n",
+        )
+        .unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report.warnings.iter().any(|warning| {
+            warning.contains("credentials.txt:2") && warning.contains("credential assignment")
+        }));
+        assert!(report.warnings.iter().any(|warning| {
+            warning.contains("credentials.txt:3") && warning.contains("credential assignment")
+        }));
+        assert!(report.warnings.iter().any(|warning| {
+            warning.contains("private-key.txt:1") && warning.contains("private-key material")
+        }));
+        let warnings = report.warnings.join("\n");
+        for secret in [
+            "FICTITIOUS-SECRET-VALUE",
+            "FICTITIOUS-PASSWORD",
+            "FICTITIOUS-PRIVATE-KEY-MATERIAL",
+        ] {
+            assert!(!warnings.contains(secret), "secret value leaked in warning");
+        }
+        assert!(!report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("ordinary.txt")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn attachment_validation_does_not_follow_symlinks_or_count_their_targets() {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().join("root");
+        let outside = temporary.path().join("outside.txt");
+        fs::create_dir_all(root.join("attachments")).unwrap();
+        fs::write(&outside, vec![b'x'; 1024]).unwrap();
+        symlink(&outside, root.join("attachments/external.txt")).unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(&root, &mut report).unwrap();
+
+        assert!(report
+            .errors
+            .iter()
+            .any(|error| error.contains("external.txt")
+                && error.contains("symlink escapes the instance root")));
+        assert!(!report.errors.iter().any(|error| {
+            error.contains("external.txt") && error.contains("attachment content is not an allowed")
+        }));
+        assert!(!report
+            .warnings
+            .iter()
+            .any(|warning| { warning.contains("external.txt") && warning.contains("extension") }));
     }
 }

@@ -4,7 +4,7 @@ Estado: baseline da Fase 0, sujeito à auditoria. A especificação normativa de
 
 ## 1. Produto
 
-Engcrate é um segundo cérebro local para engenharia de software e trabalho com projetos. Arquivos Markdown e Git são a fonte da verdade. Uma CLI em Rust atualmente captura, organiza, pesquisa e valida a base. Importação, exportação e migração de formato são capacidades planejadas, ainda indisponíveis no beta privado Linux atual. Um servidor MCP local, somente leitura, entrega contexto selecionado a clientes de IA. Obsidian pode visualizar e editar Markdown, mas não é requisito nem define o formato.
+Engcrate é um segundo cérebro local para engenharia de software e trabalho com projetos. Arquivos Markdown e Git são a fonte da verdade. A branch `main` integrada corresponde ao beta privado Linux `0.2.0-beta.1`. A candidata da Fase 6/auditoria final é a versão `1.0.0` e implementa importação Markdown/Obsidian e exportação independente em Markdown. Migração de formato de conteúdo não foi implementada intencionalmente porque não existe formato de conteúdo mais novo. Um servidor MCP local, somente leitura, entrega contexto selecionado a clientes de IA. Obsidian pode visualizar e editar Markdown, mas não é requisito nem define o formato.
 
 ### Objetivos
 1. Capturar contexto útil em menos de um minuto, sem classificação prévia.
@@ -119,7 +119,7 @@ Comandos previstos:
 | `mcp` | Executar MCP local somente leitura via stdio |
 | `version` | Exibir versões do produto e formatos |
 
-Comandos planejados, ainda indisponíveis no beta atual: `import`, `export` e `upgrade`.
+A `main` integrada oferece os comandos do beta 0.2. A candidata da Fase 6/auditoria final também implementa `import`, `import recover` e `export`. `upgrade` permanece intencionalmente indisponível porque não existe formato de conteúdo mais novo.
 
 Qualquer comando aceita `--instance <caminho-ou-UUID>`. A variável `ENGCRATE_INSTANCE` também pode selecionar por caminho ou UUID. Precedência completa: argumento explícito, variável de ambiente, marcador ancestral mais próximo, instância padrão do registro. Seleção explícita inválida falha sem fallback. Comandos de leitura/validação oferecem saída humana e `--json` estável. Erros informam arquivo, linha quando aplicável, causa e correção.
 
@@ -127,10 +127,10 @@ Qualquer comando aceita `--instance <caminho-ou-UUID>`. A variável `ENGCRATE_IN
 Busca textual em português/inglês, sem diferenciar acentos, baseada em SQLite FTS5. Pesquisa títulos, corpos, tags e metadados de projeto. O schema de documentos v1 não possui campo de coleção, e a busca por coleções não está implementada. Sem embeddings ou banco vetorial. O índice é derivado e pode ser reconstruído a partir do Markdown. Corpus de avaliação versionado, meta de recall@10 >= 0,90 e latência documentada para 10 mil notas. A implementação de busca do produto está fora da Fase 0.
 
 ## 10. Anexos
-Anexos podem ser armazenados em `attachments/` e referenciados por links Markdown relativos. A validação atual verifica se destinos que não são Markdown permanecem dentro de `attachments/`, se nomes de arquivos e diretórios usam ASCII minúsculo em kebab-case (incluindo extensões minúsculas) e se symlinks não escapam da instância; symlinks internos não são percorridos. O beta atual não inspeciona nem aplica allowlist de tipos de mídia, limites de tamanho por arquivo ou agregados, nem avisos de crescimento do repositório. O Engcrate não executa nem abre anexos automaticamente em prévia. Allowlist de tipos de mídia, limites de tamanho e avisos de crescimento são controles futuros; seus valores padrão exigem ADR antes da implementação.
+Anexos podem ser armazenados em `attachments/` e referenciados por links Markdown relativos. A candidata 1.0 valida nomes ASCII minúsculos em kebab-case, contenção de symlinks, a allowlist de conteúdo da ADR 0010 (JPEG, PNG, GIF, WebP, PDF e texto puro UTF-8), limite de 10 MiB por arquivo e aviso agregado acima de 100 MiB. SVG e formatos executáveis são rejeitados. Somente arquivos `.gitkeep` vazios são aceitos como placeholders de diretório. A importação aplica a mesma allowlist e o mesmo limite por arquivo. A exportação publica uma árvore independente de Markdown e anexos, preserva bytes de arquivos regulares armazenados e recusa destinos não vazios. O beta 0.2 integrado à `main` é anterior à implementação da Fase 6; a candidata permanece separada e ainda não foi integrada. O Engcrate nunca executa nem abre anexos automaticamente em prévia.
 
-## 11. Importação e exportação planejadas
-A importação planejada, ainda indisponível no beta atual, deverá aceitar diretórios Markdown genéricos e vaults Obsidian. O padrão deverá ser um relatório dry-run; a implementação deverá preservar texto sempre que possível e relatar colisões, construções não suportadas e links sem resolução. `.obsidian/` não é dado canônico. A exportação planejada deverá gerar uma árvore completa de Markdown legível e anexos, sem exigir Engcrate para leitura.
+## 11. Importação e exportação
+A candidata da Fase 6/auditoria final implementa `engcrate import <ORIGEM>` para diretórios Markdown genéricos e vaults Obsidian, com dry-run como padrão e `--apply` explícito, além de exportação independente em Markdown e anexos. O [desenho bilíngue da importação](importacao.md) define o layout fechado de destinos, inspeção de anexos pelo conteúdo, preservação de frontmatter desconhecido, conversão de links, recusa de colisões e rollback com journal. A candidata não está integrada à `main`; a validação local final após as correções desta auditoria ainda precisa ser executada pelo responsável.
 
 ## 12. Git e sincronização
 Git é o único mecanismo de sincronização. Não há commit, push ou sincronização automática por agente.
@@ -166,7 +166,7 @@ A documentação normativa listada na Fase 0 foi traduzida para pt-BR durante a 
 - [Contrato MCP](contrato-mcp.md), equivalente a docs/en/mcp-contract.md.
 - [Compatibilidade e migração](compatibilidade.md), equivalente a docs/en/compatibility.md.
 - [Modelo de ameaças](modelo-de-ameacas.md), equivalente a docs/en/threat-model.md.
-- ADRs 0001 a 0009 em adr/.
+- ADRs 0001 a 0011 em adr/.
 - [Relatório da Fase 0](fase-0.md), equivalente a docs/en/phase-0-report.md.
 
 Os documentos novos da Fase 5 também possuem versões nos dois idiomas: instalação Linux, primeiro uso, changelog e políticas de comunidade. A equivalência técnica passou por revisão cruzada EN/PT-BR concluída na Fase 5; a existência de uma tradução, por si só, não substitui essa revisão.

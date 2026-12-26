@@ -1,6 +1,6 @@
-# Revisão de dependências do beta privado Linux
+# Revisão de dependências: linha de base do beta privado Linux e candidata 1.0
 
-Estado: decisões sobre dependências de runtime e medições do footprint Linux registradas. Inventário de metadados de licença do Cargo gerado; expressões selecionadas e textos de licença empacotados inspecionados. Continua pendente uma verificação documental/fonte do `r-efi` antes de qualquer distribuição futura fora do Linux.
+Estado: as seções anteriores ao **Inventário de dependências da candidata 1.0** são um registro histórico do lockfile do beta privado 0.2 e de suas medições. Não representam o inventário atual da versão 1.0. O inventário candidato ao final deste documento é a referência autoritativa para `fix/import-recovery-roll-forward`. Continua pendente uma verificação documental/fonte do `r-efi` antes de qualquer distribuição futura fora do Linux.
 
 ## Dependências diretas
 
@@ -74,3 +74,52 @@ Outras expressões revisadas incluem combinações permissivas MIT/Apache, Apach
 - [x] Expressões selecionadas de licenças diretas/transitivas e textos disponíveis inspecionados.
 - [ ] Empacotamento dos textos/avisos de licença upstream do `r-efi` confirmado antes de qualquer distribuição fora do Linux.
 - [x] Build Release limpo medido após `cargo clean`: **6 min 05 s (365,177 s)**.
+
+## Inventário de dependências da candidata 1.0
+
+Esta seção substitui as versões do beta acima para a branch candidata 1.0 `fix/import-recovery-roll-forward`. O inventário de 115 pacotes e suas medições de footprint anteriores são evidências históricas do lockfile do beta 0.2; não representam o inventário atual da versão 1.0.
+
+| Dependência | Resolução da candidata 1.0 | Uso no produto |
+|---|---:|---|
+| `jsonschema` | 0.63.2 | Validação em runtime dos schemas Draft 2020-12. |
+| `serde` / `serde_json` | linha 1.0 | Metadados tipados e contratos JSON; `serde_json::Value` continua sendo a representação interna dos metadados. |
+| `serde-saphyr` | 3.2.0 | Parsing e serialização do frontmatter YAML. |
+| `rusqlite` | 0.41.0 | Índice SQLite FTS5 derivado. |
+| `libsqlite3-sys` | 0.39.1 | Implementação SQLite incorporada resolvida por rusqlite. |
+| `tempfile` | 3.27.0 | Arquivos temporários do editor e staging no mesmo filesystem. |
+| `libc` | linha 0.2, somente alvos Unix | Primitivas Unix de filesystem e processo; o lock multiplataforma do registro usa o bloqueio de arquivos da biblioteca padrão. |
+| `time` | linha 0.3 | Timestamps UTC RFC3339. |
+| `uuid` | 1.20 | Identificadores estáveis de instâncias/documentos. |
+
+A candidata declara Rust 1.89 como MSRV. `serde_yaml_ng` e `unsafe-libyaml` não fazem mais parte da árvore de dependências. A execução final de `cargo audit` carregou uma base com 1.691 advisories e examinou 130 dependências crate sem reportar advisory. O lockfile não foi alterado pelo escopo final da dependência direta `libc` para alvos Unix. A contagem atual de pacotes do `cargo metadata` não foi medida novamente para este relatório final; portanto, nenhuma nova contagem total de pacotes é afirmada. O inventário completo de metadados SPDX/licenças da candidata e os resultados da política local cargo-deny estão registrados na seção abaixo.
+
+Consulte a [ADR 0011](adr/0011-atualizacao-dependencias-1.0.md) para a decisão e seu escopo. O conjunto exato de dependências candidato foi compilado e testado no Linux; as verificações de runtime e empacotamento em Windows/macOS continuam adiadas conforme a ADR 0008.
+
+## Política de dependências da candidata 1.0 e verificação local
+
+O `deny.toml` usado na candidata 1.0 permanece como arquivo local não rastreado e intencionalmente não incluído no repositório. Isso é uma dívida de reprodutibilidade/documentação, não uma afirmação de que o repositório contém o arquivo de política. A verificação local foi feita com cargo-deny 0.22.3. A política inclui dependências de desenvolvimento e usa uma allowlist explícita de licenças:
+
+- MIT
+- Apache-2.0
+- Apache-2.0 WITH LLVM-exception
+- BSD-2-Clause
+- BSD-3-Clause
+- Unicode-3.0
+- Zlib
+- Unlicense
+
+A única exceção específica da candidata é para `borrow-or-share 0.2.4`, que declara MIT-0. MIT-0 não é permitido globalmente. O aviso de licença upstream desse pacote também oferece uma dedicação ao domínio público/alternativa CC0 e licenciamento duplo independente MIT/Apache-2.0; a exceção fica restrita ao pacote e à versão resolvidos neste lockfile.
+
+O Cargo metadata do lockfile candidato informa 123 entradas de pacotes: o pacote do workspace mais 122 pacotes externos. Todos os 122 pacotes externos declaram metadados de licença; nenhum está sem o campo `license`. Esse inventário de metadados é separado da revisão jurídica dos textos de licença e dos avisos necessários para redistribuição.
+
+Comandos exatos executados localmente e resultados:
+
+- `cargo audit`: código de saída 0; a base continha 1.691 advisories e 130 dependências crate foram examinadas sem findings.
+- `cargo deny check licenses`: aprovado.
+- `cargo deny check`: advisories, bans, licenses e sources aprovados. Permanecem visíveis cinco avisos de pacotes duplicados transitivos, listados acima.
+
+A política do `deny.toml` local usa `confidence-threshold = 0.8`, `include-dev = true` e `unused-allowed-license = "deny"`; a allowlist é MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause, Unicode-3.0, Zlib e Unlicense. A única exceção específica de versão é `borrow-or-share 0.2.4` com MIT-0. O arquivo em si não é versionado, portanto esses resultados dependem da configuração local do responsável. Permanece uma dívida de reprodutibilidade: versionar essa política em alteração aprovada separadamente ou preservar seu texto exato no projeto antes de depender dela em futuros critérios de release.
+
+A verificação completa do cargo-deny apresenta cinco avisos de pacotes duplicados: `getrandom` (0.3.4/0.4.4), `r-efi` (5.3.0/7.2.0), `syn` (2.0.119/3.0.10), `windows-link` (0.2.1/0.101.0) e `windows-sys` (0.61.2/0.101.0). São dependências transitivas, surgem de caminhos e requisitos de versão distintos e permanecem como avisos visíveis, sem supressão ou unificação forçada. As verificações não classificam essas duplicidades como bans ou vulnerabilidades.
+
+Esses resultados foram obtidos localmente pelo responsável; a CI foi intencionalmente ignorada nesta auditoria. O build Release e a suíte completa da candidata final foram repetidos após a última alteração de código; consulte o relatório bilíngue da Fase 6. A revisão pendente dos textos/avisos de licença upstream do `r-efi` continua obrigatória antes de qualquer distribuição de binários fora do Linux. Este documento registra metadados de dependências e resultados de ferramentas, não constitui parecer jurídico.

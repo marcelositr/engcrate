@@ -2,6 +2,8 @@
 
 Status: APPROVED BY MUÇARELO AND OWNER; Phase 3 merged into `main` through PR #5 on 2026-12-23, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Audited implementation commit: `5854672`.
 
+This report is a historical record of the Phase 3 implementation and its 0.2 beta dependency baseline. The exact `rusqlite 0.40.2` / `libsqlite3-sys 0.38.2` pins recorded below were superseded for the 1.0 candidate by [ADR 0011](adr/0011-dependency-refresh-1.0.md); the Phase 3 results remain valid for the code and lockfile tested at that time.
+
 ## Scope delivered
 
 - Disposable SQLite FTS5 index at `.engcrate/index.sqlite`; Markdown remains the sole source of truth.

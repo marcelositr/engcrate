@@ -6,7 +6,7 @@ Engcrate is a local-first application. Security reports must not contain real va
 
 ### Supported version
 
-The current supported evaluation target is the private Linux beta branch, version 0.2.0-beta.1. This is a private pre-release, not a public stable release.
+The integrated `main` branch remains the private Linux beta, version 0.2.0-beta.1. The separate `audit/final-code-docs` branch is a 1.0.0 candidate under owner evaluation and still requires local revalidation and explicit acceptance. Neither is a public stable release.
 
 ### Reporting a vulnerability
 
@@ -28,7 +28,7 @@ O Engcrate é uma aplicação local. Relatos de segurança não devem conter con
 
 ### Versão sob avaliação
 
-O alvo de avaliação suportado atualmente é a branch privada do beta Linux, versão 0.2.0-beta.1. Trata-se de uma pré-versão privada, não de um lançamento público estável.
+A branch `main` integrada continua sendo o beta privado Linux, versão 0.2.0-beta.1. A branch separada `audit/final-code-docs` é uma candidata 1.0.0 em avaliação pelo responsável e ainda exige revalidação local e aceite explícito. Nenhuma das duas é um lançamento público estável.
 
 ### Como relatar uma vulnerabilidade
 

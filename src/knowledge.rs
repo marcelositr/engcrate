@@ -1,6 +1,6 @@
-use crate::{parse_frontmatter, slugify, validate_document};
+use crate::{document_type_matches_location, parse_frontmatter, slugify, validate_document};
 use serde_json::{json, Value};
-use std::fs::{self, File};
+use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
@@ -26,7 +26,7 @@ fn valid_slug(value: &str, label: &str) -> Result<(), String> {
 
 fn validate_relative_input(value: &str) -> Result<PathBuf, String> {
     if value.is_empty()
-        || value.len() > 1024
+        || value.chars().count() > 1024
         || value.contains('\0')
         || value.contains('\\')
         || value.contains(':')
@@ -71,6 +71,12 @@ fn is_managed_note_path(relative: &Path) -> bool {
             _ => None,
         })
         .collect();
+    if parts
+        .iter()
+        .any(|part| matches!(*part, ".engcrate" | ".git" | ".obsidian"))
+    {
+        return false;
+    }
     match parts.as_slice() {
         ["inbox", file] => valid_note_filename(file),
         ["projects", project, "state.md"] => valid_slug(project, "project").is_ok(),
@@ -161,8 +167,16 @@ fn resolve_managed_note(root: &Path, input: &str) -> Result<(PathBuf, String), S
 }
 
 fn read_bounded(path: &Path, maximum: u64) -> Result<String, String> {
-    let mut file =
-        File::open(path).map_err(|error| format!("cannot open managed note: {error}"))?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let mut file = options
+        .open(path)
+        .map_err(|error| format!("cannot open managed note: {error}"))?;
     let before = file
         .metadata()
         .map_err(|error| format!("cannot inspect managed note: {error}"))?;
@@ -216,7 +230,7 @@ fn read_note_with_limit(root: &Path, input: &str, maximum: u64) -> Result<Value,
         _ => None,
     };
     if let Some(expected_type) = expected {
-        if parsed.metadata["type"].as_str() != Some(expected_type) {
+        if !document_type_matches_location(parsed.metadata["type"].as_str(), expected_type) {
             return Err(format!(
                 "note type does not match its managed location; expected {expected_type}"
             ));

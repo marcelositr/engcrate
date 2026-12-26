@@ -7,6 +7,18 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tempfile::Builder;
 
+#[cfg(unix)]
+fn sync_directory(path: &Path) -> Result<(), String> {
+    fs::File::open(path)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|error| format!("{}: cannot sync directory: {error}", path.display()))
+}
+
+#[cfg(not(unix))]
+fn sync_directory(_path: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 fn fail(message: impl AsRef<str>) -> ! {
     eprintln!("error: {}", message.as_ref());
     std::process::exit(2);
@@ -14,7 +26,7 @@ fn fail(message: impl AsRef<str>) -> ! {
 
 fn usage() {
     println!(
-        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance recover <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
+        "Engcrate {}\n\nCommands:\n  init [PATH]\n  capture [TEXT]\n  today [--json]\n  search <query> [--project <slug>] [--type <type>] [--limit <1..100>] [--json]\n  index rebuild [--json]\n  project new <slug>\n  project status <slug> [--json]\n  decision new <project> <slug>\n  note new <project> <slug>\n  import <SOURCE> [--apply] [--json]\n  import recover <JOURNAL>\n  export <DESTINATION> [--apply] [--json]\n  validate [--strict] [--json]\n  doctor [--json]\n  version [--json]\n  instance register <PATH> [--label LABEL]\n  instance recover <PATH> [--label LABEL]\n  instance list [--json]\n  instance use <UUID>\n  instance current [--json]\n  mcp\n\nGlobal option: --instance <PATH|UUID>",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -157,6 +169,19 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
     for (name, body) in template_files() {
         atomic_write(&root.join("templates").join(name), body.as_bytes(), false)?;
     }
+    for directory in [
+        "templates",
+        "attachments",
+        "archive",
+        "reference/maps",
+        "reference",
+        "projects",
+        "inbox",
+        ".engcrate",
+    ] {
+        sync_directory(&root.join(directory))?;
+    }
+    sync_directory(root)?;
 
     if destination_exists {
         fs::remove_dir(&destination).map_err(|e| {
@@ -165,6 +190,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
                 destination.display()
             )
         })?;
+        sync_directory(&parent)?;
     }
     if let Err(error) = fs::rename(root, &destination) {
         if destination_exists {
@@ -176,6 +202,12 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         ));
     }
 
+    sync_directory(&parent).map_err(|error| {
+        format!(
+            "{}: instance was published but is not yet registered; its parent directory could not be synchronized: {error}. After checking the directory, register it with engcrate instance register <PATH>",
+            destination.display()
+        )
+    })?;
     register_instance(&destination, None).map_err(|error| {
         format!(
             "{}: instance was fully created but could not be registered: {error}; register it with engcrate instance register <PATH>",
@@ -334,6 +366,8 @@ fn checked_managed_directory(
 }
 
 fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
+    engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "capture")?;
     let body = if !args.is_empty() {
         args.join(" ")
     } else {
@@ -372,6 +406,8 @@ fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
 }
 
 fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String> {
+    engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "project creation")?;
     let slug = slugify(input_slug);
     if slug.is_empty() || slug != input_slug {
         return Err("project slug must already be lowercase ASCII kebab-case; choose a stable slug such as orbit-ledger".to_string());
@@ -427,9 +463,18 @@ fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String>
     );
     let content = new_document("project-state", &title, Some(&slug), None, &body)?;
     atomic_write(&staging.path().join("state.md"), content.as_bytes(), false)?;
+    sync_directory(&decisions_dir)?;
+    sync_directory(&notes_dir)?;
+    sync_directory(staging.path())?;
     fs::rename(staging.path(), &dir).map_err(|e| {
         format!(
             "{}: cannot publish complete project directory: {e}",
+            dir.display()
+        )
+    })?;
+    sync_directory(&projects_root).map_err(|error| {
+        format!(
+            "{}: project was published, but its parent directory could not be synchronized: {error}",
             dir.display()
         )
     })?;
@@ -441,6 +486,8 @@ fn command_decision_new(
     project_input: &str,
     slug_input: &str,
 ) -> Result<PathBuf, String> {
+    engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "decision creation")?;
     let project = slugify(project_input);
     let slug = slugify(slug_input);
     if project.is_empty() || slug.is_empty() || project != project_input || slug != slug_input {
@@ -722,6 +769,8 @@ fn command_project_status(root: &Path, input_slug: &str) -> Result<serde_json::V
 }
 
 fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Result<PathBuf, String> {
+    engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "project note creation")?;
     let project = slugify(project_input);
     let slug = slugify(slug_input);
     if project.is_empty() || slug.is_empty() || project != project_input || slug != slug_input {
@@ -794,13 +843,24 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                         Ok(_) if !root.is_dir() => Err(
                             "registered path is not a directory; re-register the correct instance root".to_string()
                         ),
-                        Ok(_) => Ok(()),
+                        Ok(_) => match engcrate::import::pending_import_journals(&root) {
+                            Ok(paths) if paths.is_empty() => Ok(()),
+                            Ok(paths) => Err(format!(
+                                "pending import recovery journal(s): {}",
+                                paths.iter().map(|path| path.display().to_string()).collect::<Vec<_>>().join(", ")
+                            )),
+                            Err(error) => Err(error),
+                        },
                     },
                 };
                 let (state, error, suggested_action) = match entry_result {
                     Ok(()) => ("valid", serde_json::Value::Null, serde_json::Value::Null),
                     Err(error) => {
-                        let action = "Verify the instance root and marker, then run engcrate instance register <PATH> to refresh the registry entry.";
+                        let action = if error.contains("pending import recovery") {
+                            "Run engcrate import recover <JOURNAL> for each listed journal before using the instance."
+                        } else {
+                            "Verify the instance root and marker, then run engcrate instance register <PATH> to refresh the registry entry."
+                        };
                         problems.push(format!("{}: {}", entry.path, error));
                         ("problem", json!(error), json!(action))
                     }
@@ -1081,7 +1141,7 @@ fn main_result() -> Result<(), String> {
     }
     let accepts_json = matches!(
         command_name.as_str(),
-        "today" | "search" | "index" | "validate" | "doctor" | "version"
+        "today" | "search" | "index" | "import" | "export" | "validate" | "doctor" | "version"
     ) || (command_name == "project"
         && args.get(1).map(String::as_str) == Some("status"))
         || (command_name == "instance"
@@ -1188,9 +1248,7 @@ fn main_result() -> Result<(), String> {
                     Some(id.as_str()),
                     &env::current_dir().map_err(|e| e.to_string())?,
                 )?;
-                let mut registry = load_registry()?;
-                registry.active_instance_id = Some(resolved.marker.instance_id.clone());
-                save_registry(&registry)?;
+                set_active_instance(&resolved.marker.instance_id)?;
                 println!(
                     "Default instance: {} ({})",
                     resolved.root.display(),
@@ -1787,6 +1845,93 @@ fn main_result() -> Result<(), String> {
                 .map_err(|error| format!("cannot read current directory: {error}"))?;
             let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
             mcp::run_stdio(&instance.root)?;
+        }
+        "import" => {
+            if args.get(1).map(String::as_str) == Some("recover") {
+                require_arg_count(&args, 3, 3, "usage: engcrate import recover <JOURNAL>")?;
+                let cwd = env::current_dir().map_err(|error| error.to_string())?;
+                let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+                let report = import::recover_import(&instance.root, Path::new(&args[2]))?;
+                println!(
+                    "Import recovery completed: {} file(s) installed, {} already matched the expected content.",
+                    report.installed,
+                    report.already_present
+                );
+                return Ok(());
+            }
+            if args.len() < 2 || args.len() > 4 {
+                return Err("usage: engcrate import <SOURCE> [--apply] [--json]".to_string());
+            }
+            let mut apply = false;
+            for option in args.iter().skip(2) {
+                match option.as_str() {
+                    "--apply" if !apply => apply = true,
+                    _ => {
+                        return Err("usage: engcrate import <SOURCE> [--apply] [--json]".to_string())
+                    }
+                }
+            }
+            let cwd = env::current_dir().map_err(|error| error.to_string())?;
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let report = import::import_path(Path::new(&args[1]), &instance.root, apply)?;
+            if json_output {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?
+                );
+            } else {
+                import::print_report(&report);
+            }
+        }
+        "export" => {
+            if args.len() < 2 || args.len() > 3 {
+                return Err("usage: engcrate export <DESTINATION> [--apply] [--json]".to_string());
+            }
+            let mut apply = false;
+            for option in args.iter().skip(2) {
+                match option.as_str() {
+                    "--apply" if !apply => apply = true,
+                    _ => {
+                        return Err(
+                            "usage: engcrate export <DESTINATION> [--apply] [--json]".to_string()
+                        )
+                    }
+                }
+            }
+            let cwd = env::current_dir().map_err(|error| error.to_string())?;
+            let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
+            let report = export::export_path(&instance.root, Path::new(&args[1]), apply)?;
+            if json_output {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?
+                );
+            } else {
+                println!(
+                    "{} export: {} file(s), {} byte(s)",
+                    if report.dry_run {
+                        "Dry-run"
+                    } else {
+                        "Completed"
+                    },
+                    report.files,
+                    report.total_bytes
+                );
+                println!("Source: {}", report.source);
+                println!("Destination: {}", report.destination);
+                for item in &report.items {
+                    println!(
+                        "  {} -> {} ({} bytes)",
+                        item.source, item.destination, item.bytes
+                    );
+                }
+                for warning in &report.warnings {
+                    println!("warning: {warning}");
+                }
+                if report.dry_run {
+                    println!("Nothing was written. Repeat with --apply to publish the export.");
+                }
+            }
         }
         "validate" => {
             require_arg_count(&args, 1, 1, "usage: engcrate validate [--strict] [--json]")?;

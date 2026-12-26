@@ -383,6 +383,79 @@ fn instance_register_rejects_blank_labels_and_extra_arguments() {
 }
 
 #[test]
+fn concurrent_instance_registrations_preserve_every_entry() {
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+
+    let temp = tempdir().unwrap();
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let shared_config = temp.path().join("shared-config");
+    let mut vaults = Vec::new();
+
+    for index in 0..8 {
+        let vault = temp.path().join(format!("vault-{index}"));
+        let isolated_config = temp.path().join(format!("isolated-config-{index}"));
+        let init = run(
+            &bin,
+            temp.path(),
+            &isolated_config,
+            &["init", vault.to_str().unwrap()],
+        );
+        assert!(
+            init.status.success(),
+            "{}",
+            String::from_utf8_lossy(&init.stderr)
+        );
+        vaults.push(vault);
+    }
+
+    let barrier = Arc::new(Barrier::new(vaults.len()));
+    thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for vault in &vaults {
+            let barrier = Arc::clone(&barrier);
+            let bin = bin.clone();
+            let config = shared_config.clone();
+            let path = vault.clone();
+            handles.push(scope.spawn(move || {
+                barrier.wait();
+                run(
+                    &bin,
+                    path.parent().unwrap(),
+                    &config,
+                    &["instance", "register", path.to_str().unwrap()],
+                )
+            }));
+        }
+        for handle in handles {
+            let output = handle.join().expect("registration thread should not panic");
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+    });
+
+    let listed = run(
+        &bin,
+        temp.path(),
+        &shared_config,
+        &["instance", "list", "--json"],
+    );
+    assert!(
+        listed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&listed.stderr)
+    );
+    let registry: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
+    assert_eq!(
+        registry["instances"].as_array().unwrap().len(),
+        vaults.len()
+    );
+}
+
+#[test]
 fn cli_rejects_ignored_extra_arguments_before_side_effects() {
     let temp = tempdir().unwrap();
     let vault = temp.path().join("knowledge");
@@ -872,6 +945,55 @@ fn validate_detects_symlink_that_escapes_instance() {
     assert!(!output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("symlink escapes the instance root"));
+}
+
+#[cfg(unix)]
+#[test]
+fn marker_loader_rejects_internal_and_external_metadata_directory_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let temporary = tempdir().unwrap();
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    for name in ["internal", "external"] {
+        let vault = temporary.path().join(format!("{name}-instance"));
+        let target = if name == "internal" {
+            vault.join(".engcrate-real")
+        } else {
+            temporary.path().join("external-metadata")
+        };
+        let init = run(
+            &bin,
+            temporary.path(),
+            &config,
+            &["init", vault.to_str().unwrap()],
+        );
+        assert!(
+            init.status.success(),
+            "{}",
+            String::from_utf8_lossy(&init.stderr)
+        );
+
+        std::fs::rename(vault.join(".engcrate"), &target).unwrap();
+        symlink(&target, vault.join(".engcrate")).unwrap();
+
+        for args in [vec!["validate", "--json"], vec!["doctor", "--json"]] {
+            let output = run(&bin, &vault, &config, &args);
+            let combined = format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(
+                combined.contains("generated metadata directory must not be a symlink"),
+                "{name} metadata symlink was not rejected by {:?}: {combined}",
+                args
+            );
+        }
+    }
 }
 
 #[test]
@@ -1543,5 +1665,384 @@ fn instance_recover_accepts_semantically_invalid_registry() {
     assert_eq!(
         registry["active_instance_id"],
         registry["instances"][0]["instance_id"]
+    );
+}
+
+#[test]
+fn export_cli_defaults_to_dry_run_and_apply_publishes_exact_files() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let destination = temporary.path().join("exported");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let note_bytes = b"---\ntitle: Exported note\n---\n\nExact source bytes.\n";
+    let attachment_bytes = [0, 1, 2, 127, 128, 255];
+    std::fs::write(vault.join("inbox/exported.md"), note_bytes).unwrap();
+    std::fs::write(vault.join("attachments/payload.bin"), attachment_bytes).unwrap();
+
+    let dry_run = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--json"],
+    );
+    assert!(
+        dry_run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dry_run.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&dry_run.stdout).unwrap();
+    assert_eq!(report["dry_run"], true);
+    assert_eq!(report["applied"], false);
+    assert_eq!(report["files"], 4);
+    assert!(!destination.exists());
+    assert_eq!(
+        std::fs::read(vault.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
+    assert_eq!(
+        std::fs::read(vault.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+
+    let applied = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply", "--json"],
+    );
+    assert!(
+        applied.status.success(),
+        "{}",
+        String::from_utf8_lossy(&applied.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&applied.stdout).unwrap();
+    assert_eq!(report["dry_run"], false);
+    assert_eq!(report["applied"], true);
+    assert!(!destination.join("inbox/.gitkeep").exists());
+    assert!(!destination.join("attachments/.gitkeep").exists());
+    assert_eq!(
+        std::fs::read(destination.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
+    assert_eq!(
+        std::fs::read(destination.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+    assert_eq!(
+        std::fs::read(vault.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
+    assert_eq!(
+        std::fs::read(vault.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+
+    let repeated = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply"],
+    );
+    assert!(!repeated.status.success());
+    assert_eq!(
+        std::fs::read(destination.join("inbox/exported.md")).unwrap(),
+        note_bytes
+    );
+    assert_eq!(
+        std::fs::read(destination.join("attachments/payload.bin")).unwrap(),
+        attachment_bytes
+    );
+}
+
+#[test]
+fn export_cli_rejects_missing_destination_parent_without_creating_it() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let missing_parent = temporary.path().join("not-created");
+    let destination = missing_parent.join("exported");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let output = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply"],
+    );
+    assert!(!output.status.success());
+    assert!(!missing_parent.exists());
+}
+
+#[test]
+fn export_cli_rejects_non_empty_destination_and_unknown_options() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let destination = temporary.path().join("existing");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(initialized.status.success());
+    std::fs::create_dir(&destination).unwrap();
+    std::fs::write(destination.join("keep.txt"), b"user data").unwrap();
+
+    let collision = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--apply"],
+    );
+    assert!(!collision.status.success());
+    assert_eq!(
+        std::fs::read(destination.join("keep.txt")).unwrap(),
+        b"user data"
+    );
+
+    let unknown = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", destination.to_str().unwrap(), "--overwrite"],
+    );
+    assert!(!unknown.status.success());
+    assert!(String::from_utf8_lossy(&unknown.stderr).contains("usage: engcrate export"));
+}
+
+#[test]
+fn validate_rejects_unknown_future_document_schema_without_changing_bytes() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let document_path = vault.join("inbox/future-schema.md");
+    let future_document = b"---\nschema_version: 99\ntype: capture\ntitle: Future schema\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\n---\n\nPreserve this document exactly.\n";
+    std::fs::write(&document_path, future_document).unwrap();
+
+    let validation = run(&bin, &vault, &config, &["validate", "--json"]);
+    assert!(!validation.status.success());
+    let stdout = String::from_utf8_lossy(&validation.stdout);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["valid"], false);
+    assert!(
+        stdout.contains(&document_path.display().to_string()),
+        "validation did not report the future-schema document: {stdout}"
+    );
+    assert_eq!(
+        std::fs::read(&document_path).unwrap(),
+        future_document,
+        "validation must not rewrite an unknown future document"
+    );
+}
+
+#[test]
+fn content_writes_fail_closed_when_a_future_document_schema_exists() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let source = temporary.path().join("import-source");
+    let export = temporary.path().join("exported");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+    let project = run(&bin, &vault, &config, &["project", "new", "demo"]);
+    assert!(
+        project.status.success(),
+        "{}",
+        String::from_utf8_lossy(&project.stderr)
+    );
+
+    let document_path = vault.join("inbox/future-schema.md");
+    let future_document = b"---\nschema_version: 99\ntype: capture\ntitle: Future schema\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nPreserve this document exactly.\n";
+    std::fs::write(&document_path, future_document).unwrap();
+
+    let capture = run(&bin, &vault, &config, &["capture", "Must not be written"]);
+    assert!(!capture.status.success());
+    assert!(String::from_utf8_lossy(&capture.stderr).contains("schema_version"));
+    assert!(!vault.join("inbox/must-not-be-written.md").exists());
+
+    let new_project = run(&bin, &vault, &config, &["project", "new", "must-not-exist"]);
+    assert!(!new_project.status.success());
+    assert!(!vault.join("projects/must-not-exist").exists());
+
+    let new_note = run(
+        &bin,
+        &vault,
+        &config,
+        &["note", "new", "demo", "must-not-exist"],
+    );
+    assert!(!new_note.status.success());
+    assert!(!vault.join("projects/demo/notes/must-not-exist.md").exists());
+
+    let new_decision = run(
+        &bin,
+        &vault,
+        &config,
+        &["decision", "new", "demo", "must-not-exist"],
+    );
+    assert!(!new_decision.status.success());
+    assert!(!vault
+        .join("projects/demo/decisions/must-not-exist.md")
+        .exists());
+
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(
+        source.join("imported.md"),
+        b"---\nschema_version: 1\ntype: reference\ntitle: Import candidate\ncreated_at: '2026-01-01T00:00:00Z'\nupdated_at: '2026-01-01T00:00:00Z'\n---\n\nImport candidate.\n",
+    )
+    .unwrap();
+    let dry_run = run(&bin, &vault, &config, &["import", source.to_str().unwrap()]);
+    assert!(
+        dry_run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dry_run.stderr)
+    );
+    let applied_import = run(
+        &bin,
+        &vault,
+        &config,
+        &["import", source.to_str().unwrap(), "--apply"],
+    );
+    assert!(
+        applied_import.status.success(),
+        "{}",
+        String::from_utf8_lossy(&applied_import.stderr)
+    );
+    assert!(vault.join("reference/imported.md").exists());
+    assert_eq!(
+        std::fs::read(&document_path).unwrap(),
+        future_document,
+        "import must not modify an existing future-format document"
+    );
+
+    let exported = run(
+        &bin,
+        &vault,
+        &config,
+        &["export", export.to_str().unwrap(), "--apply"],
+    );
+    assert!(
+        exported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&exported.stderr)
+    );
+    assert_eq!(
+        std::fs::read(export.join("inbox/future-schema.md")).unwrap(),
+        future_document,
+        "read-only export must preserve future-format source bytes"
+    );
+    assert_eq!(
+        std::fs::read(&document_path).unwrap(),
+        future_document,
+        "blocked writes and export must not modify the future-format source"
+    );
+}
+
+#[test]
+fn capture_refuses_unknown_future_instance_format_without_writing() {
+    let temporary = tempdir().unwrap();
+    let vault = temporary.path().join("knowledge");
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    let initialized = run(
+        &bin,
+        temporary.path(),
+        &config,
+        &["init", vault.to_str().unwrap()],
+    );
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+
+    let marker_path = vault.join(".engcrate/instance.json");
+    let mut marker: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&marker_path).unwrap()).unwrap();
+    marker["format_version"] = serde_json::json!(99);
+    let future_marker = serde_json::to_vec_pretty(&marker).unwrap();
+    std::fs::write(&marker_path, &future_marker).unwrap();
+
+    let capture = run(&bin, &vault, &config, &["capture", "Must not be written"]);
+    assert!(!capture.status.success());
+    assert!(
+        String::from_utf8_lossy(&capture.stderr).contains(&marker_path.display().to_string()),
+        "capture failed for an unexpected reason: {}",
+        String::from_utf8_lossy(&capture.stderr)
+    );
+    assert_eq!(std::fs::read(&marker_path).unwrap(), future_marker);
+    assert_eq!(
+        std::fs::read_dir(vault.join("inbox"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .count(),
+        1,
+        "only the original .gitkeep may remain"
     );
 }

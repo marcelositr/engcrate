@@ -184,6 +184,130 @@ fn recent_captures_sorts_by_absolute_rfc3339_time() {
 }
 
 #[test]
+fn imported_nested_note_is_readable_through_mcp() {
+    let temp = fixture();
+    let root = temp.path();
+    let source = tempfile::tempdir().unwrap();
+    let config = root.join("config");
+    fs::create_dir_all(source.path().join("guides/linux")).unwrap();
+    fs::write(
+        source.path().join("guides/linux/terminal.md"),
+        "# Terminal guide\n\nImported nested content.\n",
+    )
+    .unwrap();
+
+    let imported = Command::new(env!("CARGO_BIN_EXE_engcrate"))
+        .current_dir(root)
+        .env("XDG_CONFIG_HOME", &config)
+        .env("HOME", &config)
+        .env("APPDATA", &config)
+        .arg("--instance")
+        .arg(root)
+        .arg("import")
+        .arg(source.path())
+        .arg("--apply")
+        .output()
+        .expect("run nested-note import");
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    assert!(root.join("reference/terminal.md").is_file());
+    assert!(!root.join("reference/guides/linux/terminal.md").exists());
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "read_note", json!({"path":"reference/terminal.md"})),
+            call(
+                2,
+                "search_notes",
+                json!({"query":"Imported nested content"}),
+            ),
+            call(3, "validate_instance", json!({})),
+        ],
+    );
+    assert!(
+        !tool_is_error(&responses[0]),
+        "MCP read_note must accept the imported managed path"
+    );
+    assert_eq!(tool_data(&responses[0])["path"], "reference/terminal.md");
+    assert!(
+        !tool_is_error(&responses[1]),
+        "MCP search must index the imported note"
+    );
+    assert!(tool_data(&responses[1])["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| item["path"] == "reference/terminal.md"));
+    assert!(
+        !tool_is_error(&responses[2]),
+        "MCP validation must accept the imported managed path"
+    );
+}
+
+#[test]
+fn read_note_rejects_reserved_directories_inside_archive() {
+    let temp = fixture();
+    let root = temp.path();
+    for (path, title) in [
+        ("archive/.engcrate/private.md", "Private metadata"),
+        ("archive/.git/internal.md", "Git internals"),
+        ("archive/.obsidian/metadata.md", "Obsidian internals"),
+    ] {
+        write_note(
+            &root.join(path),
+            "reference",
+            title,
+            None,
+            None,
+            "This file must not be exposed as managed archive content.",
+        );
+    }
+    write_note(
+        &root.join("archive/2026/old-note.md"),
+        "reference",
+        "Archived note",
+        None,
+        None,
+        "A legitimate note in a nested archive directory.",
+    );
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(
+                1,
+                "read_note",
+                json!({"path":"archive/.engcrate/private.md"}),
+            ),
+            call(2, "read_note", json!({"path":"archive/.git/internal.md"})),
+            call(
+                3,
+                "read_note",
+                json!({"path":"archive/.obsidian/metadata.md"}),
+            ),
+            call(4, "read_note", json!({"path":"archive/2026/old-note.md"})),
+        ],
+    );
+
+    for response in &responses[..3] {
+        assert!(
+            tool_is_error(response),
+            "reserved internal directories must not be readable through MCP: {response:?}"
+        );
+    }
+    assert!(
+        !tool_is_error(&responses[3]),
+        "legitimate nested archive notes must remain readable: {:?}",
+        responses[3]
+    );
+    assert_eq!(tool_data(&responses[3])["path"], "archive/2026/old-note.md");
+}
+
+#[test]
 fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
     let temp = fixture();
     let root = temp.path();
@@ -669,6 +793,54 @@ fn rejects_missing_and_unsupported_protocol_metadata() {
 }
 
 #[test]
+fn pending_import_recovery_blocks_all_content_readers_but_allows_validation() {
+    let temp = fixture();
+    let root = temp.path();
+    let stage = root.join(".engcrate/tmp/import-pending-mcp");
+    fs::create_dir_all(&stage).unwrap();
+    fs::write(stage.join("journal.json"), b"pending journal").unwrap();
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "search_notes", json!({"query":"nebula-index"})),
+            call(2, "list_projects", json!({})),
+            call(3, "read_project_state", json!({"project":"demo"})),
+            call(4, "list_decisions", json!({"project":"demo"})),
+            call(
+                5,
+                "read_decision",
+                json!({"project":"demo","slug":"readonly-mcp"}),
+            ),
+            call(6, "read_note", json!({"path":"inbox/capture.md"})),
+            call(7, "recent_captures", json!({"limit":20})),
+            call(8, "validate_instance", json!({})),
+        ],
+    );
+
+    assert_eq!(responses.len(), 8);
+    for response in &responses[..7] {
+        assert!(tool_is_error(response), "{response:#}");
+        let error = response["result"]["structuredContent"]["error"]
+            .as_str()
+            .unwrap();
+        assert!(error.contains("MCP read blocked"), "{error}");
+        assert!(error.contains("import-pending-mcp/journal.json"), "{error}");
+        assert!(response["result"]["structuredContent"]["data"].is_null());
+    }
+
+    assert!(!tool_is_error(&responses[7]));
+    assert_eq!(tool_data(&responses[7])["valid"], false);
+    let validation_errors = tool_data(&responses[7])["errors"].as_array().unwrap();
+    assert!(validation_errors.iter().any(|error| {
+        error.as_str().is_some_and(|message| {
+            message.contains("validation blocked because import recovery is pending")
+                && message.contains("import-pending-mcp/journal.json")
+        })
+    }));
+}
+
+#[test]
 fn enforces_the_per_note_cap_for_every_content_reader() {
     let temp = fixture();
     let root = temp.path();
@@ -852,6 +1024,186 @@ fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
             .unwrap()
             .len(),
         50
+    );
+}
+
+#[test]
+fn validate_instance_enforces_one_total_read_budget_for_markdown_and_attachments() {
+    let temp = fixture();
+    let attachment = temp.path().join("attachments/large.txt");
+    fs::create_dir_all(attachment.parent().unwrap()).unwrap();
+    fs::write(
+        &attachment,
+        vec![b'x'; engcrate::knowledge::MAX_SCAN_BYTES as usize + 1],
+    )
+    .unwrap();
+
+    let responses = run_mcp(temp.path(), &[call(1, "validate_instance", json!({}))]);
+    assert!(tool_is_error(&responses[0]));
+    assert!(
+        responses[0]["result"]["structuredContent"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("total read limit"),
+        "validation must stop before reading attachments beyond the shared byte budget"
+    );
+}
+
+#[test]
+fn unmanaged_instance_root_entries_do_not_consume_mcp_scan_budget() {
+    let temp = fixture();
+    for index in 0..=4096 {
+        fs::create_dir(temp.path().join(format!("unmanaged-{index:04}"))).unwrap();
+    }
+
+    let responses = run_mcp(
+        temp.path(),
+        &[
+            call(1, "search_notes", json!({"query":"nebula"})),
+            call(2, "validate_instance", json!({})),
+        ],
+    );
+
+    assert!(
+        !tool_is_error(&responses[0]),
+        "search must ignore unrelated root entries when applying the managed-tree scan budget"
+    );
+    assert!(
+        !tool_is_error(&responses[1]),
+        "validation must ignore unrelated root entries when applying the managed-tree scan budget"
+    );
+}
+
+#[test]
+fn specialized_note_types_are_valid_searchable_and_readable_through_mcp() {
+    let temp = fixture();
+    let root = temp.path();
+    write_note(
+        &root.join("reference/operations.md"),
+        "runbook",
+        "Reference operations runbook",
+        None,
+        None,
+        "specializedrunbook recovery playbook marker for reference operations.",
+    );
+    write_note(
+        &root.join("reference/incident-review.md"),
+        "postmortem",
+        "Reference incident postmortem",
+        None,
+        None,
+        "specializedpostmortem incident lessons marker for reference operations.",
+    );
+    write_note(
+        &root.join("projects/demo/notes/operations.md"),
+        "runbook",
+        "Project operations runbook",
+        Some("demo"),
+        None,
+        "specializedrunbook recovery playbook marker for the demo project.",
+    );
+    write_note(
+        &root.join("projects/demo/notes/incident-review.md"),
+        "postmortem",
+        "Project incident postmortem",
+        Some("demo"),
+        None,
+        "specializedpostmortem incident lessons marker for the demo project.",
+    );
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "validate_instance", json!({})),
+            call(2, "read_note", json!({"path":"reference/operations.md"})),
+            call(
+                3,
+                "read_note",
+                json!({"path":"reference/incident-review.md"}),
+            ),
+            call(
+                4,
+                "read_note",
+                json!({"path":"projects/demo/notes/operations.md"}),
+            ),
+            call(
+                5,
+                "read_note",
+                json!({"path":"projects/demo/notes/incident-review.md"}),
+            ),
+            call(
+                6,
+                "search_notes",
+                json!({"query":"specializedrunbook","types":["runbook"]}),
+            ),
+            call(
+                7,
+                "search_notes",
+                json!({"query":"specializedpostmortem","types":["postmortem"]}),
+            ),
+        ],
+    );
+
+    assert!(
+        !tool_is_error(&responses[0]),
+        "validator must accept both specialized types in both approved locations: {:?}",
+        responses[0]
+    );
+    for (index, expected_type, expected_path) in [
+        (1, "runbook", "reference/operations.md"),
+        (2, "postmortem", "reference/incident-review.md"),
+        (3, "runbook", "projects/demo/notes/operations.md"),
+        (4, "postmortem", "projects/demo/notes/incident-review.md"),
+    ] {
+        assert!(!tool_is_error(&responses[index]), "{:?}", responses[index]);
+        assert_eq!(tool_data(&responses[index])["type"], expected_type);
+        assert_eq!(tool_data(&responses[index])["path"], expected_path);
+    }
+
+    for (index, expected_type, expected_paths) in [
+        (
+            5,
+            "runbook",
+            [
+                "reference/operations.md",
+                "projects/demo/notes/operations.md",
+            ],
+        ),
+        (
+            6,
+            "postmortem",
+            [
+                "reference/incident-review.md",
+                "projects/demo/notes/incident-review.md",
+            ],
+        ),
+    ] {
+        assert!(!tool_is_error(&responses[index]), "{:?}", responses[index]);
+        let results = tool_data(&responses[index])["results"].as_array().unwrap();
+        assert_eq!(results.len(), 2);
+        assert!(results.iter().all(|result| result["type"] == expected_type));
+        for path in expected_paths {
+            assert!(
+                results.iter().any(|result| result["path"] == path),
+                "search results for {expected_type} did not include {path}: {results:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn read_note_path_limit_counts_unicode_characters_like_the_schema() {
+    let temp = fixture();
+    let path = format!("{}.md", "é".repeat(600));
+    let responses = run_mcp(temp.path(), &[call(1, "read_note", json!({"path":path}))]);
+
+    assert!(tool_is_error(&responses[0]));
+    let error = responses[0]["result"]["structuredContent"]["error"]
+        .as_str()
+        .unwrap();
+    assert!(
+        error.contains("approved managed content directory"),
+        "a 603-character path must pass the 1024-character length check before managed-path validation: {error}"
     );
 }
 

@@ -7,10 +7,10 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use super::{
-    expected_document_type, is_attachment_target, markdown_targets, parse_frontmatter,
-    safe_relative_target, scan_attachments, scan_attachments_bounded, scan_secret_warnings,
-    validate_document, validate_managed_path, walk_markdown, walk_markdown_bounded, ScanBudget,
-    ValidationReport,
+    document_type_matches_location, expected_document_type, is_attachment_target, markdown_targets,
+    parse_frontmatter, safe_relative_target, scan_attachments, scan_attachments_bounded,
+    scan_secret_warnings, validate_document, validate_managed_path, walk_markdown,
+    walk_markdown_bounded, ScanBudget, ValidationReport,
 };
 
 /// Internal index schema version. It is deliberately independent from both
@@ -367,7 +367,15 @@ fn create_database(database: &Path) -> Result<Connection, String> {
 }
 
 fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
-    let mut file = fs::File::open(path)
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let mut file = options
+        .open(path)
         .map_err(|error| format!("{}: cannot open Markdown: {error}", path.display()))?;
     let before = file
         .metadata()
@@ -763,7 +771,7 @@ fn collect_search_documents(
         let expected_type = expected_document_type(root, &path);
         let doc_type = parsed.metadata["type"].as_str().unwrap_or("");
         if let Some(expected) = expected_type {
-            if doc_type != expected {
+            if !document_type_matches_location(Some(doc_type), expected) {
                 errors.push(format!(
                     "{}: document type does not match its location; expected '{}'",
                     path.display(),
@@ -1150,6 +1158,7 @@ pub fn run_search(
     doc_type: Option<&str>,
     limit: usize,
 ) -> Result<SearchReport, String> {
+    crate::import::ensure_no_pending_import(root, "search")?;
     let expression = match_expression(query)?;
     validate_filters(project, doc_type, limit)?;
 
@@ -1258,6 +1267,7 @@ pub fn run_search_readonly(
 }
 
 pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
+    crate::import::ensure_no_pending_import(root, "index rebuild")?;
     let (mut connection, _was_created_or_repaired, index_warnings) = open_index(root)?;
     let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
         collect_search_documents(root, &connection, true, None)?;
@@ -1293,6 +1303,19 @@ mod tests {
         for directory in ["inbox", "projects", "reference", "archive", ".engcrate"] {
             fs::create_dir_all(root.join(directory)).unwrap();
         }
+
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: uuid::Uuid::new_v4().to_string(),
+            created_at: crate::now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
     }
 
     fn write_document(
