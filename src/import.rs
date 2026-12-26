@@ -1900,24 +1900,18 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
         let destination = Path::new(&write.destination);
         check_path(&root, destination)?;
 
-        let staged_metadata = match fs::symlink_metadata(&staged_path) {
-            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-                Some(metadata)
-            }
-            Ok(_) => {
-                return Err(format!(
-                    "{}: staged payload must be a regular file; no recovery performed",
-                    staged_path.display()
-                ));
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => {
-                return Err(format!(
-                    "{}: cannot inspect staged payload: {error}",
-                    staged_path.display()
-                ));
-            }
-        };
+        let staged_metadata = fs::symlink_metadata(&staged_path).map_err(|error| {
+            format!(
+                "{}: staged payload is missing or cannot be inspected: {error}; no recovery performed",
+                staged_path.display()
+            )
+        })?;
+        if !staged_metadata.is_file() || staged_metadata.file_type().is_symlink() {
+            return Err(format!(
+                "{}: staged payload must be a regular file; no recovery performed",
+                staged_path.display()
+            ));
+        }
 
         let target = root.join(destination);
         let target_metadata = match fs::symlink_metadata(&target) {
@@ -1937,20 +1931,6 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
                     target.display()
                 ));
             }
-        };
-
-        let Some(_) = staged_metadata else {
-            // An uninstalled write may legitimately have no payload if staging
-            // stopped before that payload was created. It is safe to ignore only
-            // when the destination is also absent. Otherwise ownership/content
-            // cannot be established, so leave everything untouched.
-            if installed.contains(write.destination.as_str()) || target_metadata.is_some() {
-                return Err(format!(
-                    "{}: staged payload is missing; no recovery performed",
-                    staged_path.display()
-                ));
-            }
-            continue;
         };
 
         let expected = fs::read(&staged_path).map_err(|error| {
@@ -1990,14 +1970,11 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
             .map_err(|error| format!("{}: recovery install failed: {error}", target.display()))?;
     }
 
-    // Verify every destination that still has a staged payload before removing
-    // the journal. Missing, not-yet-started uninstalled writes are intentionally
-    // skipped; all other writes must now match their staged bytes.
+    // Verify every destination against its staged payload before removing
+    // the journal. Every payload must exist because the journal is written only
+    // after all staged files have been synced.
     for write in &journal.writes {
         let staged_path = stage.join(&write.staged);
-        if !staged_path.exists() {
-            continue;
-        }
         let target = root.join(&write.destination);
         check_path(&root, Path::new(&write.destination))?;
         let expected = fs::read(&staged_path).map_err(|error| error.to_string())?;
@@ -2623,12 +2600,13 @@ mod tests {
     }
 
     #[test]
-    fn recovery_ignores_missing_payload_for_uninstalled_write() {
+    fn recovery_rejects_missing_staged_payload_without_modifying_destinations() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let stage = root.join(".engcrate/tmp/import-missing-uninstalled");
         fs::create_dir_all(&stage).unwrap();
         fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
 
         let marker = crate::InstanceMarker {
             format_version: 1,
@@ -2654,14 +2632,14 @@ mod tests {
         let journal_path = stage.join("journal.json");
         fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
 
-        recover_import(root, &journal_path).unwrap();
+        assert!(recover_import(root, &journal_path).is_err());
 
-        assert!(!stage.exists());
+        assert!(stage.exists());
         assert!(!root.join("reference/not-installed.md").exists());
     }
 
     #[test]
-    fn recovery_rolls_forward_unrecorded_published_write_and_missing_write() {
+    fn recovery_rolls_forward_unrecorded_published_and_pending_writes() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let stage = root.join(".engcrate/tmp/import-roll-forward");
