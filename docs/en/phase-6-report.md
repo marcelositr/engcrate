@@ -2,8 +2,8 @@
 
 Date: 2026-12-26  
 Branch: `fix/import-recovery-roll-forward` (based on the reviewed `audit/final-code-docs` candidate)  
-Product version: `1.0.0` candidate; integrated `main` remains `0.2.0-beta.1`  
-Status: **APPROVED FOR MERGE; NOT YET MERGED; NO CI, TAG OR RELEASE AUTHORIZED**
+Product version: `1.0.0-beta.1`  
+Status: **MERGED INTO MAIN; BETA RELEASE PREPARED**
 
 ## Scope and decisions
 
@@ -11,7 +11,7 @@ Phase 6 adds generic Markdown and Obsidian-vault import, independent Markdown-an
 
 The migration criterion was explicitly removed from Phase 6 and 1.0 acceptance with the owner's approval. Instance and document formats remain at version 1; no newer source-to-target content transition exists. The SQLite search index is derived and rebuildable. A future incompatible format change must deliver a real migration design, dry-run, per-file report and diff, recoverable backup, atomic application, verification, and rollback before that format is released. No placeholder `upgrade` command is provided.
 
-The candidate changes remain isolated on the private `fix/import-recovery-roll-forward` branch, based on the reviewed `audit/final-code-docs` candidate. They have not been integrated into `main`. The repository remains private, and GitHub Actions CI remains paused by explicit owner decision.
+The Phase 6 changes were integrated into `main` by PR #8. The Unix manual pages were subsequently integrated by PR #9. GitHub Actions CI remains paused by explicit owner decision.
 
 ## Delivered behavior
 
@@ -102,6 +102,6 @@ No public repository, crates.io publication, domain action, platform binaries, W
 This report records the Phase 6 / 1.0 candidate; it does not declare a 1.0 release or close the phase. The bilingual documentation has been cross-reviewed and corrected on this branch. Remaining gates are:
 
 1. Final candidate HEAD `035ec84aa56201b6695e00c0395e6ab8c3e89363` passed `cargo test --all-targets` (194 passed, 0 failed, 1 ignored), `cargo build --release --all-targets`, `cargo fmt --all -- --check`, and `git diff --check`. `cargo audit` and `cargo deny check` passed on the preceding lockfile state; the final change only scopes the direct `libc` dependency to Unix targets and does not change the lockfile.
-2. The independent final audit approved the candidate for merge. Merge is authorized, but has not yet been performed. CI, tags, release and publication remain explicitly unauthorized and require a separate decision.
+2. The independent final audit approved the candidate for merge, and the changes were integrated into `main`. The owner-run Linux validation evidence is recorded above. CI remains paused; no CI result is claimed.
 
 No migration implementation is a release gate.
