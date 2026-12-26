@@ -2095,7 +2095,7 @@ where
             .map(|actual| actual == expected)
             .unwrap_or(false);
             let completed_pending = installed_this_run
-                + usize::from(current_was_published);
+                + if current_was_published { 1 } else { 0 };
             let completed_total = already_present_count + completed_pending;
             let remaining = pending_count.saturating_sub(completed_pending);
             return Err(format!(
@@ -2898,6 +2898,67 @@ mod tests {
         assert!(recover_import(root, &journal_path).is_err());
         assert!(!root.join("reference/note.md").exists());
         assert!(stage.exists());
+    }
+
+    #[test]
+    fn recovery_resumes_after_interruption_during_installation() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let stage = root.join(".engcrate/tmp/import-interrupted");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+        fs::write(stage.join("payload-0"), b"first recovered file").unwrap();
+        fs::write(stage.join("payload-1"), b"second recovered file").unwrap();
+        let journal = Journal {
+            version: 2,
+            stage_dir: ".engcrate/tmp/import-interrupted".into(),
+            writes: vec![
+                JournalWrite::new("reference/first.md", "payload-0", b"first recovered file"),
+                JournalWrite::new("reference/second.md", "payload-1", b"second recovered file"),
+            ],
+            installed: Vec::new(),
+        };
+        let journal_path = stage.join("journal.json");
+        fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+
+        let interrupted = recover_import_with_hook(root, &journal_path, |installed| {
+            if installed == 1 {
+                Err("simulated interruption".into())
+            } else {
+                Ok(())
+            }
+        });
+        let error = interrupted.unwrap_err();
+        assert!(error.contains("1 of 2 journal destinations are verified"), "{error}");
+        assert!(error.contains("1 pending installation(s) remain"), "{error}");
+        assert!(root.join("reference/first.md").is_file());
+        assert!(!root.join("reference/second.md").exists());
+        assert!(stage.exists());
+
+        let report = recover_import(root, &journal_path).unwrap();
+        assert_eq!(report.installed, 1);
+        assert_eq!(report.already_present, 1);
+        assert_eq!(
+            fs::read(root.join("reference/first.md")).unwrap(),
+            b"first recovered file"
+        );
+        assert_eq!(
+            fs::read(root.join("reference/second.md")).unwrap(),
+            b"second recovered file"
+        );
+        assert!(!stage.exists());
     }
 
     #[cfg(unix)]
