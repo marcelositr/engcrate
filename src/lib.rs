@@ -124,19 +124,22 @@ pub fn parse_frontmatter(input: &str, path: &Path) -> Result<ParsedDocument, Str
         )
     })?;
     let yaml = &input[first_end + 1..yaml_end];
-    let yaml_value: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).map_err(|e| {
-        let line = e.location().map(|l| l.line()).unwrap_or(1);
+    let options = serde_saphyr::options! {
+        strict_booleans: true,
+        leading_zero_numbers_as_strings: true,
+        no_schema: true,
+        duplicate_keys: serde_saphyr::DuplicateKeyPolicy::Error,
+        merge_keys: serde_saphyr::MergeKeyPolicy::Merge,
+        reject_unsupported_tags: true,
+        ignore_binary_tag_for_string: true,
+    };
+    let metadata: Value = serde_saphyr::from_str_with_options(yaml, options).map_err(|e| {
+        let line = e.location().map(|location| location.line()).unwrap_or(1);
         format!(
             "{}:{}: invalid YAML frontmatter: {}; correct the YAML syntax",
             path.display(),
             line + 1,
             e
-        )
-    })?;
-    let metadata = serde_json::to_value(yaml_value).map_err(|e| {
-        format!(
-            "{}: could not convert frontmatter to JSON: {e}",
-            path.display()
         )
     })?;
     if !metadata.is_object() {
@@ -2315,6 +2318,39 @@ mod tests {
         let parsed = parse_frontmatter(input, &PathBuf::from("fixture.md")).unwrap();
         assert_eq!(parsed.metadata["type"], "capture");
         assert_eq!(parsed.body, "Body\nSecond line\n");
+    }
+
+    #[test]
+    fn frontmatter_preserves_json_scalar_interpretation() {
+        let input = "---\ntitle: off\nidentifier: 0012\nenabled: true\n---\nBody\n";
+        let parsed = parse_frontmatter(input, &PathBuf::from("scalars.md")).unwrap();
+
+        assert_eq!(parsed.metadata["title"], "off");
+        assert_eq!(parsed.metadata["identifier"], "0012");
+        assert_eq!(parsed.metadata["enabled"], true);
+    }
+
+    #[test]
+    fn frontmatter_resolves_yaml_aliases_and_merge_keys() {
+        let input = "---\ndefaults: &defaults\n  custom_field: preserved\n  enabled: true\nmetadata:\n  <<: *defaults\n  title: Test\n---\nBody\n";
+        let parsed = parse_frontmatter(input, &PathBuf::from("aliases.md")).unwrap();
+
+        assert_eq!(parsed.metadata["metadata"]["custom_field"], "preserved");
+        assert_eq!(parsed.metadata["metadata"]["enabled"], true);
+        assert_eq!(parsed.metadata["metadata"]["title"], "Test");
+    }
+
+    #[test]
+    fn frontmatter_rejects_duplicate_keys_and_unsupported_tags() {
+        let duplicate = "---\ntitle: first\ntitle: second\n---\nBody\n";
+        let duplicate_error =
+            parse_frontmatter(duplicate, &PathBuf::from("duplicate.md")).unwrap_err();
+        assert!(duplicate_error.contains("invalid YAML frontmatter"));
+
+        let tagged = "---\ntitle: !custom value\n---\nBody\n";
+        let tagged_error =
+            parse_frontmatter(tagged, &PathBuf::from("tagged.md")).unwrap_err();
+        assert!(tagged_error.contains("invalid YAML frontmatter"));
     }
 
     #[test]
