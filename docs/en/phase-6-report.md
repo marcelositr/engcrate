@@ -68,6 +68,7 @@ The isolated `audit/final-code-docs` branch adds the following corrections to th
 
 - Validation ignores `.gitkeep` only when it is an empty placeholder. Non-empty placeholders are rejected in managed content and attachments.
 - SVG detection also rejects XML root elements using a namespace prefix.
+- Export source inventory is iterative and bounded to 4,096 filesystem entries and 32 directory levels, preventing unbounded recursion and inventory growth.
 - Import inspection of pre-existing destination attachments is bounded to 4,096 entries and 32 directory levels. Source scanning retains its separate 4,096-entry, 32-level, 500-Markdown-file, 1 MiB-per-Markdown-file and 256 MiB total-read limits.
 - On Unix, import opens the final source-file component with `O_NOFOLLOW` and compares the opened file identity with the earlier metadata inspection. Parent-directory replacement races remain a local-process residual risk.
 - Registry updates use Rust 1.89 standard-library `File::lock`, replacing the prior Unix-only lock implementation. This provides the standard library's Unix and Windows lock backends. The concurrent-registration E2E test is no longer Unix-gated and can run on all platforms; Windows/macOS runtime validation has still not been performed.
