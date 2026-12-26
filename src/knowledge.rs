@@ -71,6 +71,12 @@ fn is_managed_note_path(relative: &Path) -> bool {
             _ => None,
         })
         .collect();
+    if parts
+        .iter()
+        .any(|part| matches!(*part, ".engcrate" | ".git" | ".obsidian"))
+    {
+        return false;
+    }
     match parts.as_slice() {
         ["inbox", file] => valid_note_filename(file),
         ["projects", project, "state.md"] => valid_slug(project, "project").is_ok(),
