@@ -1,6 +1,6 @@
 # Contrato dos comandos da CLI
 
-Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca e índice derivado da Fase 3 e servidor MCP somente leitura da Fase 4 estão integrados à `main`. A preparação e validação do beta privado atual são somente Linux; a CI permanece pausada.
+Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca, índice derivado e servidor MCP somente leitura estão integrados à `main`. Importação e exportação estão implementadas na branch candidata privada `phase-6-1.0` e ainda não fazem parte do beta atual da `main`. A validação da candidata é somente Linux; a CI permanece pausada.
 
 ## Comandos
 
@@ -49,7 +49,7 @@ A saída humana é o padrão. Erros informam caminho e linha quando disponíveis
 
 O validador percorre Markdown gerenciado em `inbox/`, `projects/`, `reference/` e `archive/`. `README.md`, `AGENTS.md` da raiz e modelos editáveis não são notas gerenciadas. Valida frontmatter pelo schema Draft 2020-12 da Fase 0, tipo esperado para diretórios conhecidos, identidade do projeto, nomes, contenção de links relativos e caminhos internos reservados. Wikilinks Obsidian são rejeitados como sintaxe não canônica.
 
-Links que não sejam Markdown precisam apontar para dentro de `attachments/`. Nomes de arquivos e diretórios de anexos devem usar ASCII minúsculo em kebab-case, com extensão minúscula. Symlinks que escapam ou estão quebrados são erros; symlinks internos não são percorridos. O contrato da Fase 0 exige ADR antes de definir allowlist de tipos e tamanho máximo de anexos. A Fase 2 não inventou allowlist nem limite. A validação básica de caminhos, nomes e symlinks de anexos já está implementada. Allowlist de tipos de mídia e limites de tamanho continuam indefinidos e não são aplicados no beta privado Linux atual; uma ADR será necessária antes de implementar esses controles adicionais.
+Links que não sejam Markdown precisam apontar para dentro de `attachments/`. Nomes de arquivos e diretórios de anexos devem usar ASCII minúsculo em kebab-case, com extensão minúscula. Symlinks que escapam ou estão quebrados são erros; symlinks internos não são percorridos. A ADR 0010 define os formatos permitidos: JPEG, PNG, GIF, WebP, PDF e texto puro UTF-8, com limite de 10 MiB por arquivo importado e aviso acima de 100 MiB de anexos armazenados. A importação identifica o conteúdo real, rejeita candidatos proibidos ou grandes demais, relata divergência de extensão e inclui o aviso agregado projetado. A exportação preserva byte a byte todos os arquivos regulares já armazenados em `attachments/` e informa o total agregado, com aviso acima de 100 MiB. A validação atual verifica caminhos, nomes e limites de symlinks, mas ainda não inspeciona o conteúdo dos anexos nem aplica esses limites de tamanho; essa lacuna de implementação em relação à ADR 0010 precisa ser fechada antes da versão 1.0.
 
 A detecção de segredo é heurística. Identifica atribuições comuns de credenciais, alguns prefixos de tokens e marcadores de chave privada. Os achados são avisos, salvo em modo estrito. O diagnóstico nunca imprime os bytes encontrados.
 
@@ -79,7 +79,6 @@ O benchmark cria 10 mil capturas Markdown fictícias, mede a geração do corpus
 - O ranking usa BM25: título 8.0, corpo 1.0, tags 3.0 e projeto 2.0. O limite padrão é 10 e o máximo é 100.
 - Decisão de dependência: `rusqlite = 0.40.2` com `default-features = false` e `bundled` mantém o MSRV Rust 1.88 e compila SQLite com FTS5, sem depender dos recursos da SQLite do sistema. Rusqlite e libsqlite3-sys usam MIT; SQLite incorporada é domínio público. A versão atual 0.44 exige Rust 1.89 e não será usada sem decisão separada de MSRV. As medições de build Linux e tamanho do binário, com suas limitações, estão no relatório da Fase 3. Não foi capturado um binário de referência da Fase 2, portanto não afirmamos aumento incremental de tamanho. A justificativa completa, licenças e critérios de medição estão na ADR 0007 (`docs/en/adr/0007-rusqlite-bundled.md`). O schema interno do índice está na versão 2; os metadados em cache evitam reanalisar e atualizar desnecessariamente o índice quando o conteúdo não muda, mas cada arquivo candidato legível continua sendo lido para calcular sua impressão digital em toda busca.
 
-## Comandos previstos para fases posteriores
+## Comando deliberadamente adiado
 
-- `mcp`: servidor local stdio somente leitura, integrado à `main` na Fase 4. Veja o [contrato MCP](mcp.md).
-- `upgrade`: fase posterior; migração e atualização ainda não estão implementadas.
+- `upgrade`: não existe comando de atualização ou migração de conteúdo. Nenhum formato futuro foi definido, portanto uma migração fictícia de v1 para v2 não será criada. Uma migração futura deverá cumprir os requisitos aprovados de dry-run, relatório/diff, backup, aplicação atômica, verificação e rollback antes da introdução do comando.
