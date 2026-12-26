@@ -278,9 +278,17 @@ fn read_note_rejects_reserved_directories_inside_archive() {
     let responses = run_mcp(
         root,
         &[
-            call(1, "read_note", json!({"path":"archive/.engcrate/private.md"})),
+            call(
+                1,
+                "read_note",
+                json!({"path":"archive/.engcrate/private.md"}),
+            ),
             call(2, "read_note", json!({"path":"archive/.git/internal.md"})),
-            call(3, "read_note", json!({"path":"archive/.obsidian/metadata.md"})),
+            call(
+                3,
+                "read_note",
+                json!({"path":"archive/.obsidian/metadata.md"}),
+            ),
             call(4, "read_note", json!({"path":"archive/2026/old-note.md"})),
         ],
     );
@@ -296,10 +304,7 @@ fn read_note_rejects_reserved_directories_inside_archive() {
         "legitimate nested archive notes must remain readable: {:?}",
         responses[3]
     );
-    assert_eq!(
-        tool_data(&responses[3])["path"],
-        "archive/2026/old-note.md"
-    );
+    assert_eq!(tool_data(&responses[3])["path"], "archive/2026/old-note.md");
 }
 
 #[test]
