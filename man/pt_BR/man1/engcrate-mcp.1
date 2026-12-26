@@ -1,0 +1,46 @@
+.TH ENGCRATE-MCP 1 "Dezembro 2026" "Engcrate 1.0.0" "Comandos do usuário"
+.SH NOME
+engcrate-mcp \- executar o servidor MCP local somente leitura
+.SH SINOPSE
+.B engcrate
+.RI [ \-\-instance " CAMINHO|UUID" ]
+.B mcp
+.SH DESCRIÇÃO
+.B engcrate mcp
+inicia o servidor MCP do Engcrate por entrada e saída padrão, usando o Model Context Protocol.
+.PP
+O servidor resolve uma instância na inicialização e expõe exatamente oito ferramentas somente leitura, incluindo a validação da instância, para pesquisar e ler notas, projetos, decisões e capturas recentes. Não oferece ferramentas para escrever, editar, excluir, criar commits ou publicar conteúdo do usuário.
+.PP
+As mensagens do protocolo usam a entrada e a saída padrão. A saída padrão fica reservada ao tráfego do protocolo; diagnósticos são escritos na saída de erro.
+.SH SELEÇÃO DA INSTÂNCIA
+A instância é resolvida uma única vez na inicialização do servidor. Use a opção global
+.B \-\-instance CAMINHO|UUID
+antes de
+.B mcp
+ou configure
+.B ENGCRATE_INSTANCE .
+Caso contrário, aplica-se a resolução normal pelo diretório atual e pelo registro.
+.SH SEGURANÇA
+O servidor usa stdio local, não abre um listener de rede. É somente leitura, mas não é uma sandbox contra acesso ao shell ou outro processo executado pelo mesmo usuário do sistema operacional.
+.PP
+Quando existe um journal de recuperação de importação pendente, as ferramentas de leitura de conteúdo falham de forma fechada em vez de retornar conteúdo de uma árvore publicada parcialmente. A ferramenta de validação continua disponível para relatar a recuperação pendente.
+.SH EXEMPLOS
+Iniciar o servidor para a instância padrão:
+.nf
+engcrate mcp
+.fi
+.PP
+Iniciar para uma instância específica:
+.nf
+engcrate --instance "$HOME/Conhecimento" mcp
+.fi
+.SH CÓDIGO DE SAÍDA
+.TP
+.B 0
+O servidor terminou normalmente.
+.TP
+.B 2
+A inicialização ou execução falhou. Uma mensagem é escrita na saída de erro.
+.SH VEJA TAMBÉM
+.BR engcrate (1),
+.BR engcrate-instance (1)
