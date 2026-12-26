@@ -1303,6 +1303,19 @@ mod tests {
         for directory in ["inbox", "projects", "reference", "archive", ".engcrate"] {
             fs::create_dir_all(root.join(directory)).unwrap();
         }
+
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: uuid::Uuid::new_v4().to_string(),
+            created_at: crate::now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
     }
 
     fn write_document(

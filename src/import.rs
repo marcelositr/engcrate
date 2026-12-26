@@ -100,8 +100,7 @@ impl JournalWrite {
     }
 
     fn matches(&self, bytes: &[u8]) -> bool {
-        bytes.len() as u64 == self.size
-            && format!("{:x}", Sha256::digest(bytes)) == self.sha256
+        bytes.len() as u64 == self.size && format!("{:x}", Sha256::digest(bytes)) == self.sha256
     }
 }
 
@@ -119,7 +118,10 @@ fn read_regular_file_limited(path: &Path, maximum: u64, label: &str) -> Result<V
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| format!("{}: cannot inspect {label}: {error}", path.display()))?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(format!("{}: {label} must be a regular file", path.display()));
+        return Err(format!(
+            "{}: {label} must be a regular file",
+            path.display()
+        ));
     }
     if metadata.len() > maximum {
         return Err(format!(
@@ -142,7 +144,10 @@ fn read_regular_file_limited(path: &Path, maximum: u64, label: &str) -> Result<V
         .metadata()
         .map_err(|error| format!("{}: cannot inspect opened {label}: {error}", path.display()))?;
     if !before.is_file() || before.len() != metadata.len() || before.len() > maximum {
-        return Err(format!("{}: {label} changed before reading", path.display()));
+        return Err(format!(
+            "{}: {label} changed before reading",
+            path.display()
+        ));
     }
 
     let mut bytes = Vec::new();
@@ -1655,23 +1660,37 @@ fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
 }
 pub fn pending_import_journals(root: &Path) -> Result<Vec<PathBuf>, String> {
     let root = root.canonicalize().map_err(|error| {
-        format!("{}: cannot resolve instance for pending import scan: {error}", root.display())
+        format!(
+            "{}: cannot resolve instance for pending import scan: {error}",
+            root.display()
+        )
     })?;
     crate::load_marker(&root)?;
     let tmp = root.join(".engcrate/tmp");
     let metadata = match fs::symlink_metadata(&tmp) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(format!("{}: cannot inspect temporary directory: {error}", tmp.display())),
+        Err(error) => {
+            return Err(format!(
+                "{}: cannot inspect temporary directory: {error}",
+                tmp.display()
+            ))
+        }
     };
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
-        return Err(format!("{}: import temporary path must be a real directory", tmp.display()));
+        return Err(format!(
+            "{}: import temporary path must be a real directory",
+            tmp.display()
+        ));
     }
 
     let mut pending = Vec::new();
     let mut entries = 0usize;
     for entry in fs::read_dir(&tmp).map_err(|error| {
-        format!("{}: cannot scan import temporary directory: {error}", tmp.display())
+        format!(
+            "{}: cannot scan import temporary directory: {error}",
+            tmp.display()
+        )
     })? {
         let entry = entry.map_err(|error| error.to_string())?;
         entries += 1;
@@ -1682,10 +1701,14 @@ pub fn pending_import_journals(root: &Path) -> Result<Vec<PathBuf>, String> {
             ));
         }
         let stage = entry.path();
-        let stage_metadata = fs::symlink_metadata(&stage)
-            .map_err(|error| format!("{}: cannot inspect staging entry: {error}", stage.display()))?;
+        let stage_metadata = fs::symlink_metadata(&stage).map_err(|error| {
+            format!("{}: cannot inspect staging entry: {error}", stage.display())
+        })?;
         if stage_metadata.file_type().is_symlink() {
-            return Err(format!("{}: symlink in import temporary directory", stage.display()));
+            return Err(format!(
+                "{}: symlink in import temporary directory",
+                stage.display()
+            ));
         }
         if !stage_metadata.is_dir() {
             continue;
@@ -1694,10 +1717,16 @@ pub fn pending_import_journals(root: &Path) -> Result<Vec<PathBuf>, String> {
         match fs::symlink_metadata(&journal) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => {
-                return Err(format!("{}: cannot inspect import journal: {error}", journal.display()));
+                return Err(format!(
+                    "{}: cannot inspect import journal: {error}",
+                    journal.display()
+                ));
             }
             Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
-                return Err(format!("{}: pending import journal is not a regular file", journal.display()));
+                return Err(format!(
+                    "{}: pending import journal is not a regular file",
+                    journal.display()
+                ));
             }
             Ok(_) => pending.push(
                 journal
@@ -1913,14 +1942,19 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
 
         let expected = match read_regular_file_limited(&staged, MAX_ATTACHMENT, "staged payload") {
             Ok(bytes) if write.matches(&bytes) => {
-                if let Err(error) = charge_read_budget(&mut bytes_read, bytes.len() as u64, "import rollback") {
+                if let Err(error) =
+                    charge_read_budget(&mut bytes_read, bytes.len() as u64, "import rollback")
+                {
                     errors.push(error);
                     break;
                 }
                 bytes
             }
             Ok(_) => {
-                errors.push(format!("{}: staged payload hash or size mismatch", staged.display()));
+                errors.push(format!(
+                    "{}: staged payload hash or size mismatch",
+                    staged.display()
+                ));
                 continue;
             }
             Err(error) => {
@@ -1931,7 +1965,9 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
         let target = root.join(destination);
         let actual = match read_regular_file_limited(&target, write.size, "rollback destination") {
             Ok(actual) => {
-                if let Err(error) = charge_read_budget(&mut bytes_read, actual.len() as u64, "import rollback") {
+                if let Err(error) =
+                    charge_read_budget(&mut bytes_read, actual.len() as u64, "import rollback")
+                {
                     errors.push(error);
                     break;
                 }
@@ -2109,8 +2145,13 @@ where
         let target = root.join(destination);
         let staged_result = match fs::symlink_metadata(&staged_path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-                let bytes = read_regular_file_limited(&staged_path, MAX_ATTACHMENT, "staged payload")?;
-                charge_read_budget(&mut recovery_read_bytes, bytes.len() as u64, "recovery preflight")?;
+                let bytes =
+                    read_regular_file_limited(&staged_path, MAX_ATTACHMENT, "staged payload")?;
+                charge_read_budget(
+                    &mut recovery_read_bytes,
+                    bytes.len() as u64,
+                    "recovery preflight",
+                )?;
                 if !write.matches(&bytes) {
                     return Err(format!(
                         "{}: staged payload size or SHA-256 mismatch; no recovery performed",
@@ -2138,8 +2179,13 @@ where
             Some(expected) => {
                 match fs::symlink_metadata(&target) {
                     Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-                        let actual = read_regular_file_limited(&target, write.size, "recovery destination")?;
-                        charge_read_budget(&mut recovery_read_bytes, actual.len() as u64, "recovery preflight")?;
+                        let actual =
+                            read_regular_file_limited(&target, write.size, "recovery destination")?;
+                        charge_read_budget(
+                            &mut recovery_read_bytes,
+                            actual.len() as u64,
+                            "recovery preflight",
+                        )?;
                         if !write.matches(&actual) {
                             return Err(format!(
                                 "{} changed; left untouched; no recovery performed",
@@ -2174,7 +2220,11 @@ where
                         "{}: staged payload is absent and destination cannot prove completion: {error}; no recovery performed",
                         staged_path.display()
                     ))?;
-                charge_read_budget(&mut recovery_read_bytes, actual.len() as u64, "recovery preflight")?;
+                charge_read_budget(
+                    &mut recovery_read_bytes,
+                    actual.len() as u64,
+                    "recovery preflight",
+                )?;
                 if !write.matches(&actual) {
                     return Err(format!(
                         "{}: staged payload is absent and destination hash or size does not match; no recovery performed",
@@ -2201,15 +2251,11 @@ where
         })();
 
         if let Err(error) = install_result {
-            let current_was_published = read_regular_file_limited(
-                &target,
-                expected.len() as u64,
-                "recovery destination",
-            )
-            .map(|actual| actual == expected)
-            .unwrap_or(false);
-            let completed_pending = installed_this_run
-                + if current_was_published { 1 } else { 0 };
+            let current_was_published =
+                read_regular_file_limited(&target, expected.len() as u64, "recovery destination")
+                    .map(|actual| actual == expected)
+                    .unwrap_or(false);
+            let completed_pending = installed_this_run + if current_was_published { 1 } else { 0 };
             let completed_total = already_present_count + completed_pending;
             let remaining = pending_count.saturating_sub(completed_pending);
             return Err(format!(
@@ -2230,11 +2276,17 @@ where
         let target = root.join(&write.destination);
         check_path(&root, Path::new(&write.destination))?;
         let actual = read_regular_file_limited(&target, write.size, "recovery destination")
-            .map_err(|error| format!(
-                "{}: destination verification failed: {error}; no recovery cleanup performed",
-                target.display()
-            ))?;
-        charge_read_budget(&mut verification_read_bytes, actual.len() as u64, "recovery verification")?;
+            .map_err(|error| {
+                format!(
+                    "{}: destination verification failed: {error}; no recovery cleanup performed",
+                    target.display()
+                )
+            })?;
+        charge_read_budget(
+            &mut verification_read_bytes,
+            actual.len() as u64,
+            "recovery verification",
+        )?;
         if !write.matches(&actual) {
             return Err(format!(
                 "{}: destination size or SHA-256 verification failed; no recovery cleanup performed",
@@ -2744,7 +2796,11 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-recovery".into(),
-            writes: vec![JournalWrite::new("reference/note.md", "payload", b"transaction bytes")],
+            writes: vec![JournalWrite::new(
+                "reference/note.md",
+                "payload",
+                b"transaction bytes",
+            )],
             installed: vec!["reference/note.md".into()],
         };
         let jp = stage.join("journal.json");
@@ -2778,7 +2834,11 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-recovery".into(),
-            writes: vec![JournalWrite::new("../../outside", "payload", b"transaction bytes")],
+            writes: vec![JournalWrite::new(
+                "../../outside",
+                "payload",
+                b"transaction bytes",
+            )],
             installed: Vec::new(),
         };
         let jp = stage.join("journal.json");
@@ -2826,7 +2886,11 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-uninstalled".into(),
-            writes: vec![JournalWrite::new("reference/user.md", "payload", b"same bytes")],
+            writes: vec![JournalWrite::new(
+                "reference/user.md",
+                "payload",
+                b"same bytes",
+            )],
             installed: Vec::new(),
         };
         let journal_path = stage.join("journal.json");
@@ -2865,7 +2929,11 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-missing-uninstalled".into(),
-            writes: vec![JournalWrite::new("reference/not-installed.md", "payload-missing", b"expected payload")],
+            writes: vec![JournalWrite::new(
+                "reference/not-installed.md",
+                "payload-missing",
+                b"expected payload",
+            )],
             installed: Vec::new(),
         };
         let journal_path = stage.join("journal.json");
@@ -2963,7 +3031,11 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-external".into(),
-            writes: vec![JournalWrite::new("reference/user.md", "payload", b"transaction bytes")],
+            writes: vec![JournalWrite::new(
+                "reference/user.md",
+                "payload",
+                b"transaction bytes",
+            )],
             installed: vec!["reference/user.md".into()],
         };
         let journal_path = stage.join("journal.json");
@@ -3057,8 +3129,14 @@ mod tests {
             }
         });
         let error = interrupted.unwrap_err();
-        assert!(error.contains("1 of 2 journal destinations are verified"), "{error}");
-        assert!(error.contains("1 pending installation(s) remain"), "{error}");
+        assert!(
+            error.contains("1 of 2 journal destinations are verified"),
+            "{error}"
+        );
+        assert!(
+            error.contains("1 pending installation(s) remain"),
+            "{error}"
+        );
         assert!(root.join("reference/first.md").is_file());
         assert!(!root.join("reference/second.md").exists());
         assert!(stage.exists());
@@ -3106,7 +3184,11 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-symlink".into(),
-            writes: vec![JournalWrite::new("reference/user.md", "payload", b"transaction bytes")],
+            writes: vec![JournalWrite::new(
+                "reference/user.md",
+                "payload",
+                b"transaction bytes",
+            )],
             installed: vec!["reference/user.md".into()],
         };
         let journal_path = stage.join("journal.json");

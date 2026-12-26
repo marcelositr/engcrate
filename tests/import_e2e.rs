@@ -577,9 +577,8 @@ fn import_recover_cli_reports_roll_forward_installation() {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
-    assert!(String::from_utf8_lossy(&out.stdout).contains(
-        "Import recovery completed: 1 file(s) installed, 0 already matched"
-    ));
+    assert!(String::from_utf8_lossy(&out.stdout)
+        .contains("Import recovery completed: 1 file(s) installed, 0 already matched"));
     assert_eq!(
         fs::read(root.join("reference/recovered.md")).unwrap(),
         b"recovered note"
@@ -614,7 +613,11 @@ fn pending_import_recovery_blocks_writes_and_is_reported_by_diagnostics() {
     assert!(!capture.status.success());
     assert!(String::from_utf8_lossy(&capture.stderr).contains("capture blocked"));
     assert!(!root.join("inbox").read_dir().unwrap().any(|entry| {
-        entry.unwrap().file_name().to_string_lossy().contains("must-not-be-written")
+        entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .contains("must-not-be-written")
     }));
 
     let validation = run(
