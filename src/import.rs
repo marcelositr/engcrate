@@ -1653,7 +1653,81 @@ fn attachment_tree_bytes(root: &Path) -> Result<u64, String> {
 fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     crate::attachment::sniff(bytes)
 }
+pub fn pending_import_journals(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let root = root.canonicalize().map_err(|error| {
+        format!("{}: cannot resolve instance for pending import scan: {error}", root.display())
+    })?;
+    crate::load_marker(&root)?;
+    let tmp = root.join(".engcrate/tmp");
+    let metadata = match fs::symlink_metadata(&tmp) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("{}: cannot inspect temporary directory: {error}", tmp.display())),
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(format!("{}: import temporary path must be a real directory", tmp.display()));
+    }
+
+    let mut pending = Vec::new();
+    let mut entries = 0usize;
+    for entry in fs::read_dir(&tmp).map_err(|error| {
+        format!("{}: cannot scan import temporary directory: {error}", tmp.display())
+    })? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        entries += 1;
+        if entries > MAX_SOURCE_ENTRIES {
+            return Err(format!(
+                "{}: temporary directory exceeds the {MAX_SOURCE_ENTRIES}-entry inspection limit",
+                tmp.display()
+            ));
+        }
+        let stage = entry.path();
+        let stage_metadata = fs::symlink_metadata(&stage)
+            .map_err(|error| format!("{}: cannot inspect staging entry: {error}", stage.display()))?;
+        if stage_metadata.file_type().is_symlink() {
+            return Err(format!("{}: symlink in import temporary directory", stage.display()));
+        }
+        if !stage_metadata.is_dir() {
+            continue;
+        }
+        let journal = stage.join("journal.json");
+        match fs::symlink_metadata(&journal) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                return Err(format!("{}: cannot inspect import journal: {error}", journal.display()));
+            }
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                return Err(format!("{}: pending import journal is not a regular file", journal.display()));
+            }
+            Ok(_) => pending.push(
+                journal
+                    .strip_prefix(&root)
+                    .map_err(|error| error.to_string())?
+                    .to_path_buf(),
+            ),
+        }
+    }
+    pending.sort();
+    Ok(pending)
+}
+
+pub fn ensure_no_pending_import(root: &Path, operation: &str) -> Result<(), String> {
+    let pending = pending_import_journals(root)?;
+    if pending.is_empty() {
+        return Ok(());
+    }
+    let journals = pending
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Err(format!(
+        "{operation} blocked because import recovery is pending ({journals}); complete recovery with engcrate import recover <JOURNAL> before continuing"
+    ))
+}
+
 fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
+    ensure_no_pending_import(root, "import apply")?;
     let tmp_rel = Path::new(".engcrate/tmp");
     check_path(root, tmp_rel)?;
     let tmp = root.join(tmp_rel);
