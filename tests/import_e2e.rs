@@ -389,12 +389,12 @@ fn wikilinks_to_future_schema_documents_remain_unresolved() {
     let (_t, root, source, config) = setup();
     fs::write(
         source.join("A.md"),
-        "See [[Future note]] for details.\\n",
+        "See [[Future note]] for details.\n",
     )
     .unwrap();
     fs::write(
         source.join("Future note.md"),
-        "---\\nschema_version: 2\\ntype: reference\\n---\\nFuture content\\n",
+        "---\nschema_version: 2\ntype: reference\n---\nFuture content\n",
     )
     .unwrap();
 
@@ -413,11 +413,11 @@ fn wikilinks_to_future_schema_documents_remain_unresolved() {
 #[test]
 fn wikilinks_to_project_notes_without_state_remain_unresolved() {
     let (_t, root, source, config) = setup();
-    fs::write(source.join("A.md"), "See [[Orbit idea]] for details.\\n").unwrap();
+    fs::write(source.join("A.md"), "See [[Orbit idea]] for details.\n").unwrap();
     fs::create_dir_all(source.join("projects/orbit/notes")).unwrap();
     fs::write(
         source.join("projects/orbit/notes/idea.md"),
-        "---\\nproject: orbit\\ntype: project-note\\ntitle: Orbit idea\\n---\\nIdea\\n",
+        "---\nproject: orbit\ntype: project-note\ntitle: Orbit idea\n---\nIdea\n",
     )
     .unwrap();
 
@@ -455,7 +455,7 @@ fn aggregate_attachment_growth_is_warning_only() {
 fn escaping_destination_symlink_blocks_import() {
     use std::os::unix::fs::symlink;
     let (_t, root, source, config) = setup();
-    fs::write(source.join("note.md"), "# Note\\n").unwrap();
+    fs::write(source.join("note.md"), "# Note\n").unwrap();
     let outside = root.parent().unwrap().join("outside-reference");
     fs::create_dir_all(&outside).unwrap();
     fs::remove_dir_all(root.join("reference")).unwrap();
