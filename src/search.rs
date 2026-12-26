@@ -7,7 +7,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use super::{
-    expected_document_type, is_attachment_target, markdown_targets, parse_frontmatter,
+    document_type_matches_location, expected_document_type, is_attachment_target,
+    markdown_targets, parse_frontmatter,
     safe_relative_target, scan_attachments, scan_attachments_bounded, scan_secret_warnings,
     validate_document, validate_managed_path, walk_markdown, walk_markdown_bounded, ScanBudget,
     ValidationReport,
@@ -763,7 +764,7 @@ fn collect_search_documents(
         let expected_type = expected_document_type(root, &path);
         let doc_type = parsed.metadata["type"].as_str().unwrap_or("");
         if let Some(expected) = expected_type {
-            if doc_type != expected {
+            if !document_type_matches_location(Some(doc_type), expected) {
                 errors.push(format!(
                     "{}: document type does not match its location; expected '{}'",
                     path.display(),
