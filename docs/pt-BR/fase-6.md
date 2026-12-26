@@ -3,7 +3,7 @@
 Data: 2026-12-26  
 Branch: `fix/import-recovery-roll-forward` (baseada na candidata revisada `audit/final-code-docs`)  
 Versão do produto: candidata `1.0.0`; a `main` integrada continua em `0.2.0-beta.1`  
-Estado: **AUDITORIA FINAL DE CÓDIGO EM ANDAMENTO; TESTES DIRECIONADOS DA RECUPERAÇÃO APROVADOS; ACEITE DO RELEASE PENDENTE**
+Estado: **AUDITORIA FINAL DE CÓDIGO EM ANDAMENTO; SUÍTE LOCAL COMPLETA APROVADA; ACEITE DO RELEASE PENDENTE**
 
 ## Escopo e decisões
 
@@ -25,7 +25,7 @@ As alterações candidatas permanecem isoladas na branch privada `fix/import-rec
 - Resolve wikilinks somente quando não há ambiguidade. Links quebrados ou ambíguos são preservados e relatados, nunca adivinhados.
 - Relata entradas importadas, convertidas, excluídas, conflitantes, não resolvidas e com metadados desconhecidos, além de avisos sobre anexos.
 - Recusa destinos existentes e colisões. Nunca sobrescreve conteúdo do usuário.
-- Usa staging e journal de recuperação para rollback em falhas normais de aplicação e roll-forward idempotente após publicação interrompida. A árvore de origem permanece somente leitura.
+- Usa staging e journal de recuperação versão 2 para roll-forward idempotente após publicação interrompida. Os registros de payload no journal incluem tamanho em bytes e SHA-256; a recuperação verifica os payloads preparados ou aceita um payload preparado ausente somente quando o destino já corresponde aos dois valores registrados. Uma recuperação interrompida preserva o journal e a área de staging para nova tentativa. A árvore de origem permanece somente leitura.
 
 ### Exportação
 
@@ -60,7 +60,7 @@ O dono executou a suíte local completa de validação no Linux na linha de base
 | `cargo fmt --all -- --check` | Aprovado |
 | `git diff --check` | Aprovado |
 
-Esse resultado de 181 testes é evidência da linha de base no commit `4ceb290`. Na candidata da auditoria final, `cargo test --all-targets` passou posteriormente com 189 aprovados, 0 falhas e 1 ignorado, antes do patch final de recuperação roll-forward. Depois desse patch, o dono executou `cargo test --lib import::tests`: 32 aprovados, 0 falhas. A suíte completa de todos os alvos não foi repetida após essa alteração pontual de recuperação. Nenhum resultado de CI é alegado.
+Esse resultado de 181 testes é evidência histórica da linha de base no commit `4ceb290`. Depois da aplicação das proteções de journal pendente na recuperação e no MCP, o dono executou `cargo test --all-targets` na branch atual `fix/import-recovery-roll-forward`: 195 aprovados, 0 falhas e 1 ignorado. A composição foi: 108 testes unitários, 33 CLI E2E, 4 golden, 25 import E2E, 22 MCP E2E, 2 search E2E e 1 write-confinement E2E. Os testes direcionados de regressão da recuperação/MCP também passaram. `cargo fmt --all -- --check` e `git diff --check` passaram. Nenhum resultado de CI é alegado.
 
 ## Linha de base do MCP Inspector externo
 
@@ -68,7 +68,7 @@ Na linha de base candidata 1.0, antes da branch de auditoria final, o responsáv
 
 ## Correções da auditoria final (2026-12-26)
 
-A candidata isolada atual acrescenta nove testes de regressão, incluindo o teste de recuperação de importação, e as seguintes correções à linha de base anteriormente validada. A suíte completa e os resultados direcionados posteriores à correção estão registrados acima; a CI não foi executada por decisão explícita:
+A candidata isolada atual inclui as seguintes correções à linha de base anteriormente validada. A suíte completa de 195 testes passou após as alterações de recuperação e MCP; a CI não foi executada por decisão explícita:
 
 - A validação ignora `.gitkeep` somente quando é um placeholder vazio. Placeholders não vazios são rejeitados em conteúdo gerenciado e anexos.
 - A detecção de SVG também rejeita elementos raiz XML que usam prefixo de namespace.
@@ -79,17 +79,17 @@ A candidata isolada atual acrescenta nove testes de regressão, incluindo o test
 - Atualizações do registro usam `File::lock` da biblioteca padrão Rust 1.89, substituindo a implementação anterior exclusiva de Unix. Isso utiliza os backends Unix e Windows da biblioteca padrão. O teste E2E de registros concorrentes deixou de ser restrito a Unix e pode executar em todas as plataformas; a validação de runtime em Windows/macOS ainda não foi realizada.
 - A exportação sincroniza o conteúdo dos arquivos copiados e a árvore de diretórios preparada antes da publicação; depois sincroniza o diretório-pai no Unix. A criação de instâncias e projetos sincroniza seus diretórios preparados e o pai no Unix. A sincronização de diretórios é explicitamente no-op em plataformas não Unix; portanto, não se promete durabilidade contra queda de energia nesses alvos.
 
-Os testes locais também confirmaram: `cargo fmt --all` e a suíte direcionada de importação passaram após o patch de recuperação; a execução completa anterior da candidata teve 189 aprovados, 0 falhas e 1 ignorado. O build Release, `cargo audit` (123 dependências, sem achados), `cargo deny check` (as quatro verificações passaram, com cinco avisos visíveis de duplicidades transitivas), instalação isolada 1.0.0, varredura de links Markdown (100 arquivos/134 links/0 problemas) e verificações MCP Inspector foram concluídos antes do patch restrito à recuperação. Nenhum resultado de CI é alegado.
+Os testes locais também confirmaram: a execução atual de `cargo test --all-targets` passou com 195 aprovados, 0 falhas e 1 ignorado; as verificações de formatação e diff passaram. O build Release, `cargo audit` (123 dependências, sem achados), `cargo deny check` (as quatro verificações passaram, com cinco avisos visíveis de duplicidades transitivas), instalação isolada 1.0.0, varredura de links Markdown (100 arquivos/134 links/0 problemas) e verificações MCP Inspector foram concluídos antes das alterações mais recentes de recuperação e bloqueio MCP por journal pendente. As alterações atuais têm cobertura E2E local, mas o MCP Inspector não foi repetido depois delas. Nenhum resultado de CI é alegado.
 
 ## Propriedades de segurança e limitações residuais
 
-- A instalação da importação ocorre arquivo por arquivo, sem sobrescrita, e não é globalmente atômica para uma árvore com vários arquivos. Se o processo parar depois de publicar um destino, mas antes de registrá-lo no journal, a recuperação usa o plano completo do journal para avançar de forma idempotente: destinos com conteúdo correspondente são preservados, destinos ausentes são instalados após uma pré-verificação completa, e destinos conflitantes, simbólicos ou inseguros bloqueiam a recuperação sem serem sobrescritos. Todos os payloads preparados precisam existir: o journal só é gravado depois que todos os arquivos de payload e o diretório de staging foram sincronizados. A ausência de qualquer payload bloqueia a recuperação e preserva a área de staging e todos os destinos. A área de staging só é removida após a verificação dos destinos.
+- A instalação da importação ocorre arquivo por arquivo, sem sobrescrita, e não é globalmente atômica para uma árvore com vários arquivos. O journal versão 2 registra o tamanho esperado e o resumo SHA-256 de cada payload. A recuperação verifica esses valores antes da instalação. Se um payload preparado estiver ausente, seu destino só é aceito se já for um arquivo regular que corresponda aos dois valores registrados; caso contrário, a recuperação para sem modificar os destinos. Destinos correspondentes são preservados, destinos ausentes são instalados após uma pré-verificação completa, e destinos conflitantes, simbólicos ou inseguros bloqueiam a recuperação sem serem sobrescritos. Uma instalação interrompida deixa o journal e a área de staging disponíveis para nova tentativa. O staging só é removido após a verificação dos destinos.
 - As verificações de caminho da importação e do MCP rejeitam traversal estático e escapes por symlink. Verificações portáveis baseadas em caminhos não eliminam todas as corridas TOCTOU contra um processo local malicioso concorrente executado pelo mesmo usuário.
 - A exportação verifica metadados da origem antes e depois de cada cópia, mas isso é detecção de mudanças, não snapshot do sistema de arquivos nem bloqueio. Um escritor concorrente pode produzir uma árvore de origem que não represente um único instante consistente, inclusive por mudanças que as verificações de metadados não detectem.
 - Em Unix, a exportação percorre diretórios de origem relativamente a descritores retidos. O fallback não-Unix usa abertura baseada em caminhos e tem proteção mais fraca contra corridas de diretório/symlink. No Linux, a publicação fixa o diretório-pai do destino por descritor; fora do Linux, permanece uma limitação de corrida baseada em caminhos.
 - A exportação exige que o diretório-pai do destino já exista e recusa destinos não vazios.
 - A identificação de anexos é baseada em assinaturas e heurísticas, não em validação estrutural completa de imagens/PDF. A exportação preserva anexos regulares armazenados independentemente da allowlist de importação.
-- A detecção de segredos é heurística. Um cliente MCP autorizado pode ler e exfiltrar conteúdo ao qual tenha permissão. O MCP é somente leitura, local via stdio e expõe exatamente oito ferramentas de leitura; não é sandbox contra acesso ao shell ou outro processo executado pelo mesmo usuário.
+- Enquanto houver um journal de recuperação de importação pendente, os sete leitores de conteúdo MCP (`search_notes`, `list_projects`, `read_project_state`, `list_decisions`, `read_decision` e `recent_captures`, além de `read_note`) falham de forma fechada em vez de retornar conteúdo de uma árvore publicada parcialmente. `validate_instance` continua disponível para relatar a recuperação pendente. A detecção de segredos é heurística. Um cliente MCP autorizado pode ler e exfiltrar conteúdo ao qual tenha permissão. O MCP é somente leitura, local via stdio e expõe exatamente oito ferramentas de leitura; não é sandbox contra acesso ao shell ou outro processo executado pelo mesmo usuário.
 - Linux é a única plataforma validada para esta candidata. A prova de runtime em Windows/macOS e a CI multiplataforma estão adiadas. A CI permanece pausada.
 
 ## Exclusões deliberadas
@@ -100,7 +100,7 @@ A Fase 6 não entrega repositório público, publicação no crates.io, ação s
 
 Este relatório registra a candidata da Fase 6/1.0; não declara o lançamento 1.0 nem encerra a fase. A documentação bilíngue foi revisada em cruzamento e corrigida nesta branch. Restam os seguintes critérios:
 
-1. A alteração mais recente da recuperação de importação passou na suíte direcionada (32/32 testes de importação); a suíte completa da candidata passou antes dessa alteração pontual (189 aprovados, 0 falhas e 1 ignorado). O build Release e as verificações de dependências também foram concluídos antes do patch restrito à recuperação.
+1. As alterações atuais de recuperação e bloqueio MCP por journal pendente passaram na suíte local completa: 195 aprovados, 0 falhas e 1 ignorado. O build Release e as verificações de dependências foram concluídos antes dessas alterações mais recentes e ainda não foram repetidos no HEAD atual.
 2. Obter o aceite explícito do dono antes de integrar a candidata à `main` ou executar qualquer ação de release/publicação. Este relatório não implica merge, release ou publicação.
 
 A implementação de migração não é critério de lançamento.
