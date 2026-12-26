@@ -22,6 +22,8 @@ const MAX_SOURCE_DEPTH: usize = 32;
 const MAX_MARKDOWN_FILES: usize = 500;
 const MAX_MARKDOWN_BYTES: u64 = 1024 * 1024;
 const MAX_TOTAL_READ_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_EXISTING_ATTACHMENT_ENTRIES: usize = 4096;
+const MAX_EXISTING_ATTACHMENT_DEPTH: usize = 32;
 
 #[derive(Default)]
 struct ScanBudget {
@@ -719,7 +721,35 @@ fn scan(
                 "import source exceeds the total read budget of 256 MiB"
             ));
         }
-        let file = fs::File::open(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let mut options = fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        }
+        let file = options
+            .open(&path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        let opened = file.metadata().map_err(|error| {
+            format!("{}: cannot inspect opened source file: {error}", path.display())
+        })?;
+        if !opened.is_file() || opened.len() != metadata.len() {
+            return Err(format!(
+                "{}: source changed during inspection; retry after filesystem activity stops",
+                relative.display()
+            ));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if opened.dev() != metadata.dev() || opened.ino() != metadata.ino() {
+                return Err(format!(
+                    "{}: source changed during inspection; retry after filesystem activity stops",
+                    relative.display()
+                ));
+            }
+        }
         let mut bytes = Vec::new();
         file.take(read_limit.min(remaining).saturating_add(1))
             .read_to_end(&mut bytes)
@@ -1475,19 +1505,33 @@ fn attachment_tree_bytes(root: &Path) -> Result<u64, String> {
         ));
     }
     let mut total = 0u64;
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
+    let mut entries = 0usize;
+    let mut stack = vec![(root.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = stack.pop() {
+        if depth > MAX_EXISTING_ATTACHMENT_DEPTH {
+            return Err(format!(
+                "{}: existing attachments tree exceeds the {MAX_EXISTING_ATTACHMENT_DEPTH}-level depth limit",
+                root.display()
+            ));
+        }
         for entry in fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
             let entry = entry.map_err(|e| e.to_string())?;
+            entries = entries.saturating_add(1);
+            if entries > MAX_EXISTING_ATTACHMENT_ENTRIES {
+                return Err(format!(
+                    "{}: existing attachments tree exceeds the {MAX_EXISTING_ATTACHMENT_ENTRIES}-entry inspection limit",
+                    root.display()
+                ));
+            }
             let path = entry.path();
             let m = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
             if m.file_type().is_symlink() {
                 continue;
             }
             if m.is_dir() {
-                stack.push(path)
+                stack.push((path, depth + 1));
             } else if m.is_file() {
-                total = total.saturating_add(m.len())
+                total = total.saturating_add(m.len());
             }
         }
     }
