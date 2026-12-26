@@ -1,7 +1,7 @@
 # Relatório da Fase 6: importação Markdown e exportação independente
 
 Data: 2026-12-26  
-Branch: `audit/final-code-docs` (baseada no commit `4ceb290` de `phase-6-1.0`)  
+Branch: `fix/import-recovery-roll-forward` (baseada na candidata revisada `audit/final-code-docs`)  
 Versão do produto: candidata `1.0.0`; a `main` integrada continua em `0.2.0-beta.1`  
 Estado: **AUDITORIA FINAL DE CÓDIGO EM ANDAMENTO; TESTES DIRECIONADOS DA RECUPERAÇÃO APROVADOS; ACEITE DO RELEASE PENDENTE**
 
@@ -11,7 +11,7 @@ A Fase 6 adiciona importação genérica de Markdown e vaults Obsidian, exporta�
 
 O critério de migração foi explicitamente retirado do aceite da Fase 6 e da versão 1.0 com aprovação do dono. Os formatos de instância e documento continuam na versão 1; não existe transição de conteúdo entre uma versão de origem e outra de destino. O índice de busca SQLite é derivado e reconstruível. Uma futura mudança incompatível de formato deverá entregar um projeto real de migração, dry-run, relatório e diff por arquivo, backup recuperável, aplicação atômica, verificação e rollback antes de lançar esse formato. Não existe comando `upgrade` fictício.
 
-As alterações candidatas estão isoladas na branch privada `audit/final-code-docs`, baseada no commit `4ceb290` de `phase-6-1.0`. Ainda não foram integradas à `main`. O repositório continua privado e a CI do GitHub Actions permanece pausada por decisão explícita do dono.
+As alterações candidatas permanecem isoladas na branch privada `fix/import-recovery-roll-forward`, baseada na candidata revisada `audit/final-code-docs`. Ainda não foram integradas à `main`. O repositório continua privado e a CI do GitHub Actions permanece pausada por decisão explícita do dono.
 
 ## Comportamentos entregues
 
@@ -68,7 +68,7 @@ Na linha de base candidata 1.0, antes da branch de auditoria final, o responsáv
 
 ## Correções da auditoria final (2026-12-26)
 
-A candidata da auditoria final acrescenta nove testes de regressão, incluindo o teste posterior de recuperação de importação, e as seguintes correções à linha de base anteriormente validada. A suíte completa e os resultados direcionados posteriores à correção estão registrados acima; a CI não foi executada por decisão explícita:
+A candidata isolada atual acrescenta nove testes de regressão, incluindo o teste de recuperação de importação, e as seguintes correções à linha de base anteriormente validada. A suíte completa e os resultados direcionados posteriores à correção estão registrados acima; a CI não foi executada por decisão explícita:
 
 - A validação ignora `.gitkeep` somente quando é um placeholder vazio. Placeholders não vazios são rejeitados em conteúdo gerenciado e anexos.
 - A detecção de SVG também rejeita elementos raiz XML que usam prefixo de namespace.
