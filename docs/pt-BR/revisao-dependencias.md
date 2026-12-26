@@ -1,6 +1,6 @@
-# Revisão de dependências do beta privado Linux
+# Revisão de dependências: linha de base do beta privado Linux e candidata 1.0
 
-Estado: decisões sobre dependências de runtime e medições do footprint Linux registradas. Inventário de metadados de licença do Cargo gerado; expressões selecionadas e textos de licença empacotados inspecionados. Continua pendente uma verificação documental/fonte do `r-efi` antes de qualquer distribuição futura fora do Linux.
+Estado: as seções anteriores ao **Inventário de dependências da candidata 1.0** são um registro histórico do lockfile do beta privado 0.2 e de suas medições. Não representam o inventário atual da versão 1.0. O inventário candidato ao final deste documento é a referência autoritativa para `audit/final-code-docs`. Continua pendente uma verificação documental/fonte do `r-efi` antes de qualquer distribuição futura fora do Linux.
 
 ## Dependências diretas
 
