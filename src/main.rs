@@ -157,6 +157,19 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
     for (name, body) in template_files() {
         atomic_write(&root.join("templates").join(name), body.as_bytes(), false)?;
     }
+    for directory in [
+        "templates",
+        "attachments",
+        "archive",
+        "reference/maps",
+        "reference",
+        "projects",
+        "inbox",
+        ".engcrate",
+    ] {
+        crate::sync_directory(&root.join(directory))?;
+    }
+    crate::sync_directory(root)?;
 
     if destination_exists {
         fs::remove_dir(&destination).map_err(|e| {
@@ -165,6 +178,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
                 destination.display()
             )
         })?;
+        crate::sync_directory(&parent)?;
     }
     if let Err(error) = fs::rename(root, &destination) {
         if destination_exists {
@@ -176,6 +190,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         ));
     }
 
+    crate::sync_directory(&parent)?;
     register_instance(&destination, None).map_err(|error| {
         format!(
             "{}: instance was fully created but could not be registered: {error}; register it with engcrate instance register <PATH>",
@@ -429,12 +444,16 @@ fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String>
     );
     let content = new_document("project-state", &title, Some(&slug), None, &body)?;
     atomic_write(&staging.path().join("state.md"), content.as_bytes(), false)?;
+    crate::sync_directory(&decisions_dir)?;
+    crate::sync_directory(&notes_dir)?;
+    crate::sync_directory(staging.path())?;
     fs::rename(staging.path(), &dir).map_err(|e| {
         format!(
             "{}: cannot publish complete project directory: {e}",
             dir.display()
         )
     })?;
+    crate::sync_directory(&projects_root)?;
     Ok(dir.join("state.md"))
 }
 
