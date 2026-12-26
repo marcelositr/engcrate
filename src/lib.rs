@@ -626,13 +626,23 @@ fn lock_registry() -> Result<RegistryLock, String> {
 
     let registry = registry_path()?;
     let parent = registry.parent().ok_or_else(|| {
-        format!("{}: registry path has no parent directory", registry.display())
+        format!(
+            "{}: registry path has no parent directory",
+            registry.display()
+        )
     })?;
     fs::create_dir_all(parent).map_err(|error| {
-        format!("{}: cannot create registry directory: {error}", parent.display())
+        format!(
+            "{}: cannot create registry directory: {error}",
+            parent.display()
+        )
     })?;
-    let filename = registry.file_name().and_then(|name| name.to_str()).unwrap_or("instances.json");
-    let lock_path = parent.join(format!("{filename}.lock"));
+    let filename = registry
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("instances.json");
+    let lock_parent = parent.parent().unwrap_or(parent);
+    let lock_path = lock_parent.join(format!(".{filename}.lock"));
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -640,12 +650,33 @@ fn lock_registry() -> Result<RegistryLock, String> {
         .mode(0o600)
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .open(&lock_path)
-        .map_err(|error| format!("{}: cannot open registry lock: {error}", lock_path.display()))?;
-    if !file.metadata().map_err(|error| format!("{}: cannot inspect registry lock: {error}", lock_path.display()))?.is_file() {
-        return Err(format!("{}: registry lock is not a regular file", lock_path.display()));
+        .map_err(|error| {
+            format!(
+                "{}: cannot open registry lock: {error}",
+                lock_path.display()
+            )
+        })?;
+    if !file
+        .metadata()
+        .map_err(|error| {
+            format!(
+                "{}: cannot inspect registry lock: {error}",
+                lock_path.display()
+            )
+        })?
+        .is_file()
+    {
+        return Err(format!(
+            "{}: registry lock is not a regular file",
+            lock_path.display()
+        ));
     }
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } != 0 {
-        return Err(format!("{}: cannot acquire registry lock: {}", lock_path.display(), std::io::Error::last_os_error()));
+        return Err(format!(
+            "{}: cannot acquire registry lock: {}",
+            lock_path.display(),
+            std::io::Error::last_os_error()
+        ));
     }
     Ok(RegistryLock { file })
 }
@@ -844,12 +875,17 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
     Ok(marker)
 }
 
-
 pub fn set_active_instance(instance_id: &str) -> Result<(), String> {
     let _lock = lock_registry()?;
     let mut registry = load_registry()?;
-    if !registry.instances.iter().any(|entry| entry.instance_id == instance_id) {
-        return Err(format!("instance UUID {instance_id} is not registered; run engcrate instance register <PATH>"));
+    if !registry
+        .instances
+        .iter()
+        .any(|entry| entry.instance_id == instance_id)
+    {
+        return Err(format!(
+            "instance UUID {instance_id} is not registered; run engcrate instance register <PATH>"
+        ));
     }
     registry.active_instance_id = Some(instance_id.to_string());
     save_registry_unlocked(&registry)
