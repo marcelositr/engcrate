@@ -1793,7 +1793,13 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
         Err(errors.join("; "))
     }
 }
-pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecoveryReport {
+    pub installed: usize,
+    pub already_present: usize,
+}
+
+pub fn recover_import(root: &Path, journal_path: &Path) -> Result<RecoveryReport, String> {
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     crate::load_marker(&root)?;
 
@@ -1962,6 +1968,8 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 
     // All conflicts have been checked. Complete the missing writes without
     // replacing anything that appeared after preflight.
+    let installed_count = pending_installs.len();
+    let already_present_count = journal.writes.len().saturating_sub(installed_count);
     for (destination, target, expected) in pending_installs {
         let parent = target.parent().ok_or("destination parent missing")?;
         crate::create_dir_all_durable(parent)?;
@@ -1995,7 +2003,11 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
     fs::remove_dir_all(&stage)
         .map_err(|error| format!("recovery applied but staging cleanup failed: {error}"))?;
     let parent = stage.parent().ok_or("staging directory has no parent")?;
-    crate::sync_directory(parent)
+    crate::sync_directory(parent)?;
+    Ok(RecoveryReport {
+        installed: installed_count,
+        already_present: already_present_count,
+    })
 }
 #[cfg(test)]
 mod tests {
