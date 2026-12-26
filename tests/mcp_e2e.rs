@@ -793,6 +793,55 @@ fn rejects_missing_and_unsupported_protocol_metadata() {
 }
 
 #[test]
+fn pending_import_recovery_blocks_all_content_readers_but_allows_validation() {
+    let temp = fixture();
+    let root = temp.path();
+    let stage = root.join(".engcrate/tmp/import-pending-mcp");
+    fs::create_dir_all(&stage).unwrap();
+    fs::write(stage.join("journal.json"), b"pending journal").unwrap();
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "search_notes", json!({"query":"nebula-index"})),
+            call(2, "list_projects", json!({})),
+            call(3, "read_project_state", json!({"project":"demo"})),
+            call(4, "list_decisions", json!({"project":"demo"})),
+            call(
+                5,
+                "read_decision",
+                json!({"project":"demo","slug":"readonly-mcp"}),
+            ),
+            call(6, "read_note", json!({"path":"inbox/capture.md"})),
+            call(7, "recent_captures", json!({"limit":20})),
+            call(8, "validate_instance", json!({})),
+        ],
+    );
+
+    assert_eq!(responses.len(), 8);
+    for response in &responses[..7] {
+        assert!(tool_is_error(response), "{response:#}");
+        let error = response["result"]["structuredContent"]["error"]
+            .as_str()
+            .unwrap();
+        assert!(error.contains("MCP read blocked"), "{error}");
+        assert!(error.contains("import-pending-mcp/journal.json"), "{error}");
+        assert!(response["result"]["structuredContent"]["data"].is_null());
+    }
+
+    assert!(!tool_is_error(&responses[7]));
+    assert_eq!(tool_data(&responses[7])["valid"], false);
+    let validation_errors = tool_data(&responses[7])["errors"]
+        .as_array()
+        .unwrap();
+    assert!(validation_errors.iter().any(|error| {
+        error
+            .as_str()
+            .is_some_and(|message| message.contains("pending import recovery journal"))
+    }));
+}
+
+#[test]
 fn enforces_the_per_note_cap_for_every_content_reader() {
     let temp = fixture();
     let root = temp.path();
