@@ -12,7 +12,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-const MAX_ATTACHMENT: u64 = 10 * 1024 * 1024;
+const MAX_ATTACHMENT: u64 = crate::attachment::MAX_ATTACHMENT_BYTES;
 const WARN_TOTAL: u64 = 100 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1356,46 +1356,8 @@ fn attachment_tree_bytes(root: &Path) -> Result<u64, String> {
     }
     Ok(total)
 }
-fn sniff(b: &[u8]) -> Option<(&'static str, &'static str)> {
-    if b.starts_with(b"\xff\xd8\xff") {
-        return Some(("JPEG", "jpg"));
-    }
-    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return Some(("PNG", "png"));
-    }
-    if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
-        return Some(("GIF", "gif"));
-    }
-    if b.len() >= 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
-        return Some(("WebP", "webp"));
-    }
-    if b.starts_with(b"%PDF-") {
-        return Some(("PDF", "pdf"));
-    }
-    if b.starts_with(b"\x7fELF")
-        || b.starts_with(b"MZ")
-        || b.starts_with(b"#!")
-        || b.starts_with(&[0xfe, 0xed, 0xfa, 0xce])
-        || b.starts_with(&[0xfe, 0xed, 0xfa, 0xcf])
-        || b.starts_with(&[0xce, 0xfa, 0xed, 0xfe])
-        || b.starts_with(&[0xcf, 0xfa, 0xed, 0xfe])
-    {
-        return None;
-    }
-    let s = std::str::from_utf8(b).ok()?;
-    let prefix = s.trim_start().to_ascii_lowercase();
-    if prefix.starts_with("<svg")
-        || (prefix.starts_with("<?xml") && prefix.find("<svg").map(|i| i < 1024).unwrap_or(false))
-    {
-        return None;
-    }
-    if s.as_bytes().contains(&0)
-        || s.chars()
-            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
-    {
-        return None;
-    }
-    Some(("plain text", "txt"))
+fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
+    crate::attachment::sniff(bytes)
 }
 fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
     let tmp_rel = Path::new(".engcrate/tmp");
