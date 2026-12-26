@@ -1710,7 +1710,7 @@ fn export_cli_defaults_to_dry_run_and_apply_publishes_exact_files() {
     let report: serde_json::Value = serde_json::from_slice(&dry_run.stdout).unwrap();
     assert_eq!(report["dry_run"], true);
     assert_eq!(report["applied"], false);
-    assert_eq!(report["files"], 9);
+    assert_eq!(report["files"], 4);
     assert!(!destination.exists());
     assert_eq!(
         std::fs::read(vault.join("inbox/exported.md")).unwrap(),
@@ -1735,6 +1735,8 @@ fn export_cli_defaults_to_dry_run_and_apply_publishes_exact_files() {
     let report: serde_json::Value = serde_json::from_slice(&applied.stdout).unwrap();
     assert_eq!(report["dry_run"], false);
     assert_eq!(report["applied"], true);
+    assert!(!destination.join("inbox/.gitkeep").exists());
+    assert!(!destination.join("attachments/.gitkeep").exists());
     assert_eq!(
         std::fs::read(destination.join("inbox/exported.md")).unwrap(),
         note_bytes
