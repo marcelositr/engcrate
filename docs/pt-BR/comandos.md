@@ -1,6 +1,6 @@
 # Contrato dos comandos da CLI
 
-Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca, índice derivado e servidor MCP somente leitura estão integrados à `main`. Importação e exportação estão integradas à candidata 1.0.0 na `main`. A candidata foi validada no Linux; a CI permanece pausada.
+Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca, índice derivado e servidor MCP somente leitura estão integrados à `main`. Importação e exportação estão integradas à versão `1.0.0-beta.1` na `main`. A candidata foi validada no Linux; a CI permanece pausada.
 
 ## Comandos
 
