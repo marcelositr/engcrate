@@ -1406,10 +1406,6 @@ fn walk_markdown_inner(
         let file_type = entry
             .file_type()
             .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
-        if let Some(current) = budget.as_deref_mut() {
-            let entry_depth = if file_type.is_dir() { depth + 1 } else { depth };
-            current.visit(entry_depth, &path)?;
-        }
         if dir == root {
             let name = path
                 .file_name()
@@ -1418,6 +1414,10 @@ fn walk_markdown_inner(
             if !matches!(name, "inbox" | "projects" | "reference" | "archive") {
                 continue;
             }
+        }
+        if let Some(current) = budget.as_deref_mut() {
+            let entry_depth = if file_type.is_dir() { depth + 1 } else { depth };
+            current.visit(entry_depth, &path)?;
         }
         if file_type.is_symlink() {
             match path.canonicalize() {
