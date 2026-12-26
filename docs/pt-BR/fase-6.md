@@ -98,7 +98,7 @@ A Fase 6 não entrega repositório público, publicação no crates.io, ação s
 
 ## Critérios restantes para o release
 
-Este relatório registra a implementação da Fase 6 integrada à `main` e sua validação local. A versão do produto é `1.0.0-beta.1`. A CI permanece pausada; nenhum resultado de CI é alegado.
+Este relatório registra a implementação da Fase 6 integrada à `main` e sua validação local. A versão do produto é `1.0.0-beta.1`. A criação da tag e do pré-lançamento no GitHub é uma etapa separada desta atualização. A CI permanece pausada; nenhum resultado de CI é alegado.
 
 1. O HEAD candidato final `035ec84aa56201b6695e00c0395e6ab8c3e89363` passou em `cargo test --all-targets` (194 aprovados, 0 falhas, 1 ignorado), `cargo build --release --all-targets`, `cargo fmt --all -- --check` e `git diff --check`. `cargo audit` e `cargo deny check` passaram no estado anterior do lockfile; a alteração final apenas restringe a dependência direta `libc` aos alvos Unix e não modifica o lockfile.
 2. A auditoria independente final aprovou a candidata e as alterações foram integradas à `main` pelo PR #8. As páginas man foram integradas pelo PR #9. A CI permanece pausada.
