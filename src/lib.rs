@@ -2348,8 +2348,7 @@ mod tests {
         assert!(duplicate_error.contains("invalid YAML frontmatter"));
 
         let tagged = "---\ntitle: !custom value\n---\nBody\n";
-        let tagged_error =
-            parse_frontmatter(tagged, &PathBuf::from("tagged.md")).unwrap_err();
+        let tagged_error = parse_frontmatter(tagged, &PathBuf::from("tagged.md")).unwrap_err();
         assert!(tagged_error.contains("invalid YAML frontmatter"));
     }
 
