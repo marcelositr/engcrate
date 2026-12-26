@@ -1537,7 +1537,7 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
             check_path(root, &write.target)?;
             let target = root.join(&write.target);
             let parent = target.parent().ok_or("target parent missing")?;
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            crate::create_dir_all_durable(parent)?;
             check_path(root, write.target.parent().unwrap_or(Path::new("")))?;
             atomic_write(&target, &write.bytes, false)
         })();
