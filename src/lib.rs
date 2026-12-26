@@ -326,7 +326,11 @@ pub fn first_nonempty_line(body: &str) -> Option<String> {
 }
 
 pub fn render_document(metadata: &Value, body: &str) -> Result<String, String> {
-    let yaml = serde_saphyr::to_string(metadata)
+    let options = serde_saphyr::ser_options! {
+        yaml_12: true,
+        no_lang_directive: true,
+    };
+    let yaml = serde_saphyr::to_string_with_options(metadata, options)
         .map_err(|e| format!("could not serialize frontmatter: {e}"))?;
     Ok(format!("---\n{}---\n\n{}", yaml, body))
 }
