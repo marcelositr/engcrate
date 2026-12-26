@@ -62,6 +62,20 @@ The owner ran the full local validation suite on Linux at baseline commit `4ceb2
 
 This 181-test result is baseline evidence for commit `4ceb290`, before the final-audit code changes described below. The final-audit branch has not yet been run locally. No CI result is claimed.
 
+## Final audit changes (2026-12-26)
+
+The isolated `audit/final-code-docs` branch adds the following corrections to the previously validated baseline:
+
+- Validation ignores `.gitkeep` only when it is an empty placeholder. Non-empty placeholders are rejected in managed content and attachments.
+- SVG detection also rejects XML root elements using a namespace prefix.
+- Import inspection of pre-existing destination attachments is bounded to 4,096 entries and 32 directory levels. Source scanning retains its separate 4,096-entry, 32-level, 500-Markdown-file, 1 MiB-per-Markdown-file and 256 MiB total-read limits.
+- On Unix, import opens the final source-file component with `O_NOFOLLOW` and compares the opened file identity with the earlier metadata inspection. Parent-directory replacement races remain a local-process residual risk.
+- Registry updates use Rust 1.89 standard-library `File::lock`, replacing the prior Unix-only lock implementation. This provides the standard library's Unix and Windows lock backends, but Windows runtime validation is still deferred.
+- Export syncs copied file contents and the staged directory tree before publication, then syncs the destination parent on Unix. Instance and project publication sync their staged directories and parent on Unix. Directory syncing is explicitly a no-op on non-Unix targets, so no power-loss durability guarantee is claimed there.
+
+These changes have not yet been executed by the owner. The 181-test result above belongs to baseline commit `4ceb290`, not this audit branch.
+
+
 ## Security properties and residual limitations
 
 - Import installation is file-by-file and no-clobber, not globally atomic across a multi-file tree. If a process stops after installing a destination but before recording it in the journal, recovery cannot prove ownership and leaves that file for manual inspection. Recovery removes only recorded installed files whose bytes still match the staged payload; changed or unrecognized files are preserved.
