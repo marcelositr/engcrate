@@ -6,7 +6,7 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 **Phases 0 through 4 are approved and integrated in `main`.** Phase 4 was merged by PR #6 in merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. The local read-only MCP server over stdio and its eight read-only tools are part of the current product.
 
-**Current released stage: private Linux beta (Phase 5), version `0.2.0-beta.1`.** The repository remains private. Phase 6 implementation is being validated on `phase-6-1.0` and is not integrated into `main` or included in the current beta. That branch contains Markdown/Obsidian import and independent Markdown export; upgrade/migration tooling is not implemented. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
+**Current released stage: private Linux beta (Phase 5), version `0.2.0-beta.1`.** The repository remains private. Phase 6 implementation is being validated on `phase-6-1.0` and is not integrated into `main` or included in the current beta. The candidate's hostile test suite has been executed on Linux; the final bilingual documentation review and 1.0 release gates remain open. It contains Markdown/Obsidian import and independent Markdown export; upgrade/migration tooling is intentionally not implemented because no newer content format exists. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
 
 ### CLI commands
 
@@ -18,13 +18,14 @@ Commands available in `main`:
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
 
-Phase 6 implementation on `phase-6-1.0` (not integrated into `main`; awaiting final Linux validation and audit):
+Phase 6 implementation on `phase-6-1.0` (not integrated into `main`; awaiting final documentation review and owner acceptance):
 
 - `import <SOURCE> [--apply] [--json]` (dry-run by default)
 - `import recover <JOURNAL>` (conservative rollback)
 - `export <DESTINATION> [--apply] [--json]` (dry-run by default; never overwrites an existing non-empty destination)
 - [Approved import design](docs/en/import-design.md)
 - [Version compatibility and migration contract](docs/en/compatibility.md)
+- [Phase 6 candidate report](docs/en/phase-6-report.md)
 
 Phase 5 beta addition:
 
@@ -43,12 +44,12 @@ Phase 4 MCP command:
 
 GitHub Actions CI is **paused by Marcelo's explicit decision**. Workflows remain manual-only (`workflow_dispatch`); this branch does not authorize or trigger a workflow run.
 
-Linux test and benchmark evidence for Phases 2 through 4 is recorded in the phase reports. These are owner-run local results, not CI results. No Windows or macOS validation is claimed. Cross-platform proof is deferred until after the owner has approved real-world Linux use and later decides to make the repository public; a complete matrix and platform binaries belong to that later release stage and require explicit authorization.
+Linux test evidence for Phase 6 is recorded in the [Phase 6 candidate report](docs/en/phase-6-report.md). These are owner-run local results, not CI results. No Windows or macOS validation is claimed. Cross-platform proof is deferred until after the owner has approved real-world Linux use and later decides to make the repository public; a complete matrix and platform binaries belong to that later release stage and require explicit authorization.
 
 ### Work scheduled for later phases
 
 - Phase 5: private Linux beta preparation and real-world owner use.
-- Phase 6: Markdown/Obsidian import and independent Markdown export are implemented on `phase-6-1.0`; final hostile testing, audit and 1.0 release preparation remain. Upgrade/migration is intentionally not implemented because no newer content format exists.
+- Phase 6: Markdown/Obsidian import and independent Markdown export are implemented on `phase-6-1.0`; the final bilingual documentation review, product-version update and explicit release acceptance remain. Upgrade/migration is intentionally not implemented because no newer content format exists.
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 
@@ -88,6 +89,8 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [Phase 5 private Linux beta report — English](docs/en/phase-5-report.md)
 - [Relatório da Fase 4 — português](docs/pt-BR/fase-4.md)
 - [Relatório da Fase 5 — português](docs/pt-BR/fase-5.md)
+- [Phase 6 candidate report — English](docs/en/phase-6-report.md)
+- [Relatório candidato da Fase 6 — português](docs/pt-BR/fase-6.md)
 - [English specification](docs/en/specification.md)
 - [Portuguese overview](docs/pt-BR/README.md)
 - [CLI command contract — English](docs/en/commands.md)
