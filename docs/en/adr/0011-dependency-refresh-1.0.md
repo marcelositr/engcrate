@@ -1,4 +1,4 @@
-# ADR 0011: dependency refresh for the 1.0 candidate
+# ADR 0011: dependency refresh for the 1.0.0-beta.1 release
 
 - Status: Accepted for the 1.0 candidate
 - Date: 2026-12-26
