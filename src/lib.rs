@@ -2627,6 +2627,42 @@ mod attachment_validation_tests {
     use std::io::Write;
 
     #[test]
+    fn only_empty_gitkeep_files_are_ignored_by_validation() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+        fs::write(attachments.join(".gitkeep"), b"").unwrap();
+        fs::write(attachments.join(".gitkeep-not-empty"), b"").unwrap();
+        fs::write(attachments.join(".gitkeep"), b"credential = FICTITIOUS-SECRET").unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report.errors.iter().any(|error| error.contains(".gitkeep")));
+    }
+
+    #[test]
+    fn managed_content_ignores_only_empty_gitkeep_files() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        fs::create_dir_all(root.join("inbox")).unwrap();
+        fs::write(root.join("inbox/.gitkeep"), b"").unwrap();
+
+        let mut files = Vec::new();
+        let mut report = ValidationReport::default();
+        walk_markdown(root, root, &mut files, &mut report).unwrap();
+        assert!(report.errors.is_empty());
+
+        fs::write(root.join("inbox/.gitkeep"), b"not an empty placeholder").unwrap();
+        let mut files = Vec::new();
+        let mut report = ValidationReport::default();
+        walk_markdown(root, root, &mut files, &mut report).unwrap();
+
+        assert!(report.errors.iter().any(|error| error.contains(".gitkeep")));
+    }
+
+    #[test]
     fn validates_attachment_content_extension_and_per_file_size() {
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path();
