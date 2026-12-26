@@ -91,10 +91,9 @@ This section supersedes the beta dependency versions above for the `audit/final-
 | `time` | 0.3 line | UTC RFC3339 timestamps. |
 | `uuid` | 1.20 line | Stable instance/document identifiers. |
 
-The candidate declares Rust 1.89 as its MSRV. `serde_yaml_ng` and `unsafe-libyaml` are no longer in the dependency tree. The lockfile contains 123 package entries. The owner-run `cargo audit` scan covered 123 dependencies and reported no vulnerabilities or warnings. The full candidate SPDX/license metadata inventory and local cargo-deny policy results are recorded in [1.0 candidate dependency policy and local verification](#10-candidate-dependency-policy-and-local-verification).
+The candidate declares Rust 1.89 as its MSRV. `serde_yaml_ng` and `unsafe-libyaml` are no longer in the dependency tree. The lockfile contains 123 package entries. The owner-run `cargo audit` scan covered 123 dependencies and reported no vulnerabilities or warnings. The full candidate SPDX/license metadata inventory and local cargo-deny policy results are recorded in the section below.
 
 See [ADR 0011](adr/0011-dependency-refresh-1.0.md) for the decision and its scope. The exact candidate dependency set has been built and tested on Linux; Windows/macOS runtime and packaging checks remain deferred under ADR 0008.
-
 
 ## 1.0 candidate dependency policy and local verification
 
