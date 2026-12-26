@@ -968,6 +968,78 @@ fn unmanaged_instance_root_entries_do_not_consume_mcp_scan_budget() {
 }
 
 #[test]
+fn specialized_note_types_are_valid_searchable_and_readable_through_mcp() {
+    let temp = fixture();
+    let root = temp.path();
+    write_note(
+        &root.join("reference/operations.md"),
+        "runbook",
+        "Operations runbook",
+        None,
+        None,
+        "Distinctive recovery playbook marker for the operations team.",
+    );
+    write_note(
+        &root.join("projects/demo/notes/incident-review.md"),
+        "postmortem",
+        "Incident postmortem",
+        Some("demo"),
+        None,
+        "Distinctive incident lessons marker for the demo project.",
+    );
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "validate_instance", json!({})),
+            call(2, "read_note", json!({"path":"reference/operations.md"})),
+            call(
+                3,
+                "read_note",
+                json!({"path":"projects/demo/notes/incident-review.md"}),
+            ),
+            call(
+                4,
+                "search_notes",
+                json!({"query":"recovery playbook marker","types":["runbook"]}),
+            ),
+            call(
+                5,
+                "search_notes",
+                json!({"query":"incident lessons marker","types":["postmortem"]}),
+            ),
+        ],
+    );
+
+    assert!(
+        !tool_is_error(&responses[0]),
+        "validator must accept specialized types in their approved locations: {:?}",
+        responses[0]
+    );
+    assert!(!tool_is_error(&responses[1]), "{:?}", responses[1]);
+    assert_eq!(tool_data(&responses[1])["type"], "runbook");
+    assert_eq!(tool_data(&responses[1])["path"], "reference/operations.md");
+    assert!(!tool_is_error(&responses[2]), "{:?}", responses[2]);
+    assert_eq!(tool_data(&responses[2])["type"], "postmortem");
+    assert_eq!(
+        tool_data(&responses[2])["path"],
+        "projects/demo/notes/incident-review.md"
+    );
+    assert!(!tool_is_error(&responses[3]), "{:?}", responses[3]);
+    assert_eq!(tool_data(&responses[3])["results"][0]["type"], "runbook");
+    assert_eq!(
+        tool_data(&responses[3])["results"][0]["path"],
+        "reference/operations.md"
+    );
+    assert!(!tool_is_error(&responses[4]), "{:?}", responses[4]);
+    assert_eq!(tool_data(&responses[4])["results"][0]["type"], "postmortem");
+    assert_eq!(
+        tool_data(&responses[4])["results"][0]["path"],
+        "projects/demo/notes/incident-review.md"
+    );
+}
+
+#[test]
 fn read_note_path_limit_counts_unicode_characters_like_the_schema() {
     let temp = fixture();
     let path = format!("{}.md", "é".repeat(600));
