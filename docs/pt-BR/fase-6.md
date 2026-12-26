@@ -1,9 +1,9 @@
 # Relatório da Fase 6: importação Markdown e exportação independente
 
 Data: 2026-12-26  
-Branch: `fix/import-recovery-roll-forward` (baseada na candidata revisada `audit/final-code-docs`)  
-Versão do produto: candidata `1.0.0`; a `main` integrada continua em `0.2.0-beta.1`  
-Estado: **APROVADA PARA MERGE; AINDA NÃO INTEGRADA; CI, TAG E RELEASE NÃO AUTORIZADOS**
+Integração: PR #8 na `main`; páginas man integradas pelo PR #9  
+Versão do produto: `1.0.0-beta.1`  
+Estado: **INTEGRADA À MAIN; VERSÃO BETA PREPARADA**
 
 ## Escopo e decisões
 
@@ -11,7 +11,7 @@ A Fase 6 adiciona importação genérica de Markdown e vaults Obsidian, exporta�
 
 O critério de migração foi explicitamente retirado do aceite da Fase 6 e da versão 1.0 com aprovação do dono. Os formatos de instância e documento continuam na versão 1; não existe transição de conteúdo entre uma versão de origem e outra de destino. O índice de busca SQLite é derivado e reconstruível. Uma futura mudança incompatível de formato deverá entregar um projeto real de migração, dry-run, relatório e diff por arquivo, backup recuperável, aplicação atômica, verificação e rollback antes de lançar esse formato. Não existe comando `upgrade` fictício.
 
-As alterações candidatas permanecem isoladas na branch privada `fix/import-recovery-roll-forward`, baseada na candidata revisada `audit/final-code-docs`. Ainda não foram integradas à `main`. O repositório continua privado e a CI do GitHub Actions permanece pausada por decisão explícita do dono.
+As alterações da Fase 6 foram integradas à `main` pelo PR #8. As páginas de manual Unix foram integradas posteriormente pelo PR #9. A CI do GitHub Actions permanece pausada por decisão explícita do dono.
 
 ## Comportamentos entregues
 
@@ -68,7 +68,7 @@ Na linha de base candidata 1.0, antes da branch de auditoria final, o responsáv
 
 ## Correções da auditoria final (2026-12-26)
 
-A candidata isolada atual inclui as seguintes correções à linha de base anteriormente validada. A suíte completa de 195 testes passou após as alterações de recuperação e MCP; a CI não foi executada por decisão explícita:
+A candidata isolada atual inclui as seguintes correções à linha de base anteriormente validada. A suíte completa de 194 testes passou após as alterações de recuperação e MCP; a CI não foi executada por decisão explícita:
 
 - A validação ignora `.gitkeep` somente quando é um placeholder vazio. Placeholders não vazios são rejeitados em conteúdo gerenciado e anexos.
 - A detecção de SVG também rejeita elementos raiz XML que usam prefixo de namespace.
@@ -98,9 +98,9 @@ A Fase 6 não entrega repositório público, publicação no crates.io, ação s
 
 ## Critérios restantes para o release
 
-Este relatório registra a candidata da Fase 6/1.0; não declara o lançamento 1.0 nem encerra a fase. A documentação bilíngue foi revisada em cruzamento e corrigida nesta branch. Restam os seguintes critérios:
+Este relatório registra a implementação da Fase 6 integrada à `main` e sua validação local. A versão do produto é `1.0.0-beta.1`. A CI permanece pausada; nenhum resultado de CI é alegado.
 
 1. O HEAD candidato final `035ec84aa56201b6695e00c0395e6ab8c3e89363` passou em `cargo test --all-targets` (194 aprovados, 0 falhas, 1 ignorado), `cargo build --release --all-targets`, `cargo fmt --all -- --check` e `git diff --check`. `cargo audit` e `cargo deny check` passaram no estado anterior do lockfile; a alteração final apenas restringe a dependência direta `libc` aos alvos Unix e não modifica o lockfile.
-2. A auditoria independente final aprovou a candidata para merge. O merge está autorizado, mas ainda não foi realizado. CI, tags, release e publicação permanecem expressamente não autorizados e exigem decisão separada.
+2. A auditoria independente final aprovou a candidata e as alterações foram integradas à `main` pelo PR #8. As páginas man foram integradas pelo PR #9. A CI permanece pausada.
 
 A implementação de migração não é critério de lançamento.
