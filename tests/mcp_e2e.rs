@@ -856,6 +856,31 @@ fn enforces_fixed_result_caps_for_search_projects_decisions_and_captures() {
 }
 
 #[test]
+fn validate_instance_enforces_one_total_read_budget_for_markdown_and_attachments() {
+    let temp = fixture();
+    let attachment = temp.path().join("attachments/large.txt");
+    fs::create_dir_all(attachment.parent().unwrap()).unwrap();
+    fs::write(
+        &attachment,
+        vec![b'x'; engcrate::knowledge::MAX_SCAN_BYTES as usize + 1],
+    )
+    .unwrap();
+
+    let responses = run_mcp(
+        temp.path(),
+        &[call(1, "validate_instance", json!({}))],
+    );
+    assert!(tool_is_error(&responses[0]));
+    assert!(
+        tool_data(&responses[0])["error"]
+            .as_str()
+            .unwrap()
+            .contains("total read limit"),
+        "validation must stop before reading attachments beyond the shared byte budget"
+    );
+}
+
+#[test]
 fn bounds_recursive_markdown_and_attachment_scans() {
     let markdown = fixture();
     for index in 0..=4096 {
