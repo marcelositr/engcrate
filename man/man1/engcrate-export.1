@@ -1,0 +1,49 @@
+.TH ENGCRATE-EXPORT 1 "December 2026" "Engcrate 1.0.0" "User Commands"
+.SH NAME
+engcrate-export \- export an Engcrate instance as independent Markdown and attachments
+.SH SYNOPSIS
+.B engcrate export
+.I DESTINATION
+.RI [ \-\-apply ]
+.RI [ \-\-json ]
+.SH DESCRIPTION
+.B engcrate export
+plans an independent copy of the selected instance as Markdown files and attachments. The exported tree can be read without Engcrate. The source instance is not modified.
+.PP
+The command is a dry-run by default. It reports the files and bytes that would be exported but does not create the destination.
+.SH OPTIONS
+.TP
+.B DESTINATION
+Path where the exported tree will be published. Its parent directory must already exist. The destination itself must be absent or an existing empty directory.
+.TP
+.B \-\-apply
+Publish the planned export. A non-empty destination is refused; an earlier export is never overwritten.
+.TP
+.B \-\-json
+Print the export report as JSON.
+.SH SAFETY
+Export does not follow symbolic links and refuses unsafe source entries. Traversal is bounded to 4,096 filesystem entries and 32 directory levels. Exceeding either limit aborts planning.
+.PP
+Regular attachment files already stored in the instance are preserved byte for byte, including files that validation may flag. Export is not a content migration or a validation repair operation.
+.PP
+If an import-recovery journal is pending, export is blocked rather than publishing a partially imported tree.
+.SH EXAMPLES
+Preview an export:
+.nf
+engcrate export "$HOME/Knowledge-backup"
+.fi
+.PP
+Publish the export after reviewing the plan:
+.nf
+engcrate export "$HOME/Knowledge-backup" --apply
+.fi
+.SH EXIT STATUS
+.TP
+.B 0
+The plan or export completed successfully.
+.TP
+.B 2
+The command failed. A diagnostic is written to standard error.
+.SH SEE ALSO
+.BR engcrate (1),
+.BR engcrate-import (1)
