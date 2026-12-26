@@ -32,7 +32,10 @@ pub(crate) fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     let prefix = text.trim_start().to_ascii_lowercase();
     if prefix.starts_with("<svg")
         || (prefix.starts_with("<?xml")
-            && prefix.find("<svg").map(|index| index < 1024).unwrap_or(false))
+            && prefix
+                .find("<svg")
+                .map(|index| index < 1024)
+                .unwrap_or(false))
     {
         return None;
     }
