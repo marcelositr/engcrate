@@ -3,10 +3,7 @@ pub(crate) const WARN_ATTACHMENT_TOTAL_BYTES: u64 = 100 * 1024 * 1024;
 
 /// Detect SVG documents after the optional XML prolog and comments.
 fn is_svg_document(text: &str) -> bool {
-    let mut rest = text
-        .strip_prefix('\u{feff}')
-        .unwrap_or(text)
-        .trim_start();
+    let mut rest = text.strip_prefix('\u{feff}').unwrap_or(text).trim_start();
 
     loop {
         if rest.starts_with("<!--") {
@@ -57,9 +54,7 @@ fn is_svg_document(text: &str) -> bool {
         return false;
     };
     let name = after_opening_bracket
-        .split(|character: char| {
-            character.is_ascii_whitespace() || matches!(character, '/' | '>')
-        })
+        .split(|character: char| character.is_ascii_whitespace() || matches!(character, '/' | '>'))
         .next()
         .unwrap_or("");
     name.eq_ignore_ascii_case("svg")
@@ -130,7 +125,12 @@ mod tests {
         assert!(sniff(b"<!-- exported by a tool -->\n<svg/>").is_none());
         assert!(sniff(b"<?xml version='1.0'?>\n<!-- comment -->\n<svg/>").is_none());
         assert!(sniff(b"<!DOCTYPE svg [<!ENTITY x 'y'>]>\n<svg/>").is_none());
-        assert_eq!(sniff(b"<!-- ordinary text comment -->\nplain text").unwrap().1, "txt");
+        assert_eq!(
+            sniff(b"<!-- ordinary text comment -->\nplain text")
+                .unwrap()
+                .1,
+            "txt"
+        );
         assert!(sniff(b"a\0b").is_none());
     }
 }
