@@ -1,7 +1,7 @@
 # Phase 6 report: Markdown import and independent export
 
 Date: 2026-12-26  
-Branch: `audit/final-code-docs` (based on `phase-6-1.0` commit `4ceb290`)  
+Branch: `fix/import-recovery-roll-forward` (based on the reviewed `audit/final-code-docs` candidate)  
 Product version: `1.0.0` candidate; integrated `main` remains `0.2.0-beta.1`  
 Status: **FINAL CODE AUDIT IN PROGRESS; LATEST IMPORT RECOVERY TESTS PASS; RELEASE ACCEPTANCE PENDING**
 
@@ -11,7 +11,7 @@ Phase 6 adds generic Markdown and Obsidian-vault import, independent Markdown-an
 
 The migration criterion was explicitly removed from Phase 6 and 1.0 acceptance with the owner's approval. Instance and document formats remain at version 1; no newer source-to-target content transition exists. The SQLite search index is derived and rebuildable. A future incompatible format change must deliver a real migration design, dry-run, per-file report and diff, recoverable backup, atomic application, verification, and rollback before that format is released. No placeholder `upgrade` command is provided.
 
-The candidate changes are isolated on the private `audit/final-code-docs` branch, based on `phase-6-1.0` commit `4ceb290`. They have not been integrated into `main`. The repository remains private, and GitHub Actions CI remains paused by explicit owner decision.
+The candidate changes remain isolated on the private `fix/import-recovery-roll-forward` branch, based on the reviewed `audit/final-code-docs` candidate. They have not been integrated into `main`. The repository remains private, and GitHub Actions CI remains paused by explicit owner decision.
 
 ## Delivered behavior
 
@@ -68,7 +68,7 @@ On the 1.0 candidate baseline before the final-audit branch, the owner completed
 
 ## Final audit changes (2026-12-26)
 
-The isolated final-audit candidate adds nine regression tests, including the later import-recovery regression, and the following corrections to the previously validated baseline. The full suite and targeted post-fix results are recorded above; CI was intentionally not run:
+The current isolated candidate adds nine regression tests, including the import-recovery regression, and the following corrections to the previously validated baseline. The full suite and targeted post-fix results are recorded above; CI was intentionally not run:
 
 - Validation ignores `.gitkeep` only when it is an empty placeholder. Non-empty placeholders are rejected in managed content and attachments.
 - SVG detection also rejects XML root elements using a namespace prefix.
