@@ -2375,17 +2375,17 @@ mod attachment_validation_tests {
         fs::create_dir_all(&attachments).unwrap();
         fs::write(
             attachments.join("credentials.txt"),
-            "service: example\\napi_key = FICTITIOUS-SECRET-VALUE\\npassword: FICTITIOUS-PASSWORD\\n",
+            "service: example\napi_key = FICTITIOUS-SECRET-VALUE\npassword: FICTITIOUS-PASSWORD\n",
         )
         .unwrap();
         fs::write(
             attachments.join("private-key.txt"),
-            "-----BEGIN PRIVATE KEY-----\\nFICTITIOUS-PRIVATE-KEY-MATERIAL\\n-----END PRIVATE KEY-----\\n",
+            "-----BEGIN PRIVATE KEY-----\nFICTITIOUS-PRIVATE-KEY-MATERIAL\n-----END PRIVATE KEY-----\n",
         )
         .unwrap();
         fs::write(
             attachments.join("ordinary.txt"),
-            "ordinary project notes without credentials\\n",
+            "ordinary project notes without credentials\n",
         )
         .unwrap();
 
@@ -2404,7 +2404,7 @@ mod attachment_validation_tests {
             warning.contains("private-key.txt:1")
                 && warning.contains("private-key material")
         }));
-        let warnings = report.warnings.join("\\n");
+        let warnings = report.warnings.join("\n");
         for secret in [
             "FICTITIOUS-SECRET-VALUE",
             "FICTITIOUS-PASSWORD",
