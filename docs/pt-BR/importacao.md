@@ -1,6 +1,6 @@
 # Desenho da importação
 
-Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas em `phase-6-1.0`; este documento especifica o contrato de importação. A auditoria final e os testes hostis da Fase 6 continuam em andamento. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
+Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas em `phase-6-1.0`; a suíte de testes hostis Linux foi executada e suas evidências estão registradas no [relatório candidato da Fase 6](fase-6.md). A revisão final de consistência documental bilíngue e o aceite do release continuam em andamento. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
 
 ## Mapeamento de destinos aprovado
 
