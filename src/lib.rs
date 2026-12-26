@@ -371,11 +371,11 @@ pub(crate) fn create_dir_all_durable(path: &Path) -> Result<(), String> {
     let mut missing = Vec::new();
     let mut current = path;
     loop {
-        match fs::symlink_metadata(current) {
+        match fs::metadata(current) {
             Ok(metadata) => {
-                if !metadata.is_dir() || metadata.file_type().is_symlink() {
+                if !metadata.is_dir() {
                     return Err(format!(
-                        "{}: directory path must contain only real directories",
+                        "{}: directory path component is not a directory",
                         current.display()
                     ));
                 }
@@ -2370,6 +2370,14 @@ mod tests {
         let source = root.join("inbox/note.md");
         let error = safe_relative_target(&root, &source, "../../outside.md").unwrap_err();
         assert!(error.contains("escapes the instance root"));
+    }
+
+    #[test]
+    fn atomic_write_durably_creates_nested_parent_directories() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("one/two/note.md");
+        atomic_write(&path, b"durable", false).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"durable");
     }
 
     #[test]
