@@ -586,3 +586,59 @@ fn import_recover_cli_reports_roll_forward_installation() {
     );
     assert!(!stage.exists());
 }
+
+#[test]
+fn pending_import_recovery_blocks_writes_and_is_reported_by_diagnostics() {
+    let (_t, root, _source, config) = setup();
+    let stage_relative = Path::new(".engcrate/tmp/import-pending-visibility");
+    let stage = root.join(stage_relative);
+    fs::create_dir_all(&stage).unwrap();
+    fs::write(stage.join("journal.json"), b"pending journal").unwrap();
+
+    let export_destination = root.parent().unwrap().join("blocked-export");
+    let export = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["export", export_destination.to_str().unwrap()],
+    );
+    assert!(!export.status.success());
+    assert!(String::from_utf8_lossy(&export.stderr).contains("export blocked"));
+
+    let capture = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["capture", "must not be written"],
+    );
+    assert!(!capture.status.success());
+    assert!(String::from_utf8_lossy(&capture.stderr).contains("capture blocked"));
+    assert!(!root.join("inbox").read_dir().unwrap().any(|entry| {
+        entry.unwrap().file_name().to_string_lossy().contains("must-not-be-written")
+    }));
+
+    let validation = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["validate", "--json"],
+    );
+    assert!(!validation.status.success());
+    assert!(
+        String::from_utf8_lossy(&validation.stdout).contains("validation blocked"),
+        "{}",
+        String::from_utf8_lossy(&validation.stdout)
+    );
+
+    let doctor = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["doctor", "--json"],
+    );
+    assert!(
+        String::from_utf8_lossy(&doctor.stdout).contains("pending import recovery journal"),
+        "{}",
+        String::from_utf8_lossy(&doctor.stdout)
+    );
+}
