@@ -555,7 +555,10 @@ fn copy_source_file_without_following_symlinks(
 
 fn sync_directory_tree(directory: &Path) -> Result<(), String> {
     let metadata = fs::symlink_metadata(directory).map_err(|error| {
-        format!("{}: cannot inspect staged directory: {error}", directory.display())
+        format!(
+            "{}: cannot inspect staged directory: {error}",
+            directory.display()
+        )
     })?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return Err(format!(
@@ -564,26 +567,47 @@ fn sync_directory_tree(directory: &Path) -> Result<(), String> {
         ));
     }
 
-    for entry in fs::read_dir(directory)
-        .map_err(|error| format!("{}: cannot list staged directory: {error}", directory.display()))?
-    {
+    for entry in fs::read_dir(directory).map_err(|error| {
+        format!(
+            "{}: cannot list staged directory: {error}",
+            directory.display()
+        )
+    })? {
         let entry = entry.map_err(|error| {
-            format!("{}: cannot inspect staged directory entry: {error}", directory.display())
+            format!(
+                "{}: cannot inspect staged directory entry: {error}",
+                directory.display()
+            )
         })?;
         let path = entry.path();
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("{}: cannot inspect staged entry: {error}", path.display()))?;
+        let metadata = fs::symlink_metadata(&path).map_err(|error| {
+            format!(
+                "{}: cannot inspect staged entry: {error}",
+                path.display()
+            )
+        })?;
         if metadata.file_type().is_symlink() {
-            return Err(format!("{}: staged export unexpectedly contains a symlink", path.display()));
+            return Err(format!(
+                "{}: staged export unexpectedly contains a symlink",
+                path.display()
+            ));
         }
         if metadata.is_dir() {
             sync_directory_tree(&path)?;
         } else if metadata.is_file() {
             fs::File::open(&path)
                 .and_then(|file| file.sync_all())
-                .map_err(|error| format!("{}: cannot sync staged export file: {error}", path.display()))?;
+                .map_err(|error| {
+                    format!(
+                        "{}: cannot sync staged export file: {error}",
+                        path.display()
+                    )
+                })?;
         } else {
-            return Err(format!("{}: staged export contains a special filesystem entry", path.display()));
+            return Err(format!(
+                "{}: staged export contains a special filesystem entry",
+                path.display()
+            ));
         }
     }
     crate::sync_directory(directory)
