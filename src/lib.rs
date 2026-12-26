@@ -367,6 +367,19 @@ pub fn new_document(
     render_document(&metadata, body)
 }
 
+#[cfg(unix)]
+pub(crate) fn sync_directory(path: &Path) -> Result<(), String> {
+    File::open(path)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|error| format!("{}: cannot sync directory: {error}", path.display()))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn sync_directory(_path: &Path) -> Result<(), String> {
+    // Directory syncing is not portable through the standard library.
+    Ok(())
+}
+
 pub fn atomic_write(path: &Path, contents: &[u8], overwrite: bool) -> Result<(), String> {
     let parent = path
         .parent()
@@ -396,6 +409,12 @@ pub fn atomic_write(path: &Path, contents: &[u8], overwrite: bool) -> Result<(),
             )
         })?;
     }
+    sync_directory(parent).map_err(|error| {
+        format!(
+            "{}: file was published but its parent directory could not be synced: {error}",
+            path.display()
+        )
+    })?;
     Ok(())
 }
 
@@ -719,6 +738,7 @@ fn create_registry_backup_at(
     temporary
         .persist_noclobber(backup_path)
         .map_err(|error| error.error)?;
+    File::open(parent)?.sync_all()?;
     Ok(())
 }
 
