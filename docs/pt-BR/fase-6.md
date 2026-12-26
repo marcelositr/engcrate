@@ -81,8 +81,8 @@ A Fase 6 não entrega repositório público, publicação no crates.io, ação s
 
 Este relatório registra a candidata da Fase 6; não declara o lançamento 1.0 nem encerra a fase. A revisão final de consistência documental bilíngue dos documentos centrais da Fase 6 foi concluída, e os links internos revisados resolvem corretamente. Restam os seguintes critérios:
 
-1. Atualizar de forma coerente os metadados da versão do produto e o lockfile para a candidata 1.0 aprovada, sem alterar desnecessariamente as versões dos formatos de conteúdo ou do índice.
-2. Reexecutar as verificações locais de formatação, testes e diff do dono após qualquer alteração que não seja exclusivamente documental; não declarar resultados que não foram executados.
+1. Os metadados da versão do pacote em `Cargo.toml` e a entrada do pacote raiz em `Cargo.lock` agora estão em `1.0.0`; as versões dos formatos de conteúdo e do índice permanecem inalteradas.
+2. Reexecutar as verificações locais de formatação, testes e diff após a mudança de versão; não declarar resultados que não foram executados.
 3. Obter o aceite explícito do dono antes de integrar a branch à `main` ou executar qualquer ação de release/publicação.
 
 A implementação de migração não é critério de lançamento.
