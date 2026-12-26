@@ -91,10 +91,9 @@ Esta seção substitui as versões do beta acima para a branch candidata 1.0 `au
 | `time` | linha 0.3 | Timestamps UTC RFC3339. |
 | `uuid` | 1.20 | Identificadores estáveis de instâncias/documentos. |
 
-A candidata declara Rust 1.89 como MSRV. `serde_yaml_ng` e `unsafe-libyaml` não fazem mais parte da árvore de dependências. O lockfile contém 123 entradas de pacotes. A execução de `cargo audit` feita pelo responsável examinou 123 dependências e não reportou vulnerabilidades nem avisos. O inventário completo de metadados SPDX/licenças da candidata e os resultados da política local cargo-deny estão registrados em [Política de dependências da candidata 1.0 e verificação local](#politica-de-dependencias-da-candidata-10-e-verificacao-local).
+A candidata declara Rust 1.89 como MSRV. `serde_yaml_ng` e `unsafe-libyaml` não fazem mais parte da árvore de dependências. O lockfile contém 123 entradas de pacotes. A execução de `cargo audit` feita pelo responsável examinou 123 dependências e não reportou vulnerabilidades nem avisos. O inventário completo de metadados SPDX/licenças da candidata e os resultados da política local cargo-deny estão registrados na seção abaixo.
 
 Consulte a [ADR 0011](adr/0011-atualizacao-dependencias-1.0.md) para a decisão e seu escopo. O conjunto exato de dependências candidato foi compilado e testado no Linux; as verificações de runtime e empacotamento em Windows/macOS continuam adiadas conforme a ADR 0008.
-
 
 ## Política de dependências da candidata 1.0 e verificação local
 
