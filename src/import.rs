@@ -2803,10 +2803,7 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-external".into(),
-            writes: vec![JournalWrite {
-                destination: "reference/user.md".into(),
-                staged: "payload".into(),
-            }],
+            writes: vec![JournalWrite::new("reference/user.md", "payload", b"transaction bytes")],
             installed: vec!["reference/user.md".into()],
         };
         let journal_path = stage.join("journal.json");
@@ -2850,10 +2847,7 @@ mod tests {
         let journal = Journal {
             version: 2,
             stage_dir: ".engcrate/tmp/import-symlink".into(),
-            writes: vec![JournalWrite {
-                destination: "reference/user.md".into(),
-                staged: "payload".into(),
-            }],
+            writes: vec![JournalWrite::new("reference/user.md", "payload", b"transaction bytes")],
             installed: vec!["reference/user.md".into()],
         };
         let journal_path = stage.join("journal.json");
