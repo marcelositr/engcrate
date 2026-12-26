@@ -15,17 +15,9 @@ First beta release of the integrated Phase 6 product.
 - Linux validation: 194 tests passed, 0 failed, 1 ignored; Release build passed; dependency audit passed.
 - Linux is the only platform validated for this beta. Windows and macOS runtime validation remain deferred.
 
-## [1.0.0] — Phase 6 release candidate (historical heading; superseded by beta.1)
+## [1.0.0] — Superseded unreleased candidate
 
-- Markdown and Obsidian vault import with dry-run planning, explicit apply, conservative recovery, collision protection and attachment handling.
-- Independent Markdown-and-attachment export with dry-run planning, explicit publication and no-overwrite destination rules.
-- Fail-closed native content creation when managed documents use an unknown or unsupported schema version.
-- Expanded compatibility documentation separating product, instance, document, registry and index versions.
-- Bounded import and export filesystem traversal; iterative managed-content validation; hardened source-file opening and change detection.
-- Attachment validation now rejects non-empty `.gitkeep` placeholders and namespaced SVG roots; only empty `.gitkeep` files are ignored.
-- Portable registry file locking and additional file/directory synchronization for publication on Unix.
-- The `phase-6-1.0` baseline at commit `4ceb290` passed the owner-run Linux suite: 181 passed, 0 failed, 1 ignored. Additional code fixes from the final audit are isolated in `audit/final-code-docs` and await local revalidation. Baseline evidence and residual limitations are recorded in the [Phase 6 candidate report](docs/en/phase-6-report.md).
-- The bilingual candidate documentation has been reviewed and corrected; the final audit branch still requires owner-run local revalidation and explicit release acceptance. No upgrade/migration command is provided because no newer content format has been defined.
+The Phase 6 implementation originally carried a `1.0.0` candidate version. It was not released under that version. The integrated product is released as the beta pre-release `1.0.0-beta.1` above. The Phase 6 scope and validation history are documented in the [Phase 6 report](docs/en/phase-6-report.md).
 
 ## [0.2.0-beta.1] - 2026-12-25
 
