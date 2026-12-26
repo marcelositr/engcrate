@@ -3,7 +3,7 @@
 Date: 2026-12-26  
 Branch: `fix/import-recovery-roll-forward` (based on the reviewed `audit/final-code-docs` candidate)  
 Product version: `1.0.0` candidate; integrated `main` remains `0.2.0-beta.1`  
-Status: **FINAL CODE AUDIT IN PROGRESS; FULL LOCAL SUITE PASSES; RELEASE ACCEPTANCE PENDING**
+Status: **APPROVED FOR MERGE; NOT YET MERGED; NO CI, TAG OR RELEASE AUTHORIZED**
 
 ## Scope and decisions
 
@@ -60,7 +60,7 @@ The owner ran the full local validation suite on Linux at baseline commit `4ceb2
 | `cargo fmt --all -- --check` | Passed |
 | `git diff --check` | Passed |
 
-This 181-test result is historical baseline evidence for commit `4ceb290`. After the recovery and MCP pending-journal protections were applied, the owner ran `cargo test --all-targets` on the current `fix/import-recovery-roll-forward` branch: 195 passed, 0 failed and 1 ignored. Breakdown: 108 unit tests, 33 CLI E2E, 4 golden, 25 import E2E, 22 MCP E2E, 2 search E2E and 1 write-confinement E2E. The focused recovery/MCP regression tests also passed. `cargo fmt --all -- --check` and `git diff --check` passed. No CI result is claimed.
+This 181-test result is historical baseline evidence for commit `4ceb290`. After the recovery and MCP pending-journal protections were applied, the owner ran `cargo test --all-targets` on the final candidate HEAD `035ec84aa56201b6695e00c0395e6ab8c3e89363`: 194 passed, 0 failed and 1 ignored. Breakdown: 108 unit tests, 33 CLI E2E, 4 golden, 25 import E2E, 22 MCP E2E, 2 search E2E and 1 write-confinement E2E. The focused recovery/MCP regression tests also passed. `cargo fmt --all -- --check` and `git diff --check` passed. No CI result is claimed.
 
 ## External MCP Inspector baseline
 
@@ -68,7 +68,7 @@ On the 1.0 candidate baseline before the final-audit branch, the owner completed
 
 ## Final audit changes (2026-12-26)
 
-The current isolated candidate includes the following corrections to the previously validated baseline. The full 195-test suite passed after the recovery and MCP changes; CI was intentionally not run:
+The current isolated candidate includes the following corrections to the previously validated baseline. The full 194-test suite passed after the recovery and MCP changes; CI was intentionally not run:
 
 - Validation ignores `.gitkeep` only when it is an empty placeholder. Non-empty placeholders are rejected in managed content and attachments.
 - SVG detection also rejects XML root elements using a namespace prefix.
@@ -79,7 +79,7 @@ The current isolated candidate includes the following corrections to the previou
 - Registry updates use Rust 1.89 standard-library `File::lock`, replacing the prior Unix-only lock implementation. This provides the standard library's Unix and Windows lock backends. The concurrent-registration E2E test is no longer Unix-gated and can run on all platforms; Windows/macOS runtime validation has still not been performed.
 - Export syncs copied file contents and the staged directory tree before publication, then syncs the destination parent on Unix. Instance and project publication sync their staged directories and parent on Unix. Directory syncing is explicitly a no-op on non-Unix targets, so no power-loss durability guarantee is claimed there.
 
-Owner-run checks also confirmed: the full current `cargo test --all-targets` suite passed with 195 passed, 0 failed and 1 ignored; formatting and diff checks passed. The dependency audit was rerun against the current lockfile after the recovery and MCP pending-journal changes. `cargo audit` loaded an advisory database containing 1,691 advisories and scanned 130 crate dependencies without reporting an advisory. `cargo deny check` passed all four checks (`advisories`, `bans`, `licenses` and `sources`). It reported five duplicate-package warnings, all transitive: `getrandom` 0.3.4/0.4.4, `r-efi` 5.3.0/7.2.0, `syn` 2.0.119/3.0.10, `windows-link` 0.2.1/0.101.0 and `windows-sys` 0.61.2/0.101.0. The `--target all` dependency tree traces `r-efi` 5.3.0 through `getrandom` 0.3.4 to `jsonschema`; `r-efi` 7.2.0 is reached through `getrandom` 0.4.4 from `ahash`, `tempfile` and `uuid`. Neither `r-efi` version appeared in the separately queried Linux or `x86_64-unknown-uefi` target trees. These are target-conditional transitive dependencies; no forced unification or deny exception was added. The license check passed with the existing allowlist and the `borrow-or-share` MIT-0 exception. The release build, isolated 1.0.0 installation, Markdown link scan (100 files/134 links/0 problems), and MCP Inspector checks predate the latest recovery and MCP pending-journal changes and have not been repeated on the current HEAD. The MCP Inspector was also not rerun after those changes. No CI result is claimed.
+Owner-run checks also confirmed: the full current `cargo test --all-targets` suite passed with 194 passed, 0 failed and 1 ignored; formatting and diff checks passed. The dependency audit was rerun against the current lockfile after the recovery and MCP pending-journal changes. `cargo audit` loaded an advisory database containing 1,691 advisories and scanned 130 crate dependencies without reporting an advisory. `cargo deny check` passed all four checks (`advisories`, `bans`, `licenses` and `sources`). It reported five duplicate-package warnings, all transitive: `getrandom` 0.3.4/0.4.4, `r-efi` 5.3.0/7.2.0, `syn` 2.0.119/3.0.10, `windows-link` 0.2.1/0.101.0 and `windows-sys` 0.61.2/0.101.0. The `--target all` dependency tree traces `r-efi` 5.3.0 through `getrandom` 0.3.4 to `jsonschema`; `r-efi` 7.2.0 is reached through `getrandom` 0.4.4 from `ahash`, `tempfile` and `uuid`. Neither `r-efi` version appeared in the separately queried Linux or `x86_64-unknown-uefi` target trees. These are target-conditional transitive dependencies; no forced unification or deny exception was added. The license check passed with the existing allowlist and the `borrow-or-share` MIT-0 exception. `cargo build --release --all-targets` passed on final candidate HEAD `035ec84aa56201b6695e00c0395e6ab8c3e89363`. The isolated 1.0.0 installation, Markdown link scan (100 files/134 links/0 problems), and MCP Inspector checks predate the latest recovery and MCP pending-journal changes and have not been repeated on the current HEAD. The MCP Inspector was also not rerun after those changes. No CI result is claimed.
 
 
 ## Security properties and residual limitations
@@ -101,7 +101,7 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 This report records the Phase 6 / 1.0 candidate; it does not declare a 1.0 release or close the phase. The bilingual documentation has been cross-reviewed and corrected on this branch. Remaining gates are:
 
-1. The current recovery and MCP pending-journal changes have passed the complete local suite: 195 passed, 0 failed and 1 ignored. The release build has not yet been rerun against the current HEAD. Dependency checks (`cargo audit` and `cargo deny check`) were rerun against the current lockfile and passed as documented above.
-2. Obtain the owner's explicit acceptance before integrating the candidate into `main` or taking any release/publication action. No merge, release or publication is implied by this report.
+1. Final candidate HEAD `035ec84aa56201b6695e00c0395e6ab8c3e89363` passed `cargo test --all-targets` (194 passed, 0 failed, 1 ignored), `cargo build --release --all-targets`, `cargo fmt --all -- --check`, and `git diff --check`. `cargo audit` and `cargo deny check` passed on the preceding lockfile state; the final change only scopes the direct `libc` dependency to Unix targets and does not change the lockfile.
+2. The independent final audit approved the candidate for merge. Merge is authorized, but has not yet been performed. CI, tags, release and publication remain explicitly unauthorized and require a separate decision.
 
 No migration implementation is a release gate.
