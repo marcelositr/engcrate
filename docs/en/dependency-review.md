@@ -91,6 +91,34 @@ This section supersedes the beta dependency versions above for the `audit/final-
 | `time` | 0.3 line | UTC RFC3339 timestamps. |
 | `uuid` | 1.20 line | Stable instance/document identifiers. |
 
-The candidate declares Rust 1.89 as its MSRV. `serde_yaml_ng` and `unsafe-libyaml` are no longer in the dependency tree. The lockfile contains 123 package entries. The owner-run `cargo audit` scan covered 123 dependencies and reported no vulnerabilities or warnings. This is a vulnerability scan, not a substitute for regenerating the full SPDX/license inventory for the candidate lockfile.
+The candidate declares Rust 1.89 as its MSRV. `serde_yaml_ng` and `unsafe-libyaml` are no longer in the dependency tree. The lockfile contains 123 package entries. The owner-run `cargo audit` scan covered 123 dependencies and reported no vulnerabilities or warnings. The full candidate SPDX/license metadata inventory and local cargo-deny policy results are recorded in [1.0 candidate dependency policy and local verification](#10-candidate-dependency-policy-and-local-verification).
 
 See [ADR 0011](adr/0011-dependency-refresh-1.0.md) for the decision and its scope. The exact candidate dependency set has been built and tested on Linux; Windows/macOS runtime and packaging checks remain deferred under ADR 0008.
+
+
+## 1.0 candidate dependency policy and local verification
+
+The 1.0 candidate now has a repository-level `deny.toml` policy, checked locally with cargo-deny 0.22.3. The policy includes development dependencies and uses an explicit license allowlist:
+
+- MIT
+- Apache-2.0
+- Apache-2.0 WITH LLVM-exception
+- BSD-2-Clause
+- BSD-3-Clause
+- Unicode-3.0
+- Zlib
+- Unlicense
+
+The only candidate-specific license exception is `borrow-or-share 0.2.4`, which declares MIT-0. MIT-0 is not globally allowed. The upstream package's license notice also offers a public-domain dedication/CC0 fallback and independent MIT/Apache-2.0 dual licensing; the exception is limited to the package and version resolved by this lockfile.
+
+Cargo metadata for the candidate lockfile reports 123 package entries: the workspace package plus 122 external packages. All 122 external packages declare license metadata; none are missing the `license` field. This metadata inventory is separate from legal review of the actual license texts and redistribution notices.
+
+Local verification on the candidate branch:
+
+- `cargo deny check licenses`: passed.
+- `cargo deny check`: advisories, bans, licenses and sources all passed.
+- `cargo audit`: exit status 0; no advisory findings were reported.
+
+The full cargo-deny check reports five duplicate-package warnings: `getrandom` (0.3.4/0.4.4), `r-efi` (5.3.0/7.2.0), `syn` (2.0.119/3.0.10), `windows-link` (0.2.1/0.101.0), and `windows-sys` (0.61.2/0.101.0). They are transitive, arise from distinct dependency paths and version requirements, and are retained as visible warnings rather than suppressed or forcibly unified. The checks do not report these duplicates as bans or vulnerabilities.
+
+These are owner-run local results; CI was intentionally not run for this audit. The outstanding `r-efi` upstream license-text/notice packaging review remains required before any non-Linux binary distribution. This document records dependency metadata and tool results, not a legal opinion.
