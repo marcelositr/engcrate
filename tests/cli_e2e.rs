@@ -382,6 +382,72 @@ fn instance_register_rejects_blank_labels_and_extra_arguments() {
     assert_eq!(std::fs::read(&registry_path).unwrap(), original_registry);
 }
 
+#[cfg(unix)]
+#[test]
+fn concurrent_instance_registrations_preserve_every_entry() {
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+
+    let temp = tempdir().unwrap();
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate"));
+    let shared_config = temp.path().join("shared-config");
+    let mut vaults = Vec::new();
+
+    for index in 0..8 {
+        let vault = temp.path().join(format!("vault-{index}"));
+        let isolated_config = temp.path().join(format!("isolated-config-{index}"));
+        let init = run(
+            &bin,
+            temp.path(),
+            &isolated_config,
+            &["init", vault.to_str().unwrap()],
+        );
+        assert!(
+            init.status.success(),
+            "{}",
+            String::from_utf8_lossy(&init.stderr)
+        );
+        vaults.push(vault);
+    }
+
+    let barrier = Arc::new(Barrier::new(vaults.len()));
+    thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for vault in &vaults {
+            let barrier = Arc::clone(&barrier);
+            let bin = bin.clone();
+            let config = shared_config.clone();
+            let path = vault.clone();
+            handles.push(scope.spawn(move || {
+                barrier.wait();
+                run(
+                    &bin,
+                    path.parent().unwrap(),
+                    &config,
+                    &["instance", "register", path.to_str().unwrap()],
+                )
+            }));
+        }
+        for handle in handles {
+            let output = handle.join().expect("registration thread should not panic");
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+    });
+
+    let listed = run(&bin, temp.path(), &shared_config, &["instance", "list", "--json"]);
+    assert!(
+        listed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&listed.stderr)
+    );
+    let registry: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
+    assert_eq!(registry["instances"].as_array().unwrap().len(), vaults.len());
+}
+
 #[test]
 fn cli_rejects_ignored_extra_arguments_before_side_effects() {
     let temp = tempdir().unwrap();
