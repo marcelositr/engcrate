@@ -1623,10 +1623,7 @@ fn walk_markdown_inner(
     let mut pending = vec![(dir.to_path_buf(), depth)];
     while let Some((current_dir, current_depth)) = pending.pop() {
         let entries = fs::read_dir(&current_dir).map_err(|error| {
-            format!(
-                "{}: cannot list directory: {error}",
-                current_dir.display()
-            )
+            format!("{}: cannot list directory: {error}", current_dir.display())
         })?;
         for entry in entries {
             let entry = entry.map_err(|error| {
@@ -1645,9 +1642,9 @@ fn walk_markdown_inner(
                     continue;
                 }
             }
-            let file_type = entry.file_type().map_err(|error| {
-                format!("{}: cannot inspect entry: {error}", path.display())
-            })?;
+            let file_type = entry
+                .file_type()
+                .map_err(|error| format!("{}: cannot inspect entry: {error}", path.display()))?;
             if let Some(current) = budget.as_deref_mut() {
                 let entry_depth = if file_type.is_dir() {
                     current_depth + 1
@@ -1674,7 +1671,10 @@ fn walk_markdown_inner(
                 continue;
             }
             if file_type.is_dir() {
-                let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+                let name = path
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("");
                 if current_dir == root
                     && !matches!(name, "inbox" | "projects" | "reference" | "archive")
                 {
