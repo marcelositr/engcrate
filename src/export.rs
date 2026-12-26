@@ -51,6 +51,7 @@ pub fn plan_export(source: &Path, destination: &Path) -> Result<ExportReport, St
         ));
     }
     crate::load_marker(&root)?;
+    crate::import::ensure_no_pending_import(&root, "export")?;
 
     let destination = resolve_destination(destination)?;
     if destination.starts_with(&root) || root.starts_with(&destination) {
