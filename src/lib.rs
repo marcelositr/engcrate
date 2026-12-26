@@ -671,26 +671,12 @@ pub fn load_registry() -> Result<Registry, String> {
     parse_registry_bytes(&bytes, &path)
 }
 
-#[cfg(unix)]
 struct RegistryLock {
+    // The OS releases the advisory lock when this file handle is dropped.
     file: File,
 }
 
-#[cfg(unix)]
-impl Drop for RegistryLock {
-    fn drop(&mut self) {
-        use std::os::fd::AsRawFd;
-        unsafe {
-            libc::flock(self.file.as_raw_fd(), libc::LOCK_UN);
-        }
-    }
-}
-
-#[cfg(unix)]
 fn lock_registry() -> Result<RegistryLock, String> {
-    use std::os::fd::AsRawFd;
-    use std::os::unix::fs::OpenOptionsExt;
-
     let registry = registry_path()?;
     let parent = registry.parent().ok_or_else(|| {
         format!(
@@ -710,19 +696,21 @@ fn lock_registry() -> Result<RegistryLock, String> {
         .unwrap_or("instances.json");
     let lock_parent = parent.parent().unwrap_or(parent);
     let lock_path = lock_parent.join(format!(".{filename}.lock"));
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(&lock_path)
-        .map_err(|error| {
-            format!(
-                "{}: cannot open registry lock: {error}",
-                lock_path.display()
-            )
-        })?;
+    let mut options = OpenOptions::new();
+    options.read(true).write(true).create(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    let file = options.open(&lock_path).map_err(|error| {
+        format!(
+            "{}: cannot open registry lock: {error}",
+            lock_path.display()
+        )
+    })?;
     if !file
         .metadata()
         .map_err(|error| {
@@ -738,19 +726,13 @@ fn lock_registry() -> Result<RegistryLock, String> {
             lock_path.display()
         ));
     }
-    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } != 0 {
-        return Err(format!(
-            "{}: cannot acquire registry lock: {}",
-            lock_path.display(),
-            std::io::Error::last_os_error()
-        ));
-    }
+    file.lock().map_err(|error| {
+        format!(
+            "{}: cannot acquire registry lock: {error}",
+            lock_path.display()
+        )
+    })?;
     Ok(RegistryLock { file })
-}
-
-#[cfg(not(unix))]
-fn lock_registry() -> Result<(), String> {
-    Err("concurrent registry updates are not supported on this platform".to_string())
 }
 
 fn save_registry_unlocked(registry: &Registry) -> Result<(), String> {
