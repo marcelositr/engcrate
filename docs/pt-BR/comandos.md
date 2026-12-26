@@ -1,6 +1,6 @@
 # Contrato dos comandos da CLI
 
-Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca, índice derivado e servidor MCP somente leitura estão integrados à `main`. Importação e exportação estão implementadas na branch candidata privada `phase-6-1.0` e ainda não fazem parte do beta atual da `main`. A validação da candidata é somente Linux; a CI permanece pausada.
+Este documento cobre os comandos implementados e seus contratos de saída humana/JSON. Busca, índice derivado e servidor MCP somente leitura estão integrados à `main`. Importação e exportação estão implementadas na branch candidata privada `audit/final-code-docs`, baseada em `phase-6-1.0`, e ainda não fazem parte do beta atual da `main`. A validação da candidata é somente Linux; a CI permanece pausada.
 
 ## Comandos
 
@@ -18,7 +18,7 @@ Este documento cobre os comandos implementados e seus contratos de saída humana
 - `project status <slug> [--json]`: lê e apresenta `projects/<slug>/state.md`, sem editar.
 - `decision new <projeto> <slug>`: cria uma decisão proposta na pasta `decisions/` de um projeto existente.
 - `note new <projeto> <slug>`: cria uma nota `project-note` em `notes/`. O corpo Markdown vem de stdin ou do editor configurado por `VISUAL` / `EDITOR`. A primeira linha não vazia vira título; o slug vira nome do arquivo. Não sobrescreve uma nota existente.
-- `import <ORIGEM> [--apply] [--json]`: importa diretório Markdown genérico ou vault Obsidian. Dry-run é o padrão; `--apply` aplica explicitamente um plano sem colisões. O relatório lista entradas importadas, convertidas e excluídas, wikilinks não resolvidos, frontmatter desconhecido e avisos de anexos. `import recover <JOURNAL>` executa rollback conservador a partir de um journal retido.
+- `import <ORIGEM> [--apply] [--json]`: importa diretório Markdown genérico ou vault Obsidian. Dry-run é o padrão; `--apply` aplica explicitamente um plano sem colisões. O relatório lista entradas importadas, convertidas e excluídas, wikilinks não resolvidos, frontmatter desconhecido e avisos de anexos. A inspeção da origem é limitada a 4.096 entradas de filesystem, 32 níveis de diretório, 500 arquivos Markdown, 1 MiB por arquivo Markdown e 256 MiB de bytes lidos no total. A inspeção dos anexos já existentes no destino é limitada a 4.096 entradas e 32 níveis. Exceder um orçamento global aborta o planejamento. `import recover <JOURNAL>` executa rollback conservador a partir de um journal retido.
 - `export <DESTINO> [--apply] [--json]`: planeja uma cópia independente em Markdown e anexos. Dry-run é o padrão e não cria o destino; `--apply` publica a árvore planejada. O diretório-pai do destino precisa existir previamente. O destino pode não existir ou ser um diretório vazio já existente; destinos não vazios são recusados, portanto exportações repetidas não sobrescrevem a cópia anterior. A instância de origem não é modificada.
 - `validate [--strict] [--json]`: valida schemas dos documentos, campos obrigatórios, consistência entre tipo e diretório, nomes kebab-case, links relativos, caminhos reservados, caminhos/nomes/conteúdo dos anexos, limite de 10 MiB por arquivo e padrões heurísticos de segredo. Avisa sobre divergência de extensão e total agregado de anexos acima de 100 MiB. Achados de segredo informam somente caminho, linha e categoria, nunca o valor. Destinos relativos ausentes e possíveis segredos são avisos; `--strict` promove avisos a erros. Não grava na instância.
 - `doctor [--json]`: informa caminho, estado e validade do registro, quantidade de instâncias, UUID padrão e explica qual instância foi selecionada e por qual origem. Problemas incluem causa e correção sugerida. Se o registro não puder ser inspecionado ou lido, restaure o acesso ao sistema de arquivos e confirme que o caminho aponta para um arquivo regular que não seja symlink antes de tentar a recuperação. `instance recover <CAMINHO>` só se aplica a um registro existente cujos bytes podem ser lidos, mas são inválidos; se o registro estiver ausente, use `instance register <CAMINHO>`.
@@ -26,7 +26,7 @@ Este documento cobre os comandos implementados e seus contratos de saída humana
 
 - `mcp`: inicia o servidor MCP local, somente leitura via stdio. O processo resolve uma instância ativa na inicialização e expõe somente as oito ferramentas de leitura documentadas. Veja o [contrato do servidor MCP](mcp.md).
 
-Qualquer comando pode receber `--instance <CAMINHO|UUID>` antes do comando. Essa opção substitui `ENGCRATE_INSTANCE`, a descoberta pelo diretório ancestral e o padrão do registro. Seleção explícita ou variável de ambiente inválida falha sem fallback silencioso.
+Qualquer comando pode receber `--instance <CAMINHO|UUID>` antes do comando. Essa opção substitui `ENGCRATE_INSTANCE`, a descoberta pelo diretório ancestral e o padrão do registro. Seleção explícita ou variável de ambiente inválida falha sem fallback silencioso. Operações read-modify-write do registro usam lock exclusivo de arquivo da biblioteca padrão em Rust 1.89 ou superior; em Unix, o lock é aberto sem seguir symlinks e com modo 0600.
 
 ## Contratos JSON estáveis
 
