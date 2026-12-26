@@ -68,7 +68,7 @@ On the 1.0 candidate baseline before the final-audit branch, the owner completed
 
 ## Final audit changes (2026-12-26)
 
-The isolated `audit/final-code-docs` branch adds the following corrections to the previously validated baseline:
+The isolated `audit/final-code-docs` branch adds eight regression tests and the following corrections to the previously validated baseline. Their results are pending owner-run local execution:
 
 - Validation ignores `.gitkeep` only when it is an empty placeholder. Non-empty placeholders are rejected in managed content and attachments.
 - SVG detection also rejects XML root elements using a namespace prefix.
