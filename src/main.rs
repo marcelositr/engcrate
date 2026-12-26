@@ -1836,9 +1836,11 @@ fn main_result() -> Result<(), String> {
                 require_arg_count(&args, 3, 3, "usage: engcrate import recover <JOURNAL>")?;
                 let cwd = env::current_dir().map_err(|error| error.to_string())?;
                 let instance = resolve_instance(explicit_instance.as_deref(), &cwd)?;
-                import::recover_import(&instance.root, Path::new(&args[2]))?;
+                let report = import::recover_import(&instance.root, Path::new(&args[2]))?;
                 println!(
-                    "Import rollback completed; unchanged files owned by the journal were removed."
+                    "Import recovery completed: {} file(s) installed, {} already matched the expected content.",
+                    report.installed,
+                    report.already_present
                 );
                 return Ok(());
             }
