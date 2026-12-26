@@ -1543,6 +1543,12 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
         })();
 
         if let Err(error) = install {
+            if error.contains("file was published but its parent directory could not be synced:") {
+                journal
+                    .installed
+                    .push(write.target.to_string_lossy().into());
+                let _ = save_journal(&journal_path, &journal);
+            }
             let rollback_result = rollback(root, &stage, &journal);
             return Err(format!(
                 "import failed: {error}; rollback: {rollback_result:?}"
