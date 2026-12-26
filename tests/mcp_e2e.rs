@@ -184,6 +184,70 @@ fn recent_captures_sorts_by_absolute_rfc3339_time() {
 }
 
 #[test]
+fn imported_nested_note_is_readable_through_mcp() {
+    let temp = fixture();
+    let root = temp.path();
+    let source = root.join("import-source");
+    let config = root.join("config");
+    fs::create_dir_all(source.join("guides/linux")).unwrap();
+    fs::write(
+        source.join("guides/linux/terminal.md"),
+        "# Terminal guide\\n\\nImported nested content.\\n",
+    )
+    .unwrap();
+
+    let imported = Command::new(env!("CARGO_BIN_EXE_engcrate"))
+        .current_dir(root)
+        .env("XDG_CONFIG_HOME", &config)
+        .env("HOME", &config)
+        .env("APPDATA", &config)
+        .arg("--instance")
+        .arg(root)
+        .arg("import")
+        .arg(&source)
+        .arg("--apply")
+        .output()
+        .expect("run nested-note import");
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    assert!(root.join("reference/terminal.md").is_file());
+    assert!(!root.join("reference/guides/linux/terminal.md").exists());
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "read_note", json!({"path":"reference/terminal.md"})),
+            call(2, "search_notes", json!({"query":"Imported nested content"})),
+            call(3, "validate_instance", json!({})),
+        ],
+    );
+    assert!(
+        !tool_is_error(&responses[0]),
+        "MCP read_note must accept the imported managed path"
+    );
+    assert_eq!(
+        tool_data(&responses[0])["path"],
+        "reference/terminal.md"
+    );
+    assert!(
+        !tool_is_error(&responses[1]),
+        "MCP search must index the imported note"
+    );
+    assert!(tool_data(&responses[1])["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| item["path"] == "reference/terminal.md"));
+    assert!(
+        !tool_is_error(&responses[2]),
+        "MCP validation must accept the imported managed path"
+    );
+}
+
+#[test]
 fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
     let temp = fixture();
     let root = temp.path();
