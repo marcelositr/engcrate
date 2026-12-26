@@ -698,7 +698,7 @@ fn scan(
         }
         if bytes.len() as u64 > remaining {
             return Err(
-                "import source exceeded the total read budget of 256 MiB while being read",
+                "import source exceeded the total read budget of 256 MiB while being read".into(),
             );
         }
         budget.bytes_read = budget.bytes_read.saturating_add(bytes.len() as u64);
