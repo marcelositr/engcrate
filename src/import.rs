@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 const MAX_ATTACHMENT: u64 = crate::attachment::MAX_ATTACHMENT_BYTES;
-const WARN_TOTAL: u64 = 100 * 1024 * 1024;
+const WARN_TOTAL: u64 = crate::attachment::WARN_ATTACHMENT_TOTAL_BYTES;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportItem {
