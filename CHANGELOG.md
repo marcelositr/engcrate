@@ -4,7 +4,7 @@ All notable product changes are recorded here. This project uses product SemVer 
 
 ## [1.0.0-beta.1] - 2026-12-26
 
-First beta release of the integrated Phase 6 product.
+Beta pre-release candidate for the integrated Phase 6 product; GitHub tag and release creation are pending.
 
 - Markdown and Obsidian vault import with dry-run planning, explicit apply, conservative recovery, collision protection and attachment handling.
 - Independent Markdown-and-attachment export with dry-run planning, explicit publication and no-overwrite destination rules.
