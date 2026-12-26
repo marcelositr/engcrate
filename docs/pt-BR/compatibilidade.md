@@ -25,3 +25,7 @@ Atualmente não existe um formato mais novo de instância ou documento para migr
 ## Requisitos para migrações futuras
 
 Quando uma migração real for definida, ela deverá detectar as versões de origem, oferecer dry-run sem gravação, gerar relatório por arquivo e diff legível por humanos, criar backup recuperável, aplicar alterações atomicamente, verificar os resultados e oferecer rollback. Nunca deverá sobrescrever notas escritas pelo usuário. Versões de schema de documento desconhecidas ou não suportadas deverão bloquear a migração de conteúdo.
+
+## Decisão de aceite da Fase 6
+
+A implementação da ferramenta de migração está explicitamente **fora dos critérios de aceite da Fase 6 e da versão 1.0**. Os formatos de instância e dos documentos Markdown continuam na versão 1; não existe transição de conteúdo entre uma versão de origem e outra de destino, e o índice SQLite de busca é descartável e reconstruível. Portanto, o critério de migração não se aplica a esta versão: não é uma pendência que bloqueia o lançamento. A primeira mudança futura que exigir um formato incompatível de instância ou documento deverá definir e entregar o projeto de migração, dry-run, backup, aplicação atômica, verificação e rollback antes de lançar essa mudança de formato.
