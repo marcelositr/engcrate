@@ -56,6 +56,7 @@ A documentação normativa possui equivalentes em português:
 - [Compatibilidade](compatibilidade.md)
 - [Modelo de ameaças](modelo-de-ameacas.md)
 - [24 decisões de produto e ADRs 0001 a 0011](decisoes.md)
+- [ADR 0011: atualização de dependências da candidata 1.0](adr/0011-atualizacao-dependencias-1.0.md)
 - [Relatório da Fase 0](fase-0.md)
 
 As 24 decisões de produto foram aprovadas em 2026-12-23 e registradas em [decisoes.md](decisoes.md). A ADR 0010, aprovada em 2026-12-25, formaliza a política de anexos.
