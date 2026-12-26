@@ -101,7 +101,7 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 This report records the Phase 6 / 1.0 candidate; it does not declare a 1.0 release or close the phase. The bilingual documentation has been cross-reviewed and corrected on this branch. Remaining gates are:
 
-1. The current recovery and MCP pending-journal changes have passed the complete local suite: 195 passed, 0 failed and 1 ignored. The release build and dependency checks were completed before these latest changes and have not yet been rerun against the current HEAD.
+1. The current recovery and MCP pending-journal changes have passed the complete local suite: 195 passed, 0 failed and 1 ignored. The release build has not yet been rerun against the current HEAD. Dependency checks (`cargo audit` and `cargo deny check`) were rerun against the current lockfile and passed as documented above.
 2. Obtain the owner's explicit acceptance before integrating the candidate into `main` or taking any release/publication action. No merge, release or publication is implied by this report.
 
 No migration implementation is a release gate.
