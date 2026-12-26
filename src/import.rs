@@ -1882,9 +1882,7 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 
     let mut installed = std::collections::HashSet::new();
     for destination in &journal.installed {
-        if !destinations.contains(destination.as_str())
-            || !installed.insert(destination.as_str())
-        {
+        if !destinations.contains(destination.as_str()) || !installed.insert(destination.as_str()) {
             return Err(
                 "journal installed list contains an unknown or duplicate destination; no recovery performed"
                     .into(),
@@ -1988,9 +1986,8 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
         let parent = target.parent().ok_or("destination parent missing")?;
         crate::create_dir_all_durable(parent)?;
         check_path(&root, destination.parent().unwrap_or(Path::new("")))?;
-        atomic_write(&target, &expected, false).map_err(|error| {
-            format!("{}: recovery install failed: {error}", target.display())
-        })?;
+        atomic_write(&target, &expected, false)
+            .map_err(|error| format!("{}: recovery install failed: {error}", target.display()))?;
     }
 
     // Verify every destination that still has a staged payload before removing
@@ -2005,7 +2002,10 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
         check_path(&root, Path::new(&write.destination))?;
         let expected = fs::read(&staged_path).map_err(|error| error.to_string())?;
         let actual = fs::read(&target).map_err(|error| {
-            format!("{}: destination missing after recovery: {error}", target.display())
+            format!(
+                "{}: destination missing after recovery: {error}",
+                target.display()
+            )
         })?;
         if actual != expected {
             return Err(format!(
@@ -2489,7 +2489,7 @@ mod tests {
         assert_eq!(fs::read(root.join("reference-existing")).unwrap(), b"user");
     }
     #[test]
-    fn journal_recovery_removes_only_transaction_payloads() {
+    fn journal_recovery_preserves_matching_destination_and_removes_staging() {
         let t = tempfile::tempdir().unwrap();
         let root = t.path();
         let stage = root.join(".engcrate/tmp/import-recovery");
@@ -2521,7 +2521,10 @@ mod tests {
         let jp = stage.join("journal.json");
         fs::write(&jp, serde_json::to_vec(&journal).unwrap()).unwrap();
         recover_import(root, &jp).unwrap();
-        assert!(!root.join("reference/note.md").exists());
+        assert_eq!(
+            fs::read(root.join("reference/note.md")).unwrap(),
+            b"transaction bytes"
+        );
         assert!(!stage.exists());
     }
     #[test]
