@@ -1,6 +1,6 @@
 # Páginas de manual Unix
 
-O Engcrate fornece páginas de manual da seção 1 em man/man1. Elas usam o formato tradicional man/troff e não adicionam dependência Rust em tempo de execução.
+O Engcrate fornece páginas de manual da seção 1 em inglês em man/man1 e traduções em português brasileiro em man/pt_BR/man1. Elas usam o formato tradicional man/troff e não adicionam dependência Rust em tempo de execução. As páginas em português são instaladas no diretório de locale pt_BR para que man possa selecioná-las quando o locale do sistema estiver configurado.
 
 ## Compilar e instalar
 
