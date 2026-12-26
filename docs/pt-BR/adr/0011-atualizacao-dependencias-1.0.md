@@ -1,4 +1,4 @@
-# ADR 0011: atualização de dependências para a candidata 1.0
+# ADR 0011: atualização de dependências para a versão 1.0.0-beta.1
 
 - Estado: Aprovada para a candidata 1.0
 - Data: 2026-12-26
@@ -7,7 +7,7 @@
 
 ## Contexto
 
-A ADR 0007 registra a escolha de dependências de produção feita para a linha de base da Fase 3 / beta 0.2. A candidata 1.0 exige uma atualização do binding SQLite e do parser YAML. A versão anterior `libsqlite3-sys 0.38.2` foi afetada pelo advisory RUSTSEC-2026-0459 / CVE-2026-119375. A dependência YAML anterior também trazia a implementação `unsafe-libyaml` para a árvore de dependências.
+A ADR 0007 registra a escolha de dependências de produção feita para a linha de base da Fase 3 / beta 0.2. A versão 1.0.0-beta.1 exige uma atualização do binding SQLite e do parser YAML. A versão anterior `libsqlite3-sys 0.38.2` foi afetada pelo advisory RUSTSEC-2026-0459 / CVE-2026-119375. A dependência YAML anterior também trazia a implementação `unsafe-libyaml` para a árvore de dependências.
 
 ## Decisão
 
@@ -24,7 +24,7 @@ Esta ADR atualiza a escolha de dependências para a candidata 1.0. Ela não rees
 
 ## Registro de verificação
 
-O lockfile da candidata 1.0 contém 123 entradas de pacotes. O responsável executou `cargo audit` contra a árvore de dependências candidata: 123 dependências foram examinadas e nenhuma vulnerabilidade ou advertência foi reportada. As dependências exatas selecionadas foram compiladas e testadas no Linux. A validação de runtime e empacotamento em Windows/macOS permanece adiada conforme a ADR 0008.
+O lockfile da versão `1.0.0-beta.1` contém as dependências resolvidas para a compilação. O responsável executou `cargo audit` contra a árvore atual: 130 dependências crate foram examinadas e nenhum advisory foi reportado. As dependências exatas selecionadas foram compiladas e testadas no Linux. A validação de runtime e empacotamento em Windows/macOS permanece adiada conforme a ADR 0008.
 
 ## Consequências
 
