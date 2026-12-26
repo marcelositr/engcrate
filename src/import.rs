@@ -3,6 +3,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
     fs,
@@ -14,6 +15,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 const MAX_ATTACHMENT: u64 = crate::attachment::MAX_ATTACHMENT_BYTES;
+const MAX_JOURNAL_BYTES: u64 = 4 * 1024 * 1024;
 const WARN_TOTAL: u64 = crate::attachment::WARN_ATTACHMENT_TOTAL_BYTES;
 
 // Import limits are intentionally independent from the stricter MCP read budgets.
@@ -83,6 +85,72 @@ struct Journal {
 struct JournalWrite {
     destination: String,
     staged: String,
+    size: u64,
+    sha256: String,
+}
+
+impl JournalWrite {
+    fn new(destination: impl Into<String>, staged: impl Into<String>, bytes: &[u8]) -> Self {
+        Self {
+            destination: destination.into(),
+            staged: staged.into(),
+            size: bytes.len() as u64,
+            sha256: format!("{:x}", Sha256::digest(bytes)),
+        }
+    }
+
+    fn matches(&self, bytes: &[u8]) -> bool {
+        bytes.len() as u64 == self.size
+            && format!("{:x}", Sha256::digest(bytes)) == self.sha256
+    }
+}
+
+fn read_regular_file_limited(path: &Path, maximum: u64, label: &str) -> Result<Vec<u8>, String> {
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|error| format!("{}: cannot inspect {label}: {error}", path.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!("{}: {label} must be a regular file", path.display()));
+    }
+    if metadata.len() > maximum {
+        return Err(format!(
+            "{}: {label} exceeds the {maximum}-byte read limit",
+            path.display()
+        ));
+    }
+
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let mut file = options
+        .open(path)
+        .map_err(|error| format!("{}: cannot safely open {label}: {error}", path.display()))?;
+    let before = file
+        .metadata()
+        .map_err(|error| format!("{}: cannot inspect opened {label}: {error}", path.display()))?;
+    if !before.is_file() || before.len() != metadata.len() || before.len() > maximum {
+        return Err(format!("{}: {label} changed before reading", path.display()));
+    }
+
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(maximum.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("{}: cannot read {label}: {error}", path.display()))?;
+    let after = file
+        .metadata()
+        .map_err(|error| format!("{}: cannot recheck {label}: {error}", path.display()))?;
+    if bytes.len() as u64 > maximum
+        || after.len() > maximum
+        || before.len() != after.len()
+        || bytes.len() as u64 != after.len()
+    {
+        return Err(format!("{}: {label} changed while reading", path.display()));
+    }
+    Ok(bytes)
 }
 
 pub fn print_report(r: &ImportReport) {
@@ -1586,7 +1654,7 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
     crate::sync_directory(&tmp)?;
 
     let mut journal = Journal {
-        version: 1,
+        version: 2,
         stage_dir: stage
             .strip_prefix(root)
             .unwrap_or(&stage)
@@ -1616,10 +1684,11 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
                 ),
             });
         }
-        journal.writes.push(JournalWrite {
-            destination: write.target.to_string_lossy().into(),
+        journal.writes.push(JournalWrite::new(
+            write.target.to_string_lossy().into_owned(),
             staged,
-        });
+            &write.bytes,
+        ));
     }
 
     crate::sync_directory(&stage)?;
@@ -1757,19 +1826,20 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
             }
         }
 
-        let expected = match fs::read(&staged) {
-            Ok(bytes) => bytes,
+        let expected = match read_regular_file_limited(&staged, MAX_ATTACHMENT, "staged payload") {
+            Ok(bytes) if write.matches(&bytes) => bytes,
+            Ok(_) => {
+                errors.push(format!("{}: staged payload hash or size mismatch", staged.display()));
+                continue;
+            }
             Err(error) => {
-                errors.push(format!(
-                    "{}: cannot read staged payload: {error}",
-                    staged.display()
-                ));
+                errors.push(error);
                 continue;
             }
         };
         let target = root.join(destination);
-        match fs::read(&target) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        match read_regular_file_limited(&target, write.size, "rollback destination") {
+            Err(error) if !target.exists() => {}
             Ok(actual) if actual == expected => {
                 if let Err(error) = fs::remove_file(&target) {
                     errors.push(format!("{}: {error}", target.display()));
@@ -1813,10 +1883,9 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<RecoveryReport
         return Err("journal must be a regular file, not a symlink".into());
     }
     let requested = requested.canonicalize().map_err(|e| e.to_string())?;
-    let journal: Journal =
-        serde_json::from_slice(&fs::read(&requested).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
-    if journal.version != 1 {
+    let journal_bytes = read_regular_file_limited(&requested, MAX_JOURNAL_BYTES, "import journal")?;
+    let journal: Journal = serde_json::from_slice(&journal_bytes).map_err(|e| e.to_string())?;
+    if journal.version != 2 {
         return Err("unsupported journal version".into());
     }
 
@@ -1906,62 +1975,78 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<RecoveryReport
         let destination = Path::new(&write.destination);
         check_path(&root, destination)?;
 
-        let staged_metadata = fs::symlink_metadata(&staged_path).map_err(|error| {
-            format!(
-                "{}: staged payload is missing or cannot be inspected: {error}; no recovery performed",
-                staged_path.display()
-            )
-        })?;
-        if !staged_metadata.is_file() || staged_metadata.file_type().is_symlink() {
-            return Err(format!(
-                "{}: staged payload must be a regular file; no recovery performed",
-                staged_path.display()
-            ));
-        }
-
         let target = root.join(destination);
-        let target_metadata = match fs::symlink_metadata(&target) {
+        let staged_result = match fs::symlink_metadata(&staged_path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-                Some(metadata)
+                let bytes = read_regular_file_limited(&staged_path, MAX_ATTACHMENT, "staged payload")?;
+                if !write.matches(&bytes) {
+                    return Err(format!(
+                        "{}: staged payload size or SHA-256 mismatch; no recovery performed",
+                        staged_path.display()
+                    ));
+                }
+                Some(bytes)
             }
             Ok(_) => {
                 return Err(format!(
-                    "{}: destination is not a regular file; no recovery performed",
-                    target.display()
+                    "{}: staged payload must be a regular file; no recovery performed",
+                    staged_path.display()
                 ));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => {
                 return Err(format!(
-                    "{}: cannot inspect destination: {error}",
-                    target.display()
+                    "{}: staged payload cannot be inspected: {error}; no recovery performed",
+                    staged_path.display()
                 ));
             }
         };
 
-        let expected = fs::read(&staged_path).map_err(|error| {
-            format!(
-                "{}: cannot read staged payload: {error}",
-                staged_path.display()
-            )
-        })?;
-
-        match target_metadata {
-            Some(_) => {
-                let actual = fs::read(&target).map_err(|error| {
-                    format!("{}: cannot read destination: {error}", target.display())
-                })?;
-                if actual != expected {
-                    return Err(format!(
-                        "{} changed; left untouched; no recovery performed",
-                        target.display()
-                    ));
+        match staged_result {
+            Some(expected) => {
+                match fs::symlink_metadata(&target) {
+                    Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
+                        let actual = read_regular_file_limited(&target, write.size, "recovery destination")?;
+                        if !write.matches(&actual) {
+                            return Err(format!(
+                                "{} changed; left untouched; no recovery performed",
+                                target.display()
+                            ));
+                        }
+                        // A matching destination may predate the transaction. Preserve it.
+                    }
+                    Ok(_) => {
+                        return Err(format!(
+                            "{}: destination is not a regular file; no recovery performed",
+                            target.display()
+                        ));
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        pending_installs.push((destination.to_path_buf(), target, expected));
+                    }
+                    Err(error) => {
+                        return Err(format!(
+                            "{}: cannot inspect destination: {error}; no recovery performed",
+                            target.display()
+                        ));
+                    }
                 }
-                // Matching content may have predated this transaction. Never
-                // remove or rewrite it merely because the journal is incomplete.
             }
             None => {
-                pending_installs.push((destination.to_path_buf(), target, expected));
+                // Cleanup may have removed a staged payload after the destination
+                // was durably published. Accept absence only when the destination
+                // independently matches the journal's size and SHA-256.
+                let actual = read_regular_file_limited(&target, write.size, "recovered destination")
+                    .map_err(|error| format!(
+                        "{}: staged payload is absent and destination cannot prove completion: {error}; no recovery performed",
+                        staged_path.display()
+                    ))?;
+                if !write.matches(&actual) {
+                    return Err(format!(
+                        "{}: staged payload is absent and destination hash or size does not match; no recovery performed",
+                        staged_path.display()
+                    ));
+                }
             }
         }
     }
@@ -1982,19 +2067,16 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<RecoveryReport
     // the journal. Every payload must exist because the journal is written only
     // after all staged files have been synced.
     for write in &journal.writes {
-        let staged_path = stage.join(&write.staged);
         let target = root.join(&write.destination);
         check_path(&root, Path::new(&write.destination))?;
-        let expected = fs::read(&staged_path).map_err(|error| error.to_string())?;
-        let actual = fs::read(&target).map_err(|error| {
-            format!(
-                "{}: destination missing after recovery: {error}",
+        let actual = read_regular_file_limited(&target, write.size, "recovery destination")
+            .map_err(|error| format!(
+                "{}: destination verification failed: {error}; no recovery cleanup performed",
                 target.display()
-            )
-        })?;
-        if actual != expected {
+            ))?;
+        if !write.matches(&actual) {
             return Err(format!(
-                "{}: destination verification failed; no recovery cleanup performed",
+                "{}: destination size or SHA-256 verification failed; no recovery cleanup performed",
                 target.display()
             ));
         }
