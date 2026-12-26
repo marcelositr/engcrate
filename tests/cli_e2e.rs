@@ -874,6 +874,56 @@ fn validate_detects_symlink_that_escapes_instance() {
     assert!(stdout.contains("symlink escapes the instance root"));
 }
 
+#[cfg(unix)]
+#[test]
+fn marker_loader_rejects_internal_and_external_metadata_directory_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let temporary = tempdir().unwrap();
+    let config = temporary.path().join("config");
+    let bin = std::env::var_os("ENGCRATE_TEST_INSTALLED_BIN")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
+
+    for (name, target) in [
+        ("internal", temporary.path().join("internal-metadata")),
+        ("external", temporary.path().join("external-metadata")),
+    ] {
+        let vault = temporary.path().join(format!("{name}-instance"));
+        let init = run(
+            &bin,
+            temporary.path(),
+            &config,
+            &["init", vault.to_str().unwrap()],
+        );
+        assert!(
+            init.status.success(),
+            "{}",
+            String::from_utf8_lossy(&init.stderr)
+        );
+
+        std::fs::rename(vault.join(".engcrate"), &target).unwrap();
+        symlink(&target, vault.join(".engcrate")).unwrap();
+
+        for args in [
+            vec!["validate", "--json"],
+            vec!["doctor", "--json"],
+        ] {
+            let output = run(&bin, &vault, &config, &args);
+            let combined = format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(
+                combined.contains("generated metadata directory must not be a symlink"),
+                "{name} metadata symlink was not rejected by {:?}: {combined}",
+                args
+            );
+        }
+    }
+}
+
 #[test]
 fn doctor_detects_stale_registered_instance_entry() {
     let temp = tempdir().unwrap();
