@@ -2567,7 +2567,7 @@ mod tests {
         fs::create_dir_all(&stage).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 1,
+            format_version: 2,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2581,12 +2581,9 @@ mod tests {
         fs::write(stage.join("payload"), b"transaction bytes").unwrap();
         fs::write(root.join("reference/note.md"), b"transaction bytes").unwrap();
         let journal = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import-recovery".into(),
-            writes: vec![JournalWrite {
-                destination: "reference/note.md".into(),
-                staged: "payload".into(),
-            }],
+            writes: vec![JournalWrite::new("reference/note.md", "payload", b"transaction bytes")],
             installed: vec!["reference/note.md".into()],
         };
         let jp = stage.join("journal.json");
@@ -2605,7 +2602,7 @@ mod tests {
         let stage = root.join(".engcrate/tmp/import-recovery");
         fs::create_dir_all(&stage).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 1,
+            format_version: 2,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2618,12 +2615,9 @@ mod tests {
         .unwrap();
         fs::write(stage.join("payload"), b"transaction bytes").unwrap();
         let journal = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import-recovery".into(),
-            writes: vec![JournalWrite {
-                destination: "../../outside".into(),
-                staged: "payload".into(),
-            }],
+            writes: vec![JournalWrite::new("../../outside", "payload", b"transaction bytes")],
             installed: Vec::new(),
         };
         let jp = stage.join("journal.json");
@@ -2639,12 +2633,9 @@ mod tests {
         fs::write(stage.join("payload"), b"original").unwrap();
         fs::write(root.join("note"), b"user edit").unwrap();
         let j = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import".into(),
-            writes: vec![JournalWrite {
-                destination: "note".into(),
-                staged: "payload".into(),
-            }],
+            writes: vec![JournalWrite::new("note", "payload", b"original")],
             installed: vec!["note".into()],
         };
         assert!(rollback(root, &stage, &j).is_err());
@@ -2660,7 +2651,7 @@ mod tests {
         fs::create_dir_all(root.join(".engcrate")).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 1,
+            format_version: 2,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2673,12 +2664,9 @@ mod tests {
         fs::write(stage.join("payload"), b"same bytes").unwrap();
         fs::write(root.join("reference/user.md"), b"same bytes").unwrap();
         let journal = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import-uninstalled".into(),
-            writes: vec![JournalWrite {
-                destination: "reference/user.md".into(),
-                staged: "payload".into(),
-            }],
+            writes: vec![JournalWrite::new("reference/user.md", "payload", b"same bytes")],
             installed: Vec::new(),
         };
         let journal_path = stage.join("journal.json");
@@ -2703,7 +2691,7 @@ mod tests {
         fs::create_dir_all(root.join("reference")).unwrap();
 
         let marker = crate::InstanceMarker {
-            format_version: 1,
+            format_version: 2,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2715,12 +2703,9 @@ mod tests {
         .unwrap();
 
         let journal = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import-missing-uninstalled".into(),
-            writes: vec![JournalWrite {
-                destination: "reference/not-installed.md".into(),
-                staged: "payload-missing".into(),
-            }],
+            writes: vec![JournalWrite::new("reference/not-installed.md", "payload-missing", b"expected payload")],
             installed: Vec::new(),
         };
         let journal_path = stage.join("journal.json");
@@ -2742,7 +2727,7 @@ mod tests {
         fs::create_dir_all(root.join("reference")).unwrap();
 
         let marker = crate::InstanceMarker {
-            format_version: 1,
+            format_version: 2,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2762,17 +2747,19 @@ mod tests {
         .unwrap();
 
         let journal = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import-roll-forward".into(),
             writes: vec![
-                JournalWrite {
-                    destination: "reference/already-published.md".into(),
-                    staged: "payload-0".into(),
-                },
-                JournalWrite {
-                    destination: "reference/not-yet-published.md".into(),
-                    staged: "payload-1".into(),
-                },
+                JournalWrite::new(
+                    "reference/already-published.md",
+                    "payload-0",
+                    b"published before journal update",
+                ),
+                JournalWrite::new(
+                    "reference/not-yet-published.md",
+                    "payload-1",
+                    b"not published yet",
+                ),
             ],
             installed: Vec::new(),
         };
@@ -2801,7 +2788,7 @@ mod tests {
         fs::create_dir_all(root.join(".engcrate")).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 1,
+            format_version: 2,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2814,7 +2801,7 @@ mod tests {
         fs::write(stage.join("payload"), b"transaction bytes").unwrap();
         fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
         let journal = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import-external".into(),
             writes: vec![JournalWrite {
                 destination: "reference/user.md".into(),
@@ -2846,7 +2833,7 @@ mod tests {
         fs::create_dir_all(root.join(".engcrate")).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 1,
+            format_version: 2,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2861,7 +2848,7 @@ mod tests {
         symlink(&external_payload, stage.join("payload")).unwrap();
         fs::write(root.join("reference/user.md"), b"transaction bytes").unwrap();
         let journal = Journal {
-            version: 1,
+            version: 2,
             stage_dir: ".engcrate/tmp/import-symlink".into(),
             writes: vec![JournalWrite {
                 destination: "reference/user.md".into(),
