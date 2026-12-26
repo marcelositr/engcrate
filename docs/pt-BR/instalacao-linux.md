@@ -33,6 +33,7 @@ engcrate --help
 A partir de um checkout da main, execute:
 
 ```sh
+make build
 sudo make install
 ```
 
