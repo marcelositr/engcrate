@@ -131,6 +131,19 @@ fn call_tool(root: &Path, name: &str, arguments: &Value) -> Result<Value, String
         .as_object()
         .ok_or_else(|| "tool arguments must be a JSON object".to_string())?;
 
+    if matches!(
+        name,
+        "search_notes"
+            | "read_note"
+            | "list_projects"
+            | "read_project_state"
+            | "list_decisions"
+            | "read_decision"
+            | "recent_captures"
+    ) {
+        crate::import::ensure_no_pending_import(root, "MCP read")?;
+    }
+
     match name {
         "search_notes" => {
             check_arguments(arguments, &["query", "limit", "project", "types"])?;
