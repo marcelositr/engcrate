@@ -190,7 +190,12 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         ));
     }
 
-    crate::sync_directory(&parent)?;
+    crate::sync_directory(&parent).map_err(|error| {
+        format!(
+            "{}: instance was published, but its parent directory could not be synchronized: {error}",
+            destination.display()
+        )
+    })?;
     register_instance(&destination, None).map_err(|error| {
         format!(
             "{}: instance was fully created but could not be registered: {error}; register it with engcrate instance register <PATH>",
@@ -453,7 +458,12 @@ fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String>
             dir.display()
         )
     })?;
-    crate::sync_directory(&projects_root)?;
+    crate::sync_directory(&projects_root).map_err(|error| {
+        format!(
+            "{}: project was published, but its parent directory could not be synchronized: {error}",
+            dir.display()
+        )
+    })?;
     Ok(dir.join("state.md"))
 }
 
