@@ -545,11 +545,13 @@ fn import_recover_cli_reports_roll_forward_installation() {
     fs::write(stage.join("payload-000000"), b"recovered note").unwrap();
 
     let journal = serde_json::json!({
-        "version": 1,
+        "version": 2,
         "stage_dir": stage_relative.to_string_lossy(),
         "writes": [{
             "destination": "reference/recovered.md",
-            "staged": "payload-000000"
+            "staged": "payload-000000",
+            "size": 14,
+            "sha256": "13aaf87d59638abdf3b865e43f855e5c9f3e3f789244e87a41c103c6d66bc52d"
         }],
         "installed": []
     });
