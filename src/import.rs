@@ -62,9 +62,13 @@ struct Entry {
 #[derive(Clone)]
 struct WritePlan {
     source: String,
+    source_path: PathBuf,
     target: PathBuf,
     bytes: Vec<u8>,
     action: String,
+    markdown_body: Option<String>,
+    metadata: Option<Value>,
+    raw_frontmatter: Option<String>,
 }
 #[derive(Serialize, Deserialize)]
 struct Journal {
@@ -168,7 +172,6 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
     let mut entries = Vec::new();
     let mut scan_budget = ScanBudget::default();
     scan(&source, &source, 0, &mut entries, &mut r, &mut scan_budget)?;
-    let mut targets = HashMap::new();
     let mut attachment_targets = HashMap::new();
     let mut writes = Vec::new();
     let mut counts: HashMap<String, usize> = HashMap::new();
@@ -182,31 +185,6 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             }
         }
     }
-    for e in entries.iter().filter(|e| e.markdown) {
-        if let Ok(text) = String::from_utf8(e.bytes.clone()) {
-            if let Ok((meta, _, _)) = split_doc(&text, &e.relative) {
-                let project = meta
-                    .get("project")
-                    .and_then(Value::as_str)
-                    .map(slugify)
-                    .filter(|s| !s.is_empty())
-                    .or_else(|| project_from_path(&e.relative));
-                let kind = classify(&e.relative, &meta, project.is_some());
-                if let Ok(target) = destination(&e.relative, &kind, project.as_deref()) {
-                    targets.insert(e.relative.clone(), target);
-                }
-            }
-        }
-    }
-    let mut all_link_targets: HashMap<PathBuf, PathBuf> = attachment_targets
-        .iter()
-        .map(|(source, target)| (source.clone(), target.clone()))
-        .collect();
-    all_link_targets.extend(
-        targets
-            .iter()
-            .map(|(source, target)| (source.clone(), target.clone())),
-    );
     for e in entries.iter().filter(|e| e.markdown) {
         let text = match String::from_utf8(e.bytes.clone()) {
             Ok(s) => s,
@@ -312,30 +290,12 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
         }
         let kind = classify(&e.relative, &meta, project.is_some());
         let target = destination(&e.relative, &kind, project.as_deref())?;
-        let (attachments_rewritten, unresolved_markdown) =
-            rewrite_attachment_links(&body, &e.relative, &target, &all_link_targets);
-        r.unresolved_links += unresolved_markdown;
-        if unresolved_markdown > 0 {
-            r.warnings.push(format!(
-                "{}: {unresolved_markdown} relative Markdown link(s) unresolved and preserved",
-                e.relative.display()
-            ))
-        }
-        let (converted, unresolved) =
-            wikilinks(&attachments_rewritten, &e.relative, &entries, &targets);
-        r.unresolved_links += unresolved;
-        if unresolved > 0 {
-            r.warnings.push(format!(
-                "{}: {unresolved} unresolved/ambiguous wikilinks preserved",
-                e.relative.display()
-            ))
-        }
         let body = if unknown.is_empty() {
-            converted.clone()
+            body.clone()
         } else {
             format!(
                 "{}\n\n> Original frontmatter preserved verbatim:\n>\n{}",
-                converted,
+                body,
                 raw.lines()
                     .map(|l| format!("> {l}"))
                     .collect::<Vec<_>>()
@@ -415,19 +375,31 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             );
             continue;
         }
-        targets.insert(e.relative.clone(), target.clone());
-        all_link_targets.insert(e.relative.clone(), target.clone());
         *counts
             .entry(target.to_string_lossy().into_owned())
             .or_default() += 1;
         writes.push(WritePlan {
             source: e.relative.display().to_string(),
+            source_path: e.relative.clone(),
             target,
             bytes: rendered.into_bytes(),
-            action: if converted != body {
-                "convert".into()
+            action: "import".into(),
+            markdown_body: Some(if unknown.is_empty() {
+                body
             } else {
-                "import".into()
+                // Keep the original body separate so preserved source frontmatter
+                // is not interpreted as Markdown links during conversion.
+                let original_body = match split_doc(&text, &e.relative) {
+                    Ok((_, original_body, _)) => original_body,
+                    Err(_) => unreachable!("document was already parsed above"),
+                };
+                original_body
+            }),
+            metadata: Some(normalized),
+            raw_frontmatter: if unknown.is_empty() {
+                None
+            } else {
+                Some(raw)
             },
         });
     }
@@ -459,9 +431,13 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             r.attachment_bytes += e.bytes.len() as u64;
             writes.push(WritePlan {
                 source: e.relative.display().to_string(),
+                source_path: e.relative.clone(),
                 target,
                 bytes: e.bytes.clone(),
                 action: "import-attachment".into(),
+                markdown_body: None,
+                metadata: None,
+                raw_frontmatter: None,
             });
         } else {
             exclude(
@@ -567,6 +543,66 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
         r.excluded += writes.len();
         return Ok(r);
     }
+    let final_link_targets: HashMap<PathBuf, PathBuf> = writes
+        .iter()
+        .map(|write| (write.source_path.clone(), write.target.clone()))
+        .collect();
+
+    for write in writes.iter_mut().filter(|write| write.markdown_body.is_some()) {
+        let original_body = write
+            .markdown_body
+            .as_deref()
+            .expect("filtered Markdown write must have a body");
+        let (attachments_rewritten, unresolved_markdown) = rewrite_attachment_links(
+            original_body,
+            &write.source_path,
+            &write.target,
+            &final_link_targets,
+        );
+        r.unresolved_links += unresolved_markdown;
+        if unresolved_markdown > 0 {
+            r.warnings.push(format!(
+                "{}: {unresolved_markdown} relative Markdown link(s) unresolved and preserved",
+                write.source
+            ));
+        }
+
+        let (converted, unresolved) = wikilinks(
+            &attachments_rewritten,
+            &write.source_path,
+            &entries,
+            &final_link_targets,
+        );
+        r.unresolved_links += unresolved;
+        if unresolved > 0 {
+            r.warnings.push(format!(
+                "{}: {unresolved} unresolved/ambiguous wikilinks preserved",
+                write.source
+            ));
+        }
+
+        let body = if let Some(raw) = &write.raw_frontmatter {
+            format!(
+                "{}\n\n> Original frontmatter preserved verbatim:\n>\n{}",
+                converted,
+                raw.lines()
+                    .map(|line| format!("> {line}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            )
+        } else {
+            converted.clone()
+        };
+        let metadata = write
+            .metadata
+            .as_ref()
+            .expect("Markdown write must retain normalized metadata");
+        write.bytes = render_document(metadata, &body)?.into_bytes();
+        if converted != attachments_rewritten {
+            write.action = "convert".into();
+        }
+    }
+
     for w in &writes {
         if w.action == "convert" {
             r.converted += 1
