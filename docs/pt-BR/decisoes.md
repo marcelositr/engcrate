@@ -26,7 +26,7 @@ Este documento é o registro permanente no repositório das 24 decisões de prod
 15. **Modelo de negócio.** Engcrate é gratuito e open source. Não existe plano pago.
 16. **Importação.** A importação aceita diretórios Markdown genéricos e vaults do Obsidian. Deve produzir um relatório que identifique o que foi importado, convertido e excluído.
 17. **Modelo de uso.** A versão 1.0 é voltada ao uso individual. O compartilhamento é feito pelo próprio usuário via Git.
-18. **Anexos.** Anexos são locais e ficam em diretório próprio. A allowlist normativa, identificação pelo conteúdo, limite por arquivo e aviso de crescimento agregado estão definidos na [ADR 0010](adr/0010-politica-de-anexos.md): JPEG, PNG, GIF, WebP, PDF e texto puro; sem formatos executáveis ou SVG; máximo de 10 MB por anexo; avisar quando o total de anexos ultrapassar 100 MB, sem bloquear.
+18. **Anexos.** Anexos são locais e ficam em diretório próprio. A allowlist normativa, identificação pelo conteúdo, limite por arquivo e aviso de crescimento agregado estão definidos na [ADR 0010](adr/0010-politica-de-anexos.md): JPEG, PNG, GIF, WebP, PDF e texto puro; sem formatos executáveis ou SVG; máximo de 10 MiB por anexo; avisar quando o total de anexos ultrapassar 100 MiB, sem bloquear.
 19. **Sem gerenciador de tarefas.** Engcrate não é um gerenciador de tarefas. O próximo passo de um projeto fica em `state.md`.
 20. **Operações Git manuais.** Commits Git são manuais. Engcrate pode avisar que existem alterações pendentes e sugerir uma mensagem de commit, mas nunca pode fazer commit ou push automaticamente.
 21. **Várias instâncias.** Várias instâncias são permitidas, com exatamente uma instância ativa por execução.
@@ -45,4 +45,5 @@ Uma publicação pública futura exige uma conferência final de disponibilidade
 - [Índice de ADRs e decisões arquiteturais](adr/)
 - [ADR 0008: beta privado Linux e prova multiplataforma adiada](../en/adr/0008-linux-first-private-beta.md)
 - [ADR 0010: política de anexos](adr/0010-politica-de-anexos.md)
+- [ADR 0011: atualização de dependências para a candidata 1.0](adr/0011-atualizacao-dependencias-1.0.md)
 - [Especificação do produto](especificacao.md)
