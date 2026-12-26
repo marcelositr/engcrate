@@ -8,7 +8,8 @@ All notable product changes are recorded here. This project uses product SemVer 
 - Independent Markdown-and-attachment export with dry-run planning, explicit publication and no-overwrite destination rules.
 - Fail-closed native content creation when managed documents use an unknown or unsupported schema version.
 - Expanded compatibility documentation separating product, instance, document, registry and index versions.
-- Final hostile testing, audit and release preparation remain in progress. No upgrade/migration command is provided because no newer content format has been defined.
+- The Linux hostile-test suite was executed successfully: 155 passed, 0 failed, 1 manual benchmark ignored. The owner-run evidence and residual limitations are recorded in the [Phase 6 candidate report](docs/en/phase-6-report.md).
+- Final bilingual documentation consistency review, product-version update and owner release acceptance remain in progress. No upgrade/migration command is provided because no newer content format has been defined.
 
 ## [0.2.0-beta.1] - 2026-12-25
 
