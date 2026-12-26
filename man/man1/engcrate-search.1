@@ -1,0 +1,71 @@
+.TH ENGCRATE-SEARCH 1 "December 2026" "Engcrate 1.0.0" "User Commands"
+.SH NAME
+engcrate-search \- search the Markdown knowledge base
+.SH SYNOPSIS
+.B engcrate search
+.I QUERY
+.RI [ \-\-project " SLUG" ]
+.RI [ \-\-type " TYPE" ]
+.RI [ \-\-limit " N" ]
+.RI [ \-\-json ]
+.br
+.B engcrate index rebuild
+.RI [ \-\-json ]
+.SH DESCRIPTION
+.B engcrate search
+searches document titles, Markdown bodies, tags and project metadata in the selected instance. It maintains and queries a local SQLite FTS5 index derived from Markdown files.
+.PP
+The command scans managed Markdown paths and detects external edits. New and changed valid documents are indexed incrementally; deleted or newly invalid documents are removed. A missing, corrupt or incompatible regular index is recreated automatically.
+.SH QUERY SYNTAX
+Query text is split into literal tokens joined with OR. Punctuation and FTS/SQL operators are not executable query syntax. Matching is case-insensitive and removes common diacritics. The tokenizer does not provide stemming or language-specific morphology.
+.PP
+Results are ranked using BM25 weights: title 8, body 1, tags 3 and project metadata 2.
+.SH OPTIONS
+.TP
+.B QUERY
+One or more query terms. Quote the query when it contains shell whitespace or metacharacters.
+.TP
+.B \-\-project SLUG
+Restrict results to a project slug.
+.TP
+.B \-\-type TYPE
+Restrict results to a document type.
+.TP
+.B \-\-limit N
+Set the maximum number of results. N must be between 1 and 100. The default is 10.
+.TP
+.B \-\-json
+Print the stable JSON result envelope.
+.SH INDEX REBUILD
+.B engcrate index rebuild
+forces full regeneration of the derived index from valid Markdown files. It does not delete, rewrite or migrate Markdown content.
+.PP
+The index file is stored at
+.IR .engcrate/index.sqlite .
+Deleting this file is safe; the next search recreates it. A symbolic link or non-regular filesystem object at the index path is rejected rather than followed or deleted.
+.PP
+A pending import-recovery journal blocks search and index rebuild until recovery is completed.
+.SH EXAMPLES
+Search for a phrase:
+.nf
+engcrate search "storage timeout"
+.fi
+.PP
+Limit results to a project and document type:
+.nf
+engcrate search "deployment" --project api-gateway --type runbook
+.fi
+.PP
+Rebuild the index:
+.nf
+engcrate index rebuild
+.fi
+.SH EXIT STATUS
+.TP
+.B 0
+The search or rebuild completed successfully.
+.TP
+.B 2
+The command failed. A diagnostic is written to standard error.
+.SH SEE ALSO
+.BR engcrate (1)
