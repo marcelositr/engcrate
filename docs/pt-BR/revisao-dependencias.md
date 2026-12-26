@@ -74,3 +74,23 @@ Outras expressões revisadas incluem combinações permissivas MIT/Apache, Apach
 - [x] Expressões selecionadas de licenças diretas/transitivas e textos disponíveis inspecionados.
 - [ ] Empacotamento dos textos/avisos de licença upstream do `r-efi` confirmado antes de qualquer distribuição fora do Linux.
 - [x] Build Release limpo medido após `cargo clean`: **6 min 05 s (365,177 s)**.
+
+## Inventário de dependências da candidata 1.0
+
+Esta seção substitui as versões do beta acima para a branch candidata 1.0 `audit/final-code-docs`. O inventário de 115 pacotes e suas medições de footprint anteriores são evidências históricas do lockfile do beta 0.2; não representam o inventário atual da versão 1.0.
+
+| Dependência | Resolução da candidata 1.0 | Uso no produto |
+|---|---:|---|
+| `jsonschema` | 0.63.2 | Validação em runtime dos schemas Draft 2020-12. |
+| `serde` / `serde_json` | linha 1.0 | Metadados tipados e contratos JSON; `serde_json::Value` continua sendo a representação interna dos metadados. |
+| `serde-saphyr` | 3.2.0 | Parsing e serialização do frontmatter YAML. |
+| `rusqlite` | 0.41.0 | Índice SQLite FTS5 derivado. |
+| `libsqlite3-sys` | 0.39.1 | Implementação SQLite incorporada resolvida por rusqlite. |
+| `tempfile` | 3.27.0 | Arquivos temporários do editor e staging no mesmo filesystem. |
+| `libc` | linha 0.2 | Primitivas Unix de filesystem e processo; o lock multiplataforma do registro usa o bloqueio de arquivos da biblioteca padrão. |
+| `time` | linha 0.3 | Timestamps UTC RFC3339. |
+| `uuid` | 1.20 | Identificadores estáveis de instâncias/documentos. |
+
+A candidata declara Rust 1.89 como MSRV. `serde_yaml_ng` e `unsafe-libyaml` não fazem mais parte da árvore de dependências. O lockfile contém 123 entradas de pacotes. A execução de `cargo audit` feita pelo responsável examinou 123 dependências e não reportou vulnerabilidades nem avisos. Essa verificação de vulnerabilidades não substitui a regeneração do inventário SPDX/licenças completo para o lockfile candidato.
+
+Consulte a [ADR 0011](adr/0011-atualizacao-dependencias-1.0.md) para a decisão e seu escopo. O conjunto exato de dependências candidato foi compilado e testado no Linux; as verificações de runtime e empacotamento em Windows/macOS continuam adiadas conforme a ADR 0008.
