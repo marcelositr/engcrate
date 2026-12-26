@@ -389,11 +389,7 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             // is not interpreted as Markdown links during conversion.
             markdown_body: Some(original_body),
             metadata: Some(normalized),
-            raw_frontmatter: if unknown.is_empty() {
-                None
-            } else {
-                Some(raw)
-            },
+            raw_frontmatter: if unknown.is_empty() { None } else { Some(raw) },
         });
     }
     for e in entries.iter().filter(|e| !e.markdown) {
@@ -541,7 +537,10 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
         .map(|write| (write.source_path.clone(), write.target.clone()))
         .collect();
 
-    for write in writes.iter_mut().filter(|write| write.markdown_body.is_some()) {
+    for write in writes
+        .iter_mut()
+        .filter(|write| write.markdown_body.is_some())
+    {
         let original_body = write
             .markdown_body
             .as_deref()
