@@ -26,7 +26,7 @@ fn valid_slug(value: &str, label: &str) -> Result<(), String> {
 
 fn validate_relative_input(value: &str) -> Result<PathBuf, String> {
     if value.is_empty()
-        || value.len() > 1024
+        || value.chars().count() > 1024
         || value.contains('\0')
         || value.contains('\\')
         || value.contains(':')
