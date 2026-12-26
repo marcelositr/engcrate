@@ -1612,77 +1612,94 @@ fn walk_markdown_inner(
     mut budget: Option<&mut ScanBudget>,
     depth: usize,
 ) -> Result<(), String> {
-    let entries =
-        fs::read_dir(dir).map_err(|e| format!("{}: cannot list directory: {e}", dir.display()))?;
-    for entry in entries {
-        let entry =
-            entry.map_err(|e| format!("{}: cannot read directory entry: {e}", dir.display()))?;
-        let path = entry.path();
-        if dir == root {
-            let name = path
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or("");
-            if !matches!(name, "inbox" | "projects" | "reference" | "archive") {
-                continue;
-            }
-        }
-        let file_type = entry
-            .file_type()
-            .map_err(|e| format!("{}: cannot inspect entry: {e}", path.display()))?;
-        if let Some(current) = budget.as_deref_mut() {
-            let entry_depth = if file_type.is_dir() { depth + 1 } else { depth };
-            current.visit(entry_depth, &path)?;
-        }
-        if file_type.is_symlink() {
-            match path.canonicalize() {
-                Ok(target) if !target.starts_with(root) => report.errors.push(format!(
-                    "{}: symlink escapes the instance root; replace it with a regular in-instance file or link",
-                    path.display()
-                )),
-                Ok(_) => report.warnings.push(format!(
-                    "{}: symlink was not traversed; replace it with a regular file if it must be validated",
-                    path.display()
-                )),
-                Err(error) => report.errors.push(format!(
-                    "{}: symlink target cannot be resolved ({error}); repair or remove the broken link",
-                    path.display()
-                )),
-            }
-            continue;
-        }
-        if file_type.is_dir() {
-            let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if dir == root && !matches!(name, "inbox" | "projects" | "reference" | "archive") {
-                continue;
-            }
-            validate_managed_directory(root, &path, report);
-            walk_markdown_inner(root, &path, files, report, budget.as_deref_mut(), depth + 1)?;
-        } else if dir != root && file_type.is_file() {
-            let name = path
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or("");
-            if name == ".gitkeep" {
-                let placeholder = fs::symlink_metadata(&path).map_err(|error| {
-                    format!("{}: cannot inspect placeholder: {error}", path.display())
-                })?;
-                if placeholder.is_file() && placeholder.len() == 0 {
+    let mut pending = vec![(dir.to_path_buf(), depth)];
+    while let Some((current_dir, current_depth)) = pending.pop() {
+        let entries = fs::read_dir(&current_dir).map_err(|error| {
+            format!(
+                "{}: cannot list directory: {error}",
+                current_dir.display()
+            )
+        })?;
+        for entry in entries {
+            let entry = entry.map_err(|error| {
+                format!(
+                    "{}: cannot read directory entry: {error}",
+                    current_dir.display()
+                )
+            })?;
+            let path = entry.path();
+            if current_dir == root {
+                let name = path
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("");
+                if !matches!(name, "inbox" | "projects" | "reference" | "archive") {
                     continue;
                 }
-                report.errors.push(format!(
-                    "{}: .gitkeep is reserved for empty directory placeholders; remove its content or rename it",
-                    path.display()
-                ));
+            }
+            let file_type = entry.file_type().map_err(|error| {
+                format!("{}: cannot inspect entry: {error}", path.display())
+            })?;
+            if let Some(current) = budget.as_deref_mut() {
+                let entry_depth = if file_type.is_dir() {
+                    current_depth + 1
+                } else {
+                    current_depth
+                };
+                current.visit(entry_depth, &path)?;
+            }
+            if file_type.is_symlink() {
+                match path.canonicalize() {
+                    Ok(target) if !target.starts_with(root) => report.errors.push(format!(
+                        "{}: symlink escapes the instance root; replace it with a regular in-instance file or link",
+                        path.display()
+                    )),
+                    Ok(_) => report.warnings.push(format!(
+                        "{}: symlink was not traversed; replace it with a regular file if it must be validated",
+                        path.display()
+                    )),
+                    Err(error) => report.errors.push(format!(
+                        "{}: symlink target cannot be resolved ({error}); repair or remove the broken link",
+                        path.display()
+                    )),
+                }
                 continue;
             }
-            if is_markdown_file(&path) {
-                files.push(path);
-            } else {
-                report.errors.push(format!(
-                    "{}: managed content must be a Markdown .md file; move binary attachments to attachments/",
-                    path.display()
-                ));
+            if file_type.is_dir() {
+                let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+                if current_dir == root
+                    && !matches!(name, "inbox" | "projects" | "reference" | "archive")
+                {
+                    continue;
+                }
+                validate_managed_directory(root, &path, report);
+                pending.push((path, current_depth + 1));
+            } else if current_dir != root && file_type.is_file() {
+                let name = path
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("");
+                if name == ".gitkeep" {
+                    let placeholder = fs::symlink_metadata(&path).map_err(|error| {
+                        format!("{}: cannot inspect placeholder: {error}", path.display())
+                    })?;
+                    if placeholder.is_file() && placeholder.len() == 0 {
+                        continue;
+                    }
+                    report.errors.push(format!(
+                        "{}: .gitkeep is reserved for empty directory placeholders; remove its content or rename it",
+                        path.display()
+                    ));
+                    continue;
+                }
+                if is_markdown_file(&path) {
+                    files.push(path);
+                } else {
+                    report.errors.push(format!(
+                        "{}: managed content must be a Markdown .md file; move binary attachments to attachments/",
+                        path.display()
+                    ));
+                }
             }
         }
     }
