@@ -367,6 +367,7 @@ fn checked_managed_directory(
 
 fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
     engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "capture")?;
     let body = if !args.is_empty() {
         args.join(" ")
     } else {
@@ -406,6 +407,7 @@ fn command_capture(root: &Path, args: &[String]) -> Result<PathBuf, String> {
 
 fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String> {
     engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "project creation")?;
     let slug = slugify(input_slug);
     if slug.is_empty() || slug != input_slug {
         return Err("project slug must already be lowercase ASCII kebab-case; choose a stable slug such as orbit-ledger".to_string());
@@ -485,6 +487,7 @@ fn command_decision_new(
     slug_input: &str,
 ) -> Result<PathBuf, String> {
     engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "decision creation")?;
     let project = slugify(project_input);
     let slug = slugify(slug_input);
     if project.is_empty() || slug.is_empty() || project != project_input || slug != slug_input {
@@ -767,6 +770,7 @@ fn command_project_status(root: &Path, input_slug: &str) -> Result<serde_json::V
 
 fn command_note_new(root: &Path, project_input: &str, slug_input: &str) -> Result<PathBuf, String> {
     engcrate::ensure_supported_content_format(root)?;
+    engcrate::import::ensure_no_pending_import(root, "project note creation")?;
     let project = slugify(project_input);
     let slug = slugify(slug_input);
     if project.is_empty() || slug.is_empty() || project != project_input || slug != slug_input {
