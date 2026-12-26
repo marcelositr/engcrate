@@ -11,7 +11,7 @@ Assets: Markdown and attachments, private project context, instance root, filesy
 - Oversized MCP reads and scans: enforce byte, result and traversal budgets. The current attachment validator does not enforce media-type allowlists or attachment-size limits.
 - Secret in note: warn with path/line/category; never print matched value.
 - Multiple configured instances: bind each invocation/MCP process to exactly one root.
-- Malicious attachment: treat attachment content as untrusted. Engcrate does not execute or automatically preview attachments; the current beta validates storage paths, names and symlink boundaries but does not enforce a media-type allowlist or attachment-size limit.
+- Malicious attachment: treat attachment content as untrusted. Engcrate does not execute or automatically preview attachments. The Phase 6 validator and importer enforce the approved JPEG, PNG, GIF, WebP, PDF and UTF-8 plain-text allowlist, a 10 MiB per-file limit, symlink/path restrictions and an aggregate-size warning above 100 MiB. Identification is signature-based/heuristic, not full structural validation. Export deliberately preserves every regular stored attachment byte for byte, including files the validator may flag.
 - Corrupt index: index is derived and rebuildable.
 
 ## Residual risks
