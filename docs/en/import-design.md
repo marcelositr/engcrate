@@ -1,6 +1,6 @@
 # Import design
 
-Status: approved import design. Import and independent export are implemented on `phase-6-1.0`; this document specifies the import contract. Final Phase 6 audit and hostile testing remain in progress. Upgrade/migration is not implemented because no newer content format has been defined.
+Status: approved import design. Import and independent export are implemented on `phase-6-1.0`; the Linux hostile-test suite has been executed and its evidence is recorded in the [Phase 6 candidate report](phase-6-report.md). Final bilingual documentation consistency review and release acceptance remain in progress. Upgrade/migration is not implemented because no newer content format has been defined.
 
 ## Approved destination mapping
 
