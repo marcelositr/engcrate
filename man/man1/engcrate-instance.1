@@ -1,0 +1,86 @@
+.TH ENGCRATE-INSTANCE 1 "December 2026" "Engcrate 1.0.0" "User Commands"
+.SH NAME
+engcrate-instance \- register, inspect and select Engcrate instances
+.SH SYNOPSIS
+.B engcrate instance register
+.I PATH
+.RI [ \-\-label " LABEL" ]
+.br
+.B engcrate instance recover
+.I PATH
+.RI [ \-\-label " LABEL" ]
+.br
+.B engcrate instance list
+.RI [ \-\-json ]
+.br
+.B engcrate instance use
+.I UUID
+.br
+.B engcrate instance current
+.RI [ \-\-json ]
+.SH DESCRIPTION
+An instance is a directory containing the user's Markdown knowledge base and an Engcrate instance marker. The machine-local registry records known instances and the default instance UUID.
+.SH COMMANDS
+.TP
+.B register PATH [\-\-label LABEL]
+Validate an existing instance marker and register the instance. LABEL is an optional human-readable label.
+.TP
+.B recover PATH [\-\-label LABEL]
+Repair an invalid registry using a validated instance. The existing invalid registry is preserved byte for byte in a uniquely named backup before being replaced. A valid registry or a missing registry is refused. Other instances must be registered again individually.
+.TP
+.B list [\-\-json]
+List registered instances and identify the configured default.
+.TP
+.B use UUID
+Set the default active instance to a registered UUID.
+.TP
+.B current [\-\-json]
+Print the instance resolved for the current invocation, including its path and selection source.
+.SH INSTANCE RESOLUTION
+For commands that operate on an instance, selection follows this order:
+.IP 1. 4
+The global
+.B \-\-instance PATH|UUID
+option, placed before the command.
+.IP 2. 4
+.B ENGCRATE_INSTANCE
+as a path or registered UUID.
+.IP 3. 4
+The nearest ancestor of the current working directory containing an instance marker.
+.IP 4. 4
+The default instance UUID in the registry.
+.PP
+An invalid explicit selection fails closed. Engcrate does not silently fall back to a different instance.
+.SH REGISTRY FILE
+On Linux, the registry is stored at
+.I $XDG_CONFIG_HOME/engcrate/instances.json
+or, when
+.B XDG_CONFIG_HOME
+is unset,
+.IR $HOME/.config/engcrate/instances.json .
+The registry is machine-local and is not part of the instance's Markdown tree.
+.SH EXAMPLES
+Register an existing instance:
+.nf
+engcrate instance register "$HOME/Knowledge" --label personal
+.fi
+.PP
+Select a registered instance:
+.nf
+engcrate instance use 6d7a2b4e-1d3f-4a65-9a10-000000000000
+.fi
+.PP
+Inspect the selected instance:
+.nf
+engcrate instance current
+.fi
+.SH EXIT STATUS
+.TP
+.B 0
+The operation completed successfully.
+.TP
+.B 2
+The operation failed. A diagnostic is written to standard error.
+.SH SEE ALSO
+.BR engcrate (1),
+.BR engcrate-mcp (1)
