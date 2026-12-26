@@ -6,7 +6,7 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 **Phases 0 through 6 are integrated into `main`.** Phase 6 was merged by PR #8 in merge commit `08306e6120d4875533ad9ec1099e9c6a17ed832b`. The `1.0.0-beta.1` release includes Markdown/Obsidian import, independent Markdown export, version 2 roll-forward import recovery and the local read-only MCP server.
 
-**Current release: `1.0.0-beta.1` (pre-release).** The final candidate passed the owner-run Linux suite (194 passed, 0 failed, 1 ignored), formatting checks and Release build. CI remains paused by explicit owner decision. No binary or crates.io package is included in this release. Linux is the only platform validated for this beta; Windows and macOS runtime validation remain deferred. See the [Linux installation guide](docs/en/linux-install.md) for source-checkout installation.
+**Current version: `1.0.0-beta.1` (beta pre-release candidate; GitHub tag and release creation pending).** The final candidate passed the owner-run Linux suite (194 passed, 0 failed, 1 ignored), formatting checks and Release build. CI remains paused by explicit owner decision. No binary or crates.io package is included in this release. Linux is the only platform validated for this beta; Windows and macOS runtime validation remain deferred. See the [Linux installation guide](docs/en/linux-install.md) for source-checkout installation.
 
 ### CLI commands
 
