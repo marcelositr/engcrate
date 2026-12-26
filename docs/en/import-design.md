@@ -1,6 +1,6 @@
 # Import design
 
-Status: approved import design. Import and independent export are implemented on `phase-6-1.0`; the full local Linux test suite, including Phase 6 hostile cases, has been executed and its evidence is recorded in the [Phase 6 candidate report](phase-6-report.md). Final bilingual documentation consistency review and release acceptance remain in progress. Upgrade/migration is not implemented because no newer content format has been defined.
+Status: approved import design. Import and independent export are implemented on `phase-6-1.0`; the full local Linux test suite, including Phase 6 hostile cases, has been executed and its evidence is recorded in the [Phase 6 candidate report](phase-6-report.md). The final bilingual documentation consistency review is complete; product-version metadata and owner release acceptance remain pending. Upgrade/migration is not implemented because no newer content format has been defined.
 
 ## Approved destination mapping
 
