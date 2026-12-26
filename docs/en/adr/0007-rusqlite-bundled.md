@@ -2,6 +2,10 @@
 
 Status: Accepted; Phase 3 independently audited by Muçarelo and integrated into main through PR #5 (merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`). Exact dependency built on Linux. Date: 2026-12-23.
 
+## Historical scope
+
+This ADR records the exact dependency decision for the Phase 3 / 0.2 beta baseline. Its production pins are superseded for the 1.0 candidate by [ADR 0011](0011-dependency-refresh-1.0.md). The historical measurements and platform proof below remain records of that earlier dependency set.
+
 ## Context
 
 ADR 0002 selects SQLite FTS5 as a disposable, rebuildable search index, but deliberately did not approve a Rust binding by inertia. The product must keep the Rust 1.88 minimum supported version, provide FTS5 consistently on Linux/macOS/Windows, and avoid depending on optional features in a host system SQLite library.
