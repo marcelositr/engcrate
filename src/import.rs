@@ -1798,6 +1798,7 @@ fn check_path(root: &Path, rel: &Path) -> Result<(), String> {
 }
 fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> {
     let mut errors = Vec::new();
+    let mut bytes_read = 0u64;
 
     for relative in journal.installed.iter().rev() {
         let destination = Path::new(relative);
@@ -1837,7 +1838,13 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
         }
 
         let expected = match read_regular_file_limited(&staged, MAX_ATTACHMENT, "staged payload") {
-            Ok(bytes) if write.matches(&bytes) => bytes,
+            Ok(bytes) if write.matches(&bytes) => {
+                if let Err(error) = charge_read_budget(&mut bytes_read, bytes.len() as u64, "import rollback") {
+                    errors.push(error);
+                    break;
+                }
+                bytes
+            }
             Ok(_) => {
                 errors.push(format!("{}: staged payload hash or size mismatch", staged.display()));
                 continue;
@@ -1848,9 +1855,23 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
             }
         };
         let target = root.join(destination);
-        match read_regular_file_limited(&target, write.size, "rollback destination") {
-            Err(error) if !target.exists() => {}
-            Ok(actual) if actual == expected => {
+        let actual = match read_regular_file_limited(&target, write.size, "rollback destination") {
+            Ok(actual) => {
+                if let Err(error) = charge_read_budget(&mut bytes_read, actual.len() as u64, "import rollback") {
+                    errors.push(error);
+                    break;
+                }
+                Some(actual)
+            }
+            Err(_) if !target.exists() => None,
+            Err(error) => {
+                errors.push(format!("{}: {error}", target.display()));
+                continue;
+            }
+        };
+        match actual {
+            None => {}
+            Some(actual) if actual == expected => {
                 if let Err(error) = fs::remove_file(&target) {
                     errors.push(format!("{}: {error}", target.display()));
                 } else if let Some(parent) = target.parent() {
@@ -1859,7 +1880,7 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
                     }
                 }
             }
-            _ => errors.push(format!("{} changed; left untouched", target.display())),
+            Some(_) => errors.push(format!("{} changed; left untouched", target.display())),
         }
     }
 
