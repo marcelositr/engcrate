@@ -1,6 +1,6 @@
 # Import design
 
-Status: approved import design. Import and independent export are implemented in the Phase 6 candidate. Baseline commit `4ceb290` passed the owner-run Linux suite (181 passed, 0 failed, 1 ignored); final audit changes are isolated on `audit/final-code-docs` and require local revalidation. The bilingual documentation has been cross-reviewed and corrected. Owner release acceptance remains pending. Upgrade/migration is not implemented because no newer content format has been defined.
+Status: approved import design. Import and independent export are implemented in the isolated 1.0 candidate branch `fix/import-recovery-roll-forward`. The owner-run Linux suite on the current branch passed 195 tests, with 0 failures and 1 ignored; this is local evidence, not a CI result. Owner release acceptance remains pending. Upgrade/migration is not implemented because no newer content format has been defined.
 
 ## Approved destination mapping
 
@@ -36,7 +36,7 @@ The root-level `notes/` destination is explicitly forbidden. Existing approved d
 - `engcrate import <SOURCE>`: dry-run by default; no destination writes.
 - `engcrate import <SOURCE> --json`: machine-readable dry-run report.
 - `engcrate import <SOURCE> --apply`: explicit application after planning.
-- `engcrate import recover <JOURNAL>`: conservative rollback from a retained transaction journal.
+- `engcrate import recover <JOURNAL>`: idempotent roll-forward from a retained transaction journal. It installs verified staged payloads that are still missing and preserves destinations that already match the journal.
 
 The import command never commits or pushes.
 
@@ -50,7 +50,7 @@ Follow [ADR 0010](adr/0010-attachment-policy.md): JPEG, PNG, GIF, WebP, PDF and 
 
 ## Transaction guarantees and limits
 
-Staging and the journal support controlled rollback and recovery. Installation is performed file by file with no-clobber semantics. A multi-file tree update is not globally atomic across Linux, macOS and Windows; the implementation must not claim otherwise. The journal records a destination as installed only after its no-clobber write succeeds. Recovery considers only destinations in that installed list and removes a file only when its content still equals the staged payload; changed or unrecognized files are left untouched. If the process or machine stops after a destination is installed but before that installation is recorded in the journal, recovery cannot prove ownership and deliberately leaves that destination untouched for manual inspection. It must never infer that every planned write was installed.
+Staging and the version 2 recovery journal support resumable, idempotent roll-forward. Installation is performed file by file with no-clobber semantics. A multi-file tree update is not globally atomic across Linux, macOS and Windows; the implementation must not claim otherwise. Each journal payload record contains its expected byte length and SHA-256 digest. Recovery verifies staged payloads against both values before installation. If a staged payload is absent, recovery accepts that item only when the destination already exists as a regular file and matches the journal's size and digest; otherwise recovery stops without modifying destinations. Changed, conflicting, symlinked or unsafe destinations are never overwritten. Recovery preflights the transaction before installing missing files. If installation is interrupted, the journal and staging area remain available so a later recovery can resume. Staging is removed only after destination verification succeeds. A reported failure can therefore leave a pending journal that must be recovered before normal content operations resume.
 
 ## Explicit non-goals
 
