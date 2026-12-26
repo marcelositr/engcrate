@@ -1162,6 +1162,15 @@ fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
     errors
 }
 
+pub(crate) fn document_type_matches_location(
+    actual_type: Option<&str>,
+    expected_type: &str,
+) -> bool {
+    actual_type == Some(expected_type)
+        || (matches!(actual_type, Some("runbook") | Some("postmortem"))
+            && matches!(expected_type, "reference" | "project-note"))
+}
+
 fn expected_document_type(root: &Path, path: &Path) -> Option<&'static str> {
     let relative = path.strip_prefix(root).ok()?;
     let parts: Vec<&str> = relative
@@ -1899,10 +1908,7 @@ pub fn validate_instance_with_limits(
                 report.errors.extend(validate_document(&parsed, &path));
                 if let Some(expected_type) = expected_document_type(root, &path) {
                     let actual_type = parsed.metadata["type"].as_str();
-                    let specialized_record =
-                        matches!(actual_type, Some("runbook") | Some("postmortem"))
-                            && matches!(expected_type, "reference" | "project-note");
-                    if actual_type != Some(expected_type) && !specialized_record {
+                    if !document_type_matches_location(actual_type, expected_type) {
                         report.errors.push(format!(
                             "{}: document type does not match its location; expected '{}', correct the type or move the file",
                             path.display(),
