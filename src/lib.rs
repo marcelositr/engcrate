@@ -2615,13 +2615,22 @@ mod attachment_validation_tests {
         let attachments = root.join("attachments");
         fs::create_dir_all(&attachments).unwrap();
         fs::write(attachments.join(".gitkeep"), b"").unwrap();
-        fs::write(attachments.join(".gitkeep-not-empty"), b"").unwrap();
-        fs::write(attachments.join(".gitkeep"), b"credential = FICTITIOUS-SECRET").unwrap();
 
         let mut report = ValidationReport::default();
         scan_attachments(root, &mut report).unwrap();
+        assert!(report.errors.is_empty());
 
-        assert!(report.errors.iter().any(|error| error.contains(".gitkeep")));
+        fs::write(
+            attachments.join(".gitkeep"),
+            b"credential = FICTITIOUS-SECRET",
+        )
+        .unwrap();
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report.errors.iter().any(|error| {
+            error.contains(".gitkeep is reserved for empty directory placeholders")
+        }));
     }
 
     #[test]
