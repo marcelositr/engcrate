@@ -2,7 +2,20 @@
 
 All notable product changes are recorded here. This project uses product SemVer independently from the Markdown content format and internal search-index schema.
 
-## [1.0.0] — Phase 6 release candidate (pending owner acceptance; not integrated into main)
+## [1.0.0-beta.1] - 2026-12-26
+
+First beta release of the integrated Phase 6 product.
+
+- Markdown and Obsidian vault import with dry-run planning, explicit apply, conservative recovery, collision protection and attachment handling.
+- Independent Markdown-and-attachment export with dry-run planning, explicit publication and no-overwrite destination rules.
+- Fail-closed native content creation when managed documents use an unknown or unsupported schema version.
+- Bounded import and export filesystem traversal; iterative managed-content validation; hardened source-file opening and change detection.
+- Version 2 roll-forward import recovery with payload size and SHA-256 verification; pending recovery blocks normal content readers and writers.
+- Local read-only MCP server over stdio and 12 Unix man pages in English and Brazilian Portuguese.
+- Linux validation: 194 tests passed, 0 failed, 1 ignored; Release build passed; dependency audit passed.
+- Linux is the only platform validated for this beta. Windows and macOS runtime validation remain deferred.
+
+## [1.0.0] — Phase 6 release candidate (historical heading; superseded by beta.1)
 
 - Markdown and Obsidian vault import with dry-run planning, explicit apply, conservative recovery, collision protection and attachment handling.
 - Independent Markdown-and-attachment export with dry-run planning, explicit publication and no-overwrite destination rules.
