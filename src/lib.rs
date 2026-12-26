@@ -660,7 +660,7 @@ fn save_registry_unlocked(registry: &Registry) -> Result<(), String> {
     let value =
         serde_json::to_value(registry).map_err(|e| format!("cannot serialize registry: {e}"))?;
     validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string())
-        .map_err(|e| e.join("\\n"))?;
+        .map_err(|e| e.join("\n"))?;
     let bytes =
         serde_json::to_vec_pretty(&value).map_err(|e| format!("cannot serialize registry: {e}"))?;
     atomic_write(&path, &bytes, true)
