@@ -843,13 +843,24 @@ fn doctor_report(explicit_instance: Option<&str>, cwd: &Path) -> serde_json::Val
                         Ok(_) if !root.is_dir() => Err(
                             "registered path is not a directory; re-register the correct instance root".to_string()
                         ),
-                        Ok(_) => Ok(()),
+                        Ok(_) => match engcrate::import::pending_import_journals(&root) {
+                            Ok(paths) if paths.is_empty() => Ok(()),
+                            Ok(paths) => Err(format!(
+                                "pending import recovery journal(s): {}",
+                                paths.iter().map(|path| path.display().to_string()).collect::<Vec<_>>().join(", ")
+                            )),
+                            Err(error) => Err(error),
+                        },
                     },
                 };
                 let (state, error, suggested_action) = match entry_result {
                     Ok(()) => ("valid", serde_json::Value::Null, serde_json::Value::Null),
                     Err(error) => {
-                        let action = "Verify the instance root and marker, then run engcrate instance register <PATH> to refresh the registry entry.";
+                        let action = if error.contains("pending import recovery") {
+                            "Run engcrate import recover <JOURNAL> for each listed journal before using the instance."
+                        } else {
+                            "Verify the instance root and marker, then run engcrate instance register <PATH> to refresh the registry entry."
+                        };
                         problems.push(format!("{}: {}", entry.path, error));
                         ("problem", json!(error), json!(action))
                     }
