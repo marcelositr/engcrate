@@ -1887,23 +1887,121 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
         }
     }
 
-    // Only installed writes need their staged payload for safe rollback.
+    // Reconcile the complete durable plan. A process can stop after publishing a
+    // destination but before recording it in `installed`; rolling back only the
+    // recorded subset would leave a partially applied import.
     for write in &journal.writes {
-        if !installed.contains(write.destination.as_str()) {
+        let staged_path = stage.join(&write.staged);
+        let destination = Path::new(&write.destination);
+        check_path(&root, destination)?;
+
+        let staged_metadata = match fs::symlink_metadata(&staged_path) {
+            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
+                Some(metadata)
+            }
+            Ok(_) => {
+                return Err(format!(
+                    "{}: staged payload must be a regular file; no recovery performed",
+                    staged_path.display()
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => {
+                return Err(format!(
+                    "{}: cannot inspect staged payload: {error}",
+                    staged_path.display()
+                ));
+            }
+        };
+
+        let target = root.join(destination);
+        let target_metadata = match fs::symlink_metadata(&target) {
+            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
+                Some(metadata)
+            }
+            Ok(_) => {
+                return Err(format!(
+                    "{}: destination is not a regular file; no recovery performed",
+                    target.display()
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => {
+                return Err(format!(
+                    "{}: cannot inspect destination: {error}",
+                    target.display()
+                ));
+            }
+        };
+
+        let Some(_) = staged_metadata else {
+            // An uninstalled write may legitimately have no payload if staging
+            // stopped before that payload was created. It is safe to ignore only
+            // when the destination is also absent. Otherwise ownership/content
+            // cannot be established, so leave everything untouched.
+            if installed.contains(write.destination.as_str()) || target_metadata.is_some() {
+                return Err(format!(
+                    "{}: staged payload is missing; no recovery performed",
+                    staged_path.display()
+                ));
+            }
+            continue;
+        };
+
+        let expected = fs::read(&staged_path)
+            .map_err(|error| format!("{}: cannot read staged payload: {error}", staged_path.display()))?;
+
+        match target_metadata {
+            Some(_) => {
+                let actual = fs::read(&target)
+                    .map_err(|error| format!("{}: cannot read destination: {error}", target.display()))?;
+                if actual != expected {
+                    return Err(format!(
+                        "{} changed; left untouched; no recovery performed",
+                        target.display()
+                    ));
+                }
+                // Matching content may have predated this transaction. Never
+                // remove or rewrite it merely because the journal is incomplete.
+            }
+            None => {
+                let parent = target.parent().ok_or("destination parent missing")?;
+                crate::create_dir_all_durable(parent)?;
+                check_path(&root, destination.parent().unwrap_or(Path::new("")))?;
+                atomic_write(&target, &expected, false).map_err(|error| {
+                    format!("{}: recovery install failed: {error}", target.display())
+                })?;
+            }
+        }
+    }
+
+    // Verify every destination that still has a staged payload before removing
+    // the journal. Missing, not-yet-started uninstalled writes are intentionally
+    // skipped; all other writes must now match their staged bytes.
+    for write in &journal.writes {
+        let staged_path = stage.join(&write.staged);
+        if !staged_path.exists() {
             continue;
         }
-        let staged_path = stage.join(&write.staged);
-        let metadata = fs::symlink_metadata(&staged_path)
-            .map_err(|e| format!("{}: staged payload unavailable: {e}", staged_path.display()))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
+        let target = root.join(&write.destination);
+        check_path(&root, Path::new(&write.destination))?;
+        let expected = fs::read(&staged_path).map_err(|error| error.to_string())?;
+        let actual = fs::read(&target).map_err(|error| {
+            format!("{}: destination missing after recovery: {error}", target.display())
+        })?;
+        if actual != expected {
             return Err(format!(
-                "{}: staged payload must be a regular file; no recovery performed",
-                staged_path.display()
+                "{}: destination verification failed; no recovery cleanup performed",
+                target.display()
             ));
         }
     }
 
-    rollback(&root, &stage, &journal)
+    fs::remove_dir_all(&stage)
+        .map_err(|error| format!("recovery applied but staging cleanup failed: {error}"))?;
+    let parent = stage.parent().ok_or("staging directory has no parent")?;
+    crate::sync_directory(parent)
+}
 }
 #[cfg(test)]
 mod tests {
@@ -2540,6 +2638,66 @@ mod tests {
 
         assert!(!stage.exists());
         assert!(!root.join("reference/not-installed.md").exists());
+    }
+
+    #[test]
+    fn recovery_rolls_forward_unrecorded_published_write_and_missing_write() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let stage = root.join(".engcrate/tmp/import-roll-forward");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
+
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+
+        fs::write(stage.join("payload-0"), b"published before journal update").unwrap();
+        fs::write(stage.join("payload-1"), b"not published yet").unwrap();
+        fs::write(
+            root.join("reference/already-published.md"),
+            b"published before journal update",
+        )
+        .unwrap();
+
+        let journal = Journal {
+            version: 1,
+            stage_dir: ".engcrate/tmp/import-roll-forward".into(),
+            writes: vec![
+                JournalWrite {
+                    destination: "reference/already-published.md".into(),
+                    staged: "payload-0".into(),
+                },
+                JournalWrite {
+                    destination: "reference/not-yet-published.md".into(),
+                    staged: "payload-1".into(),
+                },
+            ],
+            installed: Vec::new(),
+        };
+        let journal_path = stage.join("journal.json");
+        fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+
+        recover_import(root, &journal_path).unwrap();
+
+        assert_eq!(
+            fs::read(root.join("reference/already-published.md")).unwrap(),
+            b"published before journal update"
+        );
+        assert_eq!(
+            fs::read(root.join("reference/not-yet-published.md")).unwrap(),
+            b"not published yet"
+        );
+        assert!(!stage.exists());
     }
 
     #[test]
