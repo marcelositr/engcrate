@@ -1870,6 +1870,17 @@ pub struct RecoveryReport {
 }
 
 pub fn recover_import(root: &Path, journal_path: &Path) -> Result<RecoveryReport, String> {
+    recover_import_with_hook(root, journal_path, |_| Ok(()))
+}
+
+fn recover_import_with_hook<F>(
+    root: &Path,
+    journal_path: &Path,
+    mut after_install: F,
+) -> Result<RecoveryReport, String>
+where
+    F: FnMut(usize) -> Result<(), String>,
+{
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     crate::load_marker(&root)?;
 
@@ -2062,15 +2073,40 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<RecoveryReport
 
     // All conflicts have been checked. Complete the missing writes without
     // replacing anything that appeared after preflight.
-    let installed_count = pending_installs.len();
-    let already_present_count = journal.writes.len().saturating_sub(installed_count);
+    let pending_count = pending_installs.len();
+    let already_present_count = journal.writes.len().saturating_sub(pending_count);
+    let mut installed_this_run = 0usize;
     for (destination, target, expected) in pending_installs {
-        let parent = target.parent().ok_or("destination parent missing")?;
-        crate::create_dir_all_durable(parent)?;
-        check_path(&root, destination.parent().unwrap_or(Path::new("")))?;
-        atomic_write(&target, &expected, false)
-            .map_err(|error| format!("{}: recovery install failed: {error}", target.display()))?;
+        let install_result = (|| -> Result<(), String> {
+            let parent = target.parent().ok_or("destination parent missing")?;
+            crate::create_dir_all_durable(parent)?;
+            check_path(&root, destination.parent().unwrap_or(Path::new("")))?;
+            atomic_write(&target, &expected, false)?;
+            after_install(installed_this_run + 1)?;
+            Ok(())
+        })();
+
+        if let Err(error) = install_result {
+            let current_was_published = read_regular_file_limited(
+                &target,
+                expected.len() as u64,
+                "recovery destination",
+            )
+            .map(|actual| actual == expected)
+            .unwrap_or(false);
+            let completed_pending = installed_this_run
+                + usize::from(current_was_published);
+            let completed_total = already_present_count + completed_pending;
+            let remaining = pending_count.saturating_sub(completed_pending);
+            return Err(format!(
+                "recovery incomplete: {completed_total} of {} journal destinations are verified; {remaining} pending installation(s) remain; journal retained at {}: {error}",
+                journal.writes.len(),
+                requested.display()
+            ));
+        }
+        installed_this_run += 1;
     }
+    let installed_count = pending_count;
 
     // Verify every destination against its staged payload before removing
     // the journal. Every payload must exist because the journal is written only
