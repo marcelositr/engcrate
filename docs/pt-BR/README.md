@@ -1,6 +1,6 @@
 # Engcrate: visão geral
 
-Engcrate é um segundo cérebro local para engenharia de software e projetos. Markdown e Git são a fonte da verdade. A CLI em Rust captura, organiza, pesquisa e valida. A branch `phase-6-1.0` implementa importação Markdown/Obsidian e exportação independente em Markdown; ambas aguardam validação Linux final e auditoria antes de integrar à `main`. Upgrade/migração não está implementado, pois ainda não existe um formato de conteúdo mais novo. Um servidor MCP local, somente leitura via stdio, entrega contexto selecionado a clientes de IA. Obsidian é visualizador/editor opcional, não requisito.
+Engcrate é um segundo cérebro local para engenharia de software e projetos. Markdown e Git são a fonte da verdade. A CLI em Rust captura, organiza, pesquisa e valida. A branch `phase-6-1.0` implementa importação Markdown/Obsidian e exportação independente em Markdown; a suíte de testes hostis foi executada no Linux, enquanto a revisão documental bilíngue final e os critérios de release 1.0 continuam abertos. Upgrade/migração não está implementado, pois ainda não existe um formato de conteúdo mais novo. Um servidor MCP local, somente leitura via stdio, entrega contexto selecionado a clientes de IA. Obsidian é visualizador/editor opcional, não requisito.
 
 Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 derivado e reconstruível; sincronização pelo Git, com commit manual; sem serviço hospedado pelo Engcrate, telemetria, IA embutida ou chaves de API; uma instância ativa por execução; conteúdo de notas é dado não confiável.
 
@@ -39,6 +39,7 @@ Pré-requisitos de uma eventual distribuição pública: reservar `engcrate` no 
 - [Relatório da Fase 3](fase-3.md)
 - [Relatório da Fase 4](fase-4.md)
 - [Relatório da Fase 5: beta privado Linux](fase-5.md)
+- [Relatório candidato da Fase 6](fase-6.md)
 
 ## Estado das fases
 
