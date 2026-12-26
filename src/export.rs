@@ -271,6 +271,12 @@ fn publish_export(report: &ExportReport) -> Result<(), String> {
                 destination.display()
             ));
         }
+        crate::sync_directory(parent).map_err(|error| {
+            format!(
+                "{}: export was published, but its parent directory could not be synchronized: {error}",
+                destination.display()
+            )
+        })?;
     }
 
     Ok(())
@@ -363,7 +369,12 @@ fn publish_staging_directory_at(
     if result < 0 {
         return Err(std::io::Error::last_os_error());
     }
-    parent.sync_all()?;
+    parent.sync_all().map_err(|error| {
+        std::io::Error::new(
+            error.kind(),
+            format!("export was published, but its parent directory could not be synchronized: {error}"),
+        )
+    })?;
     Ok(())
 }
 
