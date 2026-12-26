@@ -673,7 +673,7 @@ pub fn load_registry() -> Result<Registry, String> {
 
 struct RegistryLock {
     // The OS releases the advisory lock when this file handle is dropped.
-    file: File,
+    _file: File,
 }
 
 fn lock_registry() -> Result<RegistryLock, String> {
@@ -732,7 +732,7 @@ fn lock_registry() -> Result<RegistryLock, String> {
             lock_path.display()
         )
     })?;
-    Ok(RegistryLock { file })
+    Ok(RegistryLock { _file: file })
 }
 
 fn save_registry_unlocked(registry: &Registry) -> Result<(), String> {
