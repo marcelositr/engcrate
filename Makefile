@@ -29,10 +29,10 @@ build:
 install: build
 	$(INSTALL) -D -m 0755 target/release/engcrate "$(DESTDIR)$(BINDIR)/engcrate"
 	for page in $(MAN1_PAGES); do \
-		$(INSTALL) -D -m 0644 "$page" "$(DESTDIR)$(MANDIR)/man1/$$(basename "$$page")" || exit $?; \
+		$(INSTALL) -D -m 0644 "$$page" "$(DESTDIR)$(MANDIR)/man1/$$(basename "$$page")" || exit $$?; \
 	done
 	for page in $(MAN1_PT_BR_PAGES); do \
-		$(INSTALL) -D -m 0644 "$page" "$(DESTDIR)$(MANDIR)/pt_BR/man1/$$(basename "$$page")" || exit $?; \
+		$(INSTALL) -D -m 0644 "$$page" "$(DESTDIR)$(MANDIR)/pt_BR/man1/$$(basename "$$page")" || exit $$?; \
 	done
 
 uninstall:
@@ -41,14 +41,14 @@ uninstall:
 		rm -f "$(DESTDIR)$(MANDIR)/man1/$$(basename "$$page")"; \
 	done
 	for page in $(MAN1_PT_BR_PAGES); do \
-		rm -f "$(DESTDIR)$(MANDIR)/pt_BR/man1/$(basename "$page")"; \
+		rm -f "$(DESTDIR)$(MANDIR)/pt_BR/man1/$(basename "$$page")"; \
 	done
 
 check-man:
 	@if command -v mandoc >/dev/null 2>&1; then \
-		for page in $(MAN1_PAGES) $(MAN1_PT_BR_PAGES); do mandoc -Tlint "$page" || exit $?; done; \
+		for page in $(MAN1_PAGES) $(MAN1_PT_BR_PAGES); do mandoc -Tlint "$$page" || exit $$?; done; \
 	elif command -v groff >/dev/null 2>&1; then \
-		for page in $(MAN1_PAGES) $(MAN1_PT_BR_PAGES); do groff -man -Tutf8 -z "$page" || exit $?; done; \
+		for page in $(MAN1_PAGES) $(MAN1_PT_BR_PAGES); do groff -man -Tutf8 -z "$$page" || exit $$?; done; \
 	else \
 		echo "check-man requires mandoc or groff"; exit 1; \
 	fi
