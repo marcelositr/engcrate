@@ -1,7 +1,7 @@
 # Phase 6 report: Markdown import and independent export
 
 Date: 2026-12-26  
-Branch: `fix/import-recovery-roll-forward` (based on the reviewed `audit/final-code-docs` candidate)  
+Integration: PR #8 into `main`; Unix manual pages integrated by PR #9  
 Product version: `1.0.0-beta.1`  
 Status: **MERGED INTO MAIN; BETA RELEASE PREPARED**
 
@@ -99,9 +99,9 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 ## Remaining release gates
 
-This report records the Phase 6 / 1.0 candidate; it does not declare a 1.0 release or close the phase. The bilingual documentation has been cross-reviewed and corrected on this branch. Remaining gates are:
+This report records the integrated Phase 6 implementation and the `1.0.0-beta.1` pre-release candidate. GitHub tag and pre-release creation are tracked separately from this code/documentation update.
 
 1. Final candidate HEAD `035ec84aa56201b6695e00c0395e6ab8c3e89363` passed `cargo test --all-targets` (194 passed, 0 failed, 1 ignored), `cargo build --release --all-targets`, `cargo fmt --all -- --check`, and `git diff --check`. `cargo audit` and `cargo deny check` passed on the preceding lockfile state; the final change only scopes the direct `libc` dependency to Unix targets and does not change the lockfile.
 2. The independent final audit approved the candidate for merge, and the changes were integrated into `main`. The owner-run Linux validation evidence is recorded above. CI remains paused; no CI result is claimed.
 
-No migration implementation is a release gate.
+No migration implementation is a release gate. CI remains paused and was not run.
