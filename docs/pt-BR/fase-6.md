@@ -3,7 +3,7 @@
 Data: 2026-12-26  
 Branch: `audit/final-code-docs` (baseada no commit `4ceb290` de `phase-6-1.0`)  
 Versão do produto: candidata `1.0.0`; a `main` integrada continua em `0.2.0-beta.1`  
-Estado: **CORREÇÕES DA AUDITORIA FINAL DE CÓDIGO/DOCUMENTAÇÃO PREPARADAS; REVALIDAÇÃO LOCAL E ACEITE DO RELEASE PENDENTES**
+Estado: **AUDITORIA FINAL DE CÓDIGO EM ANDAMENTO; TESTES DIRECIONADOS DA RECUPERAÇÃO APROVADOS; ACEITE DO RELEASE PENDENTE**
 
 ## Escopo e decisões
 
@@ -25,7 +25,7 @@ As alterações candidatas estão isoladas na branch privada `audit/final-code-d
 - Resolve wikilinks somente quando não há ambiguidade. Links quebrados ou ambíguos são preservados e relatados, nunca adivinhados.
 - Relata entradas importadas, convertidas, excluídas, conflitantes, não resolvidas e com metadados desconhecidos, além de avisos sobre anexos.
 - Recusa destinos existentes e colisões. Nunca sobrescreve conteúdo do usuário.
-- Usa staging e journal de recuperação para rollback controlado. A árvore de origem permanece somente leitura.
+- Usa staging e journal de recuperação para rollback em falhas normais de aplicação e roll-forward idempotente após publicação interrompida. A árvore de origem permanece somente leitura.
 
 ### Exportação
 
@@ -45,7 +45,7 @@ As alterações candidatas estão isoladas na branch privada `audit/final-code-d
 
 ## Evidências de verificação Linux
 
-O dono executou a suíte local completa de validação no Linux na linha de base do commit `4ceb290`, após a correção de `.gitkeep` na importação/exportação:
+O dono executou a suíte local completa de validação no Linux na linha de base do commit `4ceb290`, após a correção de `.gitkeep` na importação/exportação. Esta é uma evidência histórica de linha de base, não o resultado do patch mais recente de recuperação:
 
 | Verificação | Resultado |
 |---|---:|
@@ -60,15 +60,15 @@ O dono executou a suíte local completa de validação no Linux na linha de base
 | `cargo fmt --all -- --check` | Aprovado |
 | `git diff --check` | Aprovado |
 
-Esse resultado de 181 testes é evidência da linha de base no commit `4ceb290`, anterior às alterações de código da auditoria final descritas abaixo. A branch de auditoria final ainda não foi executada localmente. Nenhum resultado de CI é alegado.
+Esse resultado de 181 testes é evidência da linha de base no commit `4ceb290`. Na candidata da auditoria final, `cargo test --all-targets` passou posteriormente com 189 aprovados, 0 falhas e 1 ignorado, antes do patch final de recuperação roll-forward. Depois desse patch, o dono executou `cargo test --lib import::tests`: 32 aprovados, 0 falhas. A suíte completa de todos os alvos não foi repetida após essa alteração pontual de recuperação. Nenhum resultado de CI é alegado.
 
 ## Linha de base do MCP Inspector externo
 
-Na linha de base candidata 1.0, antes da branch de auditoria final, o responsável concluiu o handshake do MCP Inspector e exercitou as oito ferramentas anunciadas. Todas as chamadas retornaram `isError: false`; todas as ferramentas foram anotadas como somente leitura, e as respostas carregaram o marcador de fronteira de dados não confiáveis da instância. O modo estrito do Inspector reportou zero erros e dois avisos de portabilidade: as propriedades opcionais `project` e `types` usam tipos union válidos do JSON Schema (`["string","null"]` e `["array","null"]`). Alguns clientes que implementam somente um subconjunto restrito de schemas com tipo único podem rejeitar ou ignorar essas constraints. É um aviso de compatibilidade de clientes, não um resultado de JSON Schema inválido. O Inspector ainda não foi executado novamente após as alterações de código da auditoria final.
+Na linha de base candidata 1.0, antes da branch de auditoria final, o responsável concluiu o handshake do MCP Inspector e exercitou as oito ferramentas anunciadas. Todas as chamadas retornaram `isError: false`; todas as ferramentas foram anotadas como somente leitura, e as respostas carregaram o marcador de fronteira de dados não confiáveis da instância. O modo estrito do Inspector reportou zero erros e dois avisos de portabilidade: as propriedades opcionais `project` e `types` usam tipos union válidos do JSON Schema (`["string","null"]` e `["array","null"]`). Alguns clientes que implementam somente um subconjunto restrito de schemas com tipo único podem rejeitar ou ignorar essas constraints. É um aviso de compatibilidade de clientes, não um resultado de JSON Schema inválido. O Inspector foi executado novamente após as alterações da auditoria final e antes do patch posterior, restrito à recuperação de importação; esse patch não alterou o código MCP. O modo estrito reportou 0 erros e os mesmos 2 avisos de portabilidade em schemas válidos. As oito chamadas de ferramentas passaram; verificações negativas de traversal, diretórios reservados, arquivos com segredos e symlinks para fora da instância foram bloqueadas sem expor conteúdo secreto.
 
 ## Correções da auditoria final (2026-12-26)
 
-A branch isolada `audit/final-code-docs` acrescenta oito testes de regressão e as seguintes correções à linha de base anteriormente validada. Os resultados dependem da execução local pelo responsável:
+A candidata da auditoria final acrescenta nove testes de regressão, incluindo o teste posterior de recuperação de importação, e as seguintes correções à linha de base anteriormente validada. A suíte completa e os resultados direcionados posteriores à correção estão registrados acima; a CI não foi executada por decisão explícita:
 
 - A validação ignora `.gitkeep` somente quando é um placeholder vazio. Placeholders não vazios são rejeitados em conteúdo gerenciado e anexos.
 - A detecção de SVG também rejeita elementos raiz XML que usam prefixo de namespace.
@@ -79,8 +79,7 @@ A branch isolada `audit/final-code-docs` acrescenta oito testes de regressão e 
 - Atualizações do registro usam `File::lock` da biblioteca padrão Rust 1.89, substituindo a implementação anterior exclusiva de Unix. Isso utiliza os backends Unix e Windows da biblioteca padrão. O teste E2E de registros concorrentes deixou de ser restrito a Unix e pode executar em todas as plataformas; a validação de runtime em Windows/macOS ainda não foi realizada.
 - A exportação sincroniza o conteúdo dos arquivos copiados e a árvore de diretórios preparada antes da publicação; depois sincroniza o diretório-pai no Unix. A criação de instâncias e projetos sincroniza seus diretórios preparados e o pai no Unix. A sincronização de diretórios é explicitamente no-op em plataformas não Unix; portanto, não se promete durabilidade contra queda de energia nesses alvos.
 
-Essas alterações ainda não foram executadas localmente pelo responsável. O resultado de 181 testes acima pertence à linha de base do commit `4ceb290`, não a esta branch de auditoria.
-
+Os testes locais também confirmaram: `cargo fmt --all` e a suíte direcionada de importação passaram após o patch de recuperação; a execução completa anterior da candidata teve 189 aprovados, 0 falhas e 1 ignorado. O build Release, `cargo audit` (123 dependências, sem achados), `cargo deny check` (as quatro verificações passaram, com cinco avisos visíveis de duplicidades transitivas), instalação isolada 1.0.0, varredura de links Markdown (100 arquivos/134 links/0 problemas) e verificações MCP Inspector foram concluídos antes do patch restrito à recuperação. Nenhum resultado de CI é alegado.
 
 ## Propriedades de segurança e limitações residuais
 
@@ -101,8 +100,7 @@ A Fase 6 não entrega repositório público, publicação no crates.io, ação s
 
 Este relatório registra a candidata da Fase 6/1.0; não declara o lançamento 1.0 nem encerra a fase. A documentação bilíngue foi revisada em cruzamento e corrigida nesta branch. Restam os seguintes critérios:
 
-1. Os metadados da versão do pacote em `Cargo.toml` e a entrada do pacote raiz em `Cargo.lock` agora estão em `1.0.0`; as versões dos formatos de conteúdo e do índice permanecem inalteradas.
-2. Executar formatação, suíte completa de testes, build Release, auditoria de dependências e verificações de diff na branch `audit/final-code-docs`; não declarar resultados antes da execução.
-3. Obter o aceite explícito do dono antes de integrar a branch à `main` ou executar qualquer ação de release/publicação.
+1. A alteração mais recente da recuperação de importação passou na suíte direcionada (32/32 testes de importação); a suíte completa da candidata passou antes dessa alteração pontual (189 aprovados, 0 falhas e 1 ignorado). O build Release e as verificações de dependências também foram concluídos antes do patch restrito à recuperação.
+2. Obter o aceite explícito do dono antes de integrar a candidata à `main` ou executar qualquer ação de release/publicação. Este relatório não implica merge, release ou publicação.
 
 A implementação de migração não é critério de lançamento.
