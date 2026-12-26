@@ -10,6 +10,7 @@ MAN1_PAGES = \
 	man/man1/engcrate-import.1 \
 	man/man1/engcrate-export.1 \
 	man/man1/engcrate-instance.1 \
+	man/man1/engcrate-search.1 \
 	man/man1/engcrate-mcp.1
 
 .PHONY: build install uninstall check-man
@@ -20,7 +21,7 @@ build:
 install: build
 	$(INSTALL) -D -m 0755 target/release/engcrate "$(DESTDIR)$(BINDIR)/engcrate"
 	for page in $(MAN1_PAGES); do \
-		$(INSTALL) -D -m 0644 "$$page" "$(DESTDIR)$(MANDIR)/man1/$$(basename "$$page")"; \
+		$(INSTALL) -D -m 0644 "$page" "$(DESTDIR)$(MANDIR)/man1/$(basename "$page")" || exit $?; \
 	done
 
 uninstall:
