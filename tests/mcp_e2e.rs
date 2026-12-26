@@ -866,10 +866,7 @@ fn validate_instance_enforces_one_total_read_budget_for_markdown_and_attachments
     )
     .unwrap();
 
-    let responses = run_mcp(
-        temp.path(),
-        &[call(1, "validate_instance", json!({}))],
-    );
+    let responses = run_mcp(temp.path(), &[call(1, "validate_instance", json!({}))]);
     assert!(tool_is_error(&responses[0]));
     assert!(
         tool_data(&responses[0])["error"]
