@@ -26,7 +26,7 @@ This document is the durable repository record of the 24 product decisions appro
 15. **Business model.** Engcrate is free and open source. There is no paid plan.
 16. **Import.** Import supports generic Markdown directories and Obsidian vaults. It must produce a report identifying what was imported, converted and excluded.
 17. **User model.** Version 1.0 is for individual use. Sharing is performed by the user through Git.
-18. **Attachments.** Attachments are local and stored in a dedicated directory. The normative allowlist, content-based identification, per-file limit and aggregate-growth warning are defined in [ADR 0010](adr/0010-attachment-policy.md): JPEG, PNG, GIF, WebP, PDF and plain text; no executable formats or SVG; 10 MB maximum per attachment; warn when aggregate attachments exceed 100 MB, without blocking.
+18. **Attachments.** Attachments are local and stored in a dedicated directory. The normative allowlist, content-based identification, per-file limit and aggregate-growth warning are defined in [ADR 0010](adr/0010-attachment-policy.md): JPEG, PNG, GIF, WebP, PDF and plain text; no executable formats or SVG; 10 MiB maximum per attachment; warn when aggregate attachments exceed 100 MiB, without blocking.
 19. **No task manager.** Engcrate is not a task manager. The next step for a project belongs in `state.md`.
 20. **Manual Git operations.** Git commits are manual. Engcrate may warn that changes are pending and suggest a commit message, but it must never commit or push automatically.
 21. **Multiple instances.** Multiple instances are allowed, with exactly one active instance per invocation.
@@ -45,4 +45,5 @@ A future public release requires a final availability check for the product name
 - [ADR index and architectural decisions](adr/)
 - [ADR 0008: Linux-first private beta and deferred platform proof](adr/0008-linux-first-private-beta.md)
 - [ADR 0010: attachment policy](adr/0010-attachment-policy.md)
+- [ADR 0011: dependency refresh for the 1.0 candidate](adr/0011-dependency-refresh-1.0.md)
 - [Product specification](specification.md)
