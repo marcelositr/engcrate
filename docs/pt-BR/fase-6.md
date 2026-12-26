@@ -62,6 +62,10 @@ O dono executou a suíte local completa de validação no Linux na linha de base
 
 Esse resultado de 181 testes é evidência da linha de base no commit `4ceb290`, anterior às alterações de código da auditoria final descritas abaixo. A branch de auditoria final ainda não foi executada localmente. Nenhum resultado de CI é alegado.
 
+## Linha de base do MCP Inspector externo
+
+No commit de linha de base `4ceb290`, o responsável concluiu o handshake do MCP Inspector e exercitou as oito ferramentas anunciadas. Todas as chamadas retornaram `isError: false`; todas as ferramentas foram anotadas como somente leitura, e as respostas carregaram o marcador de fronteira de dados não confiáveis da instância. O modo estrito do Inspector reportou zero erros e dois avisos de portabilidade: as propriedades opcionais `project` e `types` usam tipos union válidos do JSON Schema (`["string","null"]` e `["array","null"]`). Alguns clientes que implementam somente um subconjunto restrito de schemas com tipo único podem rejeitar ou ignorar essas constraints. É um aviso de compatibilidade de clientes, não um resultado de JSON Schema inválido. O Inspector ainda não foi executado novamente após as alterações de código da auditoria final.
+
 ## Correções da auditoria final (2026-12-26)
 
 A branch isolada `audit/final-code-docs` acrescenta as seguintes correções à linha de base anteriormente validada:
