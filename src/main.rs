@@ -192,7 +192,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
 
     crate::sync_directory(&parent).map_err(|error| {
         format!(
-            "{}: instance was published, but its parent directory could not be synchronized: {error}",
+            "{}: instance was published but is not yet registered; its parent directory could not be synchronized: {error}. After checking the directory, register it with engcrate instance register <PATH>",
             destination.display()
         )
     })?;
