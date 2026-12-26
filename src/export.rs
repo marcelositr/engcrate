@@ -384,7 +384,9 @@ fn publish_staging_directory_at(
     parent.sync_all().map_err(|error| {
         std::io::Error::new(
             error.kind(),
-            format!("export was published, but its parent directory could not be synchronized: {error}"),
+            format!(
+                "export was published, but its parent directory could not be synchronized: {error}"
+            ),
         )
     })?;
     Ok(())
@@ -590,12 +592,8 @@ fn sync_directory_tree(directory: &Path) -> Result<(), String> {
             )
         })?;
         let path = entry.path();
-        let metadata = fs::symlink_metadata(&path).map_err(|error| {
-            format!(
-                "{}: cannot inspect staged entry: {error}",
-                path.display()
-            )
-        })?;
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("{}: cannot inspect staged entry: {error}", path.display()))?;
         if metadata.file_type().is_symlink() {
             return Err(format!(
                 "{}: staged export unexpectedly contains a symlink",
