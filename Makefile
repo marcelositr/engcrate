@@ -32,7 +32,7 @@ install: build
 		$(INSTALL) -D -m 0644 "$page" "$(DESTDIR)$(MANDIR)/man1/$$(basename "$$page")" || exit $?; \
 	done
 	for page in $(MAN1_PT_BR_PAGES); do \
-		$(INSTALL) -D -m 0644 "$page" "$(DESTDIR)$(MANDIR)/pt_BR/man1/$(basename "$page")" || exit $?; \
+		$(INSTALL) -D -m 0644 "$page" "$(DESTDIR)$(MANDIR)/pt_BR/man1/$$(basename "$$page")" || exit $?; \
 	done
 
 uninstall:
