@@ -823,6 +823,7 @@ pub fn recover_instance_registry(
         .canonicalize()
         .map_err(|error| format!("{}: cannot resolve instance path: {error}", root.display()))?;
     let marker = load_marker(&root)?;
+    let path_string = registry_path_string(&root)?;
     let _lock = lock_registry()?;
     let registry_file = registry_path()?;
 
@@ -864,7 +865,7 @@ pub fn recover_instance_registry(
         active_instance_id: Some(marker.instance_id.clone()),
         instances: vec![RegistryEntry {
             instance_id: marker.instance_id.clone(),
-            path: root.to_string_lossy().to_string(),
+            path: path_string,
             label,
         }],
     };
@@ -906,9 +907,9 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
         .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance path: {e}", root.display()))?;
     let marker = load_marker(&root)?;
+    let path_string = registry_path_string(&root)?;
     let _lock = lock_registry()?;
     let mut registry = load_registry()?;
-    let path_string = root.to_string_lossy().to_string();
     if let Some(other) = registry
         .instances
         .iter()
@@ -1005,14 +1006,14 @@ pub fn resolve_instance(explicit: Option<&str>, cwd: &Path) -> Result<ResolvedIn
         };
     }
     if let Some(value) = std::env::var_os("ENGCRATE_INSTANCE") {
-        let value = value.to_string_lossy().to_string();
-        return if Uuid::parse_str(&value).is_ok() {
-            let mut found = resolve_registered(&value)?;
-            found.source = "ENGCRATE_INSTANCE UUID";
-            Ok(found)
-        } else {
-            resolve_path(Path::new(&value), "ENGCRATE_INSTANCE path")
-        };
+        if let Some(value_text) = value.to_str() {
+            if Uuid::parse_str(value_text).is_ok() {
+                let mut found = resolve_registered(value_text)?;
+                found.source = "ENGCRATE_INSTANCE UUID";
+                return Ok(found);
+            }
+        }
+        return resolve_path(Path::new(&value), "ENGCRATE_INSTANCE path");
     }
     let mut current = Some(cwd);
     while let Some(dir) = current {
@@ -1247,8 +1248,34 @@ fn is_markdown_file(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn is_windows_reserved_component(value: &str) -> bool {
+    let base = value.split('.').next().unwrap_or("");
+    let uppercase = base.to_ascii_uppercase();
+    matches!(
+        uppercase.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|prefix| {
+        uppercase
+            .strip_prefix(prefix)
+            .map(|suffix| matches!(suffix, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"))
+            .unwrap_or(false)
+    })
+}
+
 fn is_kebab_component(value: &str) -> bool {
-    !value.is_empty() && value.is_ascii() && slugify(value) == value
+    !value.is_empty()
+        && value.is_ascii()
+        && slugify(value) == value
+        && !is_windows_reserved_component(value)
+}
+
+fn registry_path_string(path: &Path) -> Result<String, String> {
+    path.to_str().map(str::to_owned).ok_or_else(|| {
+        format!(
+            "{}: instance path is not valid UTF-8 and cannot be stored in the instance registry; choose a UTF-8 path",
+            path.display()
+        )
+    })
 }
 
 fn validate_managed_path(root: &Path, path: &Path) -> Vec<String> {
@@ -2446,6 +2473,38 @@ mod phase2_validation_tests {
         );
         assert!(!validate_managed_path(&root, &root.join("projects/demo/state.MD")).is_empty());
         assert!(!validate_managed_path(&root, &root.join("inbox/nested/capture.md")).is_empty());
+    }
+
+    #[test]
+    fn windows_reserved_device_names_are_rejected_as_managed_components() {
+        for name in ["con", "prn", "aux", "nul", "com1", "com9", "lpt1", "lpt9"] {
+            assert!(!is_kebab_component(name), "{name}");
+        }
+        for name in ["CON", "NUL.md", "COM1", "LPT9", "CONIN$", "CONOUT$"] {
+            assert!(is_windows_reserved_component(name), "{name}");
+        }
+
+        let root = PathBuf::from("vault");
+        for name in ["con.md", "nul.md", "com1.md", "lpt9.md"] {
+            assert!(
+                !validate_managed_path(&root, &root.join("reference").join(name)).is_empty(),
+                "{name}"
+            );
+        }
+        assert!(
+            !validate_managed_path(&root, &root.join("projects/con/state.md")).is_empty()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn registry_paths_reject_non_utf8_without_lossy_conversion() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let path = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/engcrate-\xff".to_vec()));
+        let error = registry_path_string(&path).unwrap_err();
+
+        assert!(error.contains("not valid UTF-8"));
     }
 
     #[test]
