@@ -271,6 +271,18 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             .map(slugify)
             .filter(|s| !s.is_empty())
             .or_else(|| project_from_path(&e.relative));
+        if project
+            .as_deref()
+            .map(crate::is_windows_reserved_component)
+            .unwrap_or(false)
+        {
+            exclude(
+                &mut r,
+                &e.relative,
+                "project name is reserved on Windows; rename the project before importing",
+            );
+            continue;
+        }
         if (declared_type == "decision"
             || e.relative
                 .components()
@@ -840,6 +852,11 @@ fn safe_name(p: &Path, ext: Option<&str>) -> Result<PathBuf, String> {
             } else {
                 slugify(stem)
             };
+            let slug = if crate::is_windows_reserved_component(&slug) {
+                format!("file-{slug}")
+            } else {
+                slug
+            };
             let e = ext
                 .or_else(|| Path::new(x).extension().and_then(|s| s.to_str()))
                 .unwrap_or("dat")
@@ -848,7 +865,11 @@ fn safe_name(p: &Path, ext: Option<&str>) -> Result<PathBuf, String> {
         } else {
             let slug = slugify(x);
             if !slug.is_empty() {
-                out.push(slug)
+                if crate::is_windows_reserved_component(&slug) {
+                    out.push(format!("folder-{slug}"));
+                } else {
+                    out.push(slug);
+                }
             }
         }
     }
@@ -1822,6 +1843,22 @@ mod tests {
             warnings: Vec::new(),
             items: Vec::new(),
         }
+    }
+
+    #[test]
+    fn safe_name_normalizes_windows_reserved_components() {
+        assert_eq!(
+            safe_name(Path::new("CON.md"), Some("md")).unwrap(),
+            PathBuf::from("file-con.md")
+        );
+        assert_eq!(
+            safe_name(Path::new("CON/image.png"), Some("png")).unwrap(),
+            PathBuf::from("folder-con/image.png")
+        );
+        assert_eq!(
+            safe_name(Path::new("NUL.txt"), Some("txt")).unwrap(),
+            PathBuf::from("file-nul.txt")
+        );
     }
 
     #[test]
