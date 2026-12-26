@@ -1329,11 +1329,28 @@ pub const MCP_MAX_SCAN_DEPTH: usize = 32;
 
 pub(crate) struct ScanBudget {
     entries: usize,
+    bytes_read: u64,
 }
 
 impl ScanBudget {
     pub(crate) fn mcp() -> Self {
-        Self { entries: 0 }
+        Self {
+            entries: 0,
+            bytes_read: 0,
+        }
+    }
+
+    pub(crate) fn consume_bytes(&mut self, bytes: u64, path: &Path) -> Result<(), String> {
+        let total = self.bytes_read.saturating_add(bytes);
+        if total > crate::knowledge::MAX_SCAN_BYTES {
+            return Err(format!(
+                "{}: MCP filesystem scan exceeds the {}-byte total read limit",
+                path.display(),
+                crate::knowledge::MAX_SCAN_BYTES
+            ));
+        }
+        self.bytes_read = total;
+        Ok(())
     }
 
     fn visit(&mut self, depth: usize, path: &Path) -> Result<(), String> {
@@ -1603,8 +1620,16 @@ fn scan_attachments_inner(
                     ));
                 }
 
-                match inspect_stored_attachment(&path) {
-                    Ok((size, content)) => {
+                match inspect_stored_attachment(
+                    &path,
+                    budget
+                        .as_deref()
+                        .map(|current| crate::knowledge::MAX_SCAN_BYTES.saturating_sub(current.bytes_read)),
+                ) {
+                    Ok((size, content, bytes_read)) => {
+                        if let Some(current) = budget.as_deref_mut() {
+                            current.consume_bytes(bytes_read, &path)?;
+                        }
                         attachment_total_bytes = attachment_total_bytes.saturating_add(size);
                         if size > crate::attachment::MAX_ATTACHMENT_BYTES {
                             report.errors.push(format!(
@@ -1647,7 +1672,8 @@ fn scan_attachments_inner(
 
 fn inspect_stored_attachment(
     path: &Path,
-) -> Result<(u64, Option<(&'static str, &'static str)>), String> {
+    read_budget: Option<u64>,
+) -> Result<(u64, Option<(&'static str, &'static str)>, u64), String> {
     let before = fs::symlink_metadata(path).map_err(|error| {
         format!(
             "{}: cannot inspect attachment metadata: {error}",
@@ -1661,7 +1687,7 @@ fn inspect_stored_attachment(
         ));
     }
     if before.len() > crate::attachment::MAX_ATTACHMENT_BYTES {
-        return Ok((before.len(), None));
+        return Ok((before.len(), None, 0));
     }
 
     let mut options = OpenOptions::new();
@@ -1686,14 +1712,34 @@ fn inspect_stored_attachment(
             path.display()
         ));
     }
+    let read_limit = opened.len().min(crate::attachment::MAX_ATTACHMENT_BYTES + 1);
+    if let Some(remaining) = read_budget {
+        if read_limit > remaining {
+            return Err(format!(
+                "{}: MCP filesystem scan exceeds the {}-byte total read limit",
+                path.display(),
+                crate::knowledge::MAX_SCAN_BYTES
+            ));
+        }
+    }
     let mut bytes = Vec::new();
-    file.take(crate::attachment::MAX_ATTACHMENT_BYTES + 1)
+    file.take(read_limit)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("{}: cannot read attachment: {error}", path.display()))?;
-    if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
-        return Ok((opened.len().max(bytes.len() as u64), None));
+    if bytes.len() as u64 != opened.len() {
+        if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
+            return Ok((opened.len().max(bytes.len() as u64), None, bytes.len() as u64));
+        }
+        return Err(format!(
+            "{}: attachment changed during validation; retry after filesystem activity stops",
+            path.display()
+        ));
     }
-    Ok((opened.len(), crate::attachment::sniff(&bytes)))
+    if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
+        return Ok((opened.len(), None, bytes.len() as u64));
+    }
+    let bytes_read = bytes.len() as u64;
+    Ok((opened.len(), crate::attachment::sniff(&bytes), bytes_read))
 }
 
 fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
@@ -1816,6 +1862,9 @@ pub fn validate_instance_with_limits(
                     "{}: bounded validation read budget exceeded",
                     path.display()
                 ));
+            }
+            if let Some(budget) = scan_budget.as_mut() {
+                budget.consume_bytes(metadata.len(), &path)?;
             }
             let text = read_limited_markdown(&path, read_limit)?;
             total_bytes_read = total_bytes_read.saturating_add(text.len() as u64);
