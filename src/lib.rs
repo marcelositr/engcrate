@@ -1622,9 +1622,9 @@ fn scan_attachments_inner(
 
                 match inspect_stored_attachment(
                     &path,
-                    budget
-                        .as_deref()
-                        .map(|current| crate::knowledge::MAX_SCAN_BYTES.saturating_sub(current.bytes_read)),
+                    budget.as_deref().map(|current| {
+                        crate::knowledge::MAX_SCAN_BYTES.saturating_sub(current.bytes_read)
+                    }),
                 ) {
                     Ok((size, content, bytes_read)) => {
                         if let Some(current) = budget.as_deref_mut() {
@@ -1712,7 +1712,9 @@ fn inspect_stored_attachment(
             path.display()
         ));
     }
-    let read_limit = opened.len().min(crate::attachment::MAX_ATTACHMENT_BYTES + 1);
+    let read_limit = opened
+        .len()
+        .min(crate::attachment::MAX_ATTACHMENT_BYTES + 1);
     if let Some(remaining) = read_budget {
         if read_limit > remaining {
             return Err(format!(
@@ -1728,7 +1730,11 @@ fn inspect_stored_attachment(
         .map_err(|error| format!("{}: cannot read attachment: {error}", path.display()))?;
     if bytes.len() as u64 != opened.len() {
         if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
-            return Ok((opened.len().max(bytes.len() as u64), None, bytes.len() as u64));
+            return Ok((
+                opened.len().max(bytes.len() as u64),
+                None,
+                bytes.len() as u64,
+            ));
         }
         return Err(format!(
             "{}: attachment changed during validation; retry after filesystem activity stops",
