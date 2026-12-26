@@ -1,6 +1,6 @@
 # CLI command contract
 
-This document records the implemented CLI command syntax and stable human/JSON output contracts. Search and the derived index are integrated from Phase 3. The local read-only MCP command from Phase 4 is integrated in `main`. The current private beta preparation and owner validation are Linux-only; CI remains paused.
+This document records the implemented CLI command syntax and stable human/JSON output contracts. Search, the derived index and the local read-only MCP server are integrated in `main`. Import and export are implemented on the private `phase-6-1.0` candidate branch and are not part of the current `main` beta. Candidate validation is Linux-only; CI remains paused.
 
 ## Implemented commands
 
@@ -52,7 +52,7 @@ Read/validation commands provide human output by default. Errors identify the re
 
 Managed Markdown is collected from `inbox/`, `projects/`, `reference/` and `archive/`. Root `README.md`, `AGENTS.md` and editable templates are not managed notes. The validator checks frontmatter against the Phase 0 Draft 2020-12 schema, the expected type for known directories, project identity, stable names, relative-link containment and reserved internal paths. It rejects Obsidian wikilinks as non-canonical syntax.
 
-Non-Markdown links must resolve under `attachments/`. Attachment file and directory names must be portable lowercase ASCII kebab-case (with a lowercase extension); escaping or broken symlinks are errors, and in-root symlinks are not traversed. The Phase 0 contract requires an ADR before choosing attachment type allowlists and maximum sizes. Phase 2 did not invent an allowlist or size threshold. Basic attachment path, name and symlink validation is implemented. A media-type allowlist and attachment-size limits remain undefined and are not enforced in the current private Linux beta; an ADR is required before implementing these additional controls.
+Non-Markdown links must resolve under `attachments/`. Attachment file and directory names must be portable lowercase ASCII kebab-case (with a lowercase extension); escaping or broken symlinks are errors, and in-root symlinks are not traversed. ADR 0010 defines the allowed payloads as JPEG, PNG, GIF, WebP, PDF and UTF-8 plain text, with a 10 MiB per-file import limit and a warning above 100 MiB of stored attachments. Import enforces content-based type detection, rejects disallowed or oversized candidates, reports extension mismatches and includes the projected aggregate warning. Export preserves every regular file already stored under `attachments/` byte for byte and reports the aggregate attachment total, warning above 100 MiB. The current validator checks attachment paths, names and symlink boundaries, but does not yet inspect payload content or enforce these size thresholds; this is an implementation gap against ADR 0010 and must be closed before 1.0.
 
 Secret scanning is heuristic. It recognizes common credential assignments, selected token prefixes and private-key markers. Findings are warnings unless strict mode is enabled. The diagnostic never prints matched bytes.
 
@@ -82,9 +82,8 @@ The benchmark creates 10,000 fictional Markdown captures, measures corpus genera
 - Ranking uses BM25 weights: title 8.0, body 1.0, tags 3.0 and project 2.0. Result limit defaults to 10 and is capped at 100.
 - Dependency decision: `rusqlite = 0.40.2` with `default-features = false` and `bundled` is selected to retain the project's Rust 1.88 MSRV while compiling a consistent SQLite build with FTS5 instead of relying on system SQLite feature flags. Rusqlite and libsqlite3-sys are MIT; bundled SQLite is public domain. The current 0.44 release requires Rust 1.89, so it is not used without a separate MSRV decision. The Linux build and binary-size measurements, plus their limitations, are recorded in the Phase 3 report. No Phase 2 binary baseline was captured, so no incremental size delta is claimed. See [ADR 0007](adr/0007-rusqlite-bundled.md) for the complete dependency and licensing review. The index schema is currently version 2; cached metadata avoids reparsing and unnecessary index updates for unchanged content, but each readable candidate is still read to compute its fingerprint on every search.
 
-## Contract commands not implemented in Phase 3
+## Deliberately deferred command
 
-- `upgrade [--dry-run]`: a later phase; migration and upgrade are not implemented yet.
-- `mcp`: read-only local stdio server; Phase 4.
+- `upgrade`: no upgrade or content-migration command is exposed. No future content format has been defined, so a v1-to-v2 migration would be fictitious. A future migration must follow the approved dry-run, report/diff, backup, atomic-apply, verification and rollback requirements before a command is introduced.
 
 Capture must take under one minute for a first-time user and asks for no classification. Active-instance resolution is deterministic: explicit `--instance`, `ENGCRATE_INSTANCE`, nearest ancestor marker from the working directory, then registry default.
