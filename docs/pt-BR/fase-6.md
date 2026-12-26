@@ -62,6 +62,20 @@ O dono executou a suíte local completa de validação no Linux na linha de base
 
 Esse resultado de 181 testes é evidência da linha de base no commit `4ceb290`, anterior às alterações de código da auditoria final descritas abaixo. A branch de auditoria final ainda não foi executada localmente. Nenhum resultado de CI é alegado.
 
+## Correções da auditoria final (2026-12-26)
+
+A branch isolada `audit/final-code-docs` acrescenta as seguintes correções à linha de base anteriormente validada:
+
+- A validação ignora `.gitkeep` somente quando é um placeholder vazio. Placeholders não vazios são rejeitados em conteúdo gerenciado e anexos.
+- A detecção de SVG também rejeita elementos raiz XML que usam prefixo de namespace.
+- A inspeção dos anexos preexistentes no destino da importação é limitada a 4.096 entradas e 32 níveis de diretório. A varredura da origem mantém seus limites independentes de 4.096 entradas, 32 níveis, 500 arquivos Markdown, 1 MiB por arquivo Markdown e 256 MiB de leitura total.
+- Em Unix, a importação abre o componente final do arquivo de origem com `O_NOFOLLOW` e compara a identidade do arquivo aberto com a inspeção de metadados anterior. Corridas por substituição de diretórios-pai continuam sendo risco residual de processo local.
+- Atualizações do registro usam `File::lock` da biblioteca padrão Rust 1.89, substituindo a implementação anterior exclusiva de Unix. Isso utiliza os backends Unix e Windows da biblioteca padrão, mas a validação de runtime no Windows continua adiada.
+- A exportação sincroniza o conteúdo dos arquivos copiados e a árvore de diretórios preparada antes da publicação; depois sincroniza o diretório-pai no Unix. A criação de instâncias e projetos sincroniza seus diretórios preparados e o pai no Unix. A sincronização de diretórios é explicitamente no-op em plataformas não Unix; portanto, não se promete durabilidade contra queda de energia nesses alvos.
+
+Essas alterações ainda não foram executadas localmente pelo responsável. O resultado de 181 testes acima pertence à linha de base do commit `4ceb290`, não a esta branch de auditoria.
+
+
 ## Propriedades de segurança e limitações residuais
 
 - A instalação da importação ocorre arquivo por arquivo, sem sobrescrita, e não é globalmente atômica para uma árvore com vários arquivos. Se o processo parar depois de instalar um destino, mas antes de registrá-lo no journal, a recuperação não consegue provar a propriedade e deixa o arquivo para inspeção manual. A recuperação remove somente arquivos registrados como instalados cujo conteúdo ainda corresponda ao payload preparado; arquivos alterados ou não reconhecidos são preservados.
