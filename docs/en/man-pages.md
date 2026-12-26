@@ -1,6 +1,6 @@
 # Unix manual pages
 
-Engcrate ships section 1 manual pages in man/man1. They use the traditional man/troff format and add no Rust runtime dependency.
+Engcrate ships English section 1 manual pages in man/man1 and Brazilian Portuguese translations in man/pt_BR/man1. They use the traditional man/troff format and add no Rust runtime dependency. The Portuguese pages are installed under the pt_BR locale directory so man can select them when the system locale is configured accordingly.
 
 ## Build and install
 
