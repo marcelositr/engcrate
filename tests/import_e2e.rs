@@ -102,22 +102,24 @@ fn dry_run_is_default_and_generic_notes_land_in_reference() {
         &config,
         &["search", "design", "--json"],
     );
-    assert!(search.status.success(), "{}", String::from_utf8_lossy(&search.stderr));
+    assert!(
+        search.status.success(),
+        "{}",
+        String::from_utf8_lossy(&search.stderr)
+    );
     let search_json: serde_json::Value = serde_json::from_slice(&search.stdout).unwrap();
-    assert!(search_json["results"].as_array().unwrap().iter().any(|item| {
-        item["path"] == "reference/design.md"
-    }));
+    assert!(search_json["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| { item["path"] == "reference/design.md" }));
 }
 
 #[test]
 fn nested_project_notes_are_normalized_to_the_approved_layout() {
     let (_t, root, source, config) = setup();
     fs::create_dir_all(source.join("projects/orbit/notes/linux")).unwrap();
-    fs::write(
-        source.join("projects/orbit/state.md"),
-        "# Orbit state\n",
-    )
-    .unwrap();
+    fs::write(source.join("projects/orbit/state.md"), "# Orbit state\n").unwrap();
     fs::write(
         source.join("projects/orbit/notes/linux/workflow.md"),
         "---\nproject: orbit\ntype: project-note\ntitle: Linux workflow\n---\nNested workflow content\n",
@@ -158,9 +160,11 @@ fn nested_project_notes_are_normalized_to_the_approved_layout() {
         String::from_utf8_lossy(&search.stderr)
     );
     let search_json: serde_json::Value = serde_json::from_slice(&search.stdout).unwrap();
-    assert!(search_json["results"].as_array().unwrap().iter().any(|item| {
-        item["path"] == "projects/orbit/notes/workflow.md"
-    }));
+    assert!(search_json["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| { item["path"] == "projects/orbit/notes/workflow.md" }));
 }
 
 #[test]
