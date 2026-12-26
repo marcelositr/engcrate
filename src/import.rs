@@ -728,7 +728,7 @@ fn scan(
             use std::os::unix::fs::OpenOptionsExt;
             options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
         }
-        let file = options
+        let mut file = options
             .open(&path)
             .map_err(|error| format!("{}: {error}", path.display()))?;
         let opened = file.metadata().map_err(|error| {
@@ -751,9 +751,38 @@ fn scan(
             }
         }
         let mut bytes = Vec::new();
-        file.take(read_limit.min(remaining).saturating_add(1))
+        (&mut file)
+            .take(read_limit.min(remaining).saturating_add(1))
             .read_to_end(&mut bytes)
             .map_err(|error| format!("{}: {error}", path.display()))?;
+        let after = file.metadata().map_err(|error| {
+            format!("{}: cannot recheck opened source file: {error}", path.display())
+        })?;
+        if !after.is_file()
+            || after.len() != opened.len()
+            || after.modified().ok() != opened.modified().ok()
+        {
+            return Err(format!(
+                "{}: source changed while being read; retry after filesystem activity stops",
+                relative.display()
+            ));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if after.dev() != opened.dev()
+                || after.ino() != opened.ino()
+                || after.mtime() != opened.mtime()
+                || after.mtime_nsec() != opened.mtime_nsec()
+                || after.ctime() != opened.ctime()
+                || after.ctime_nsec() != opened.ctime_nsec()
+            {
+                return Err(format!(
+                    "{}: source changed while being read; retry after filesystem activity stops",
+                    relative.display()
+                ));
+            }
+        }
 
         if bytes.len() as u64 > read_limit {
             if markdown {
