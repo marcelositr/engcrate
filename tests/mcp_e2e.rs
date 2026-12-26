@@ -878,6 +878,50 @@ fn validate_instance_enforces_one_total_read_budget_for_markdown_and_attachments
 }
 
 #[test]
+fn unmanaged_instance_root_entries_do_not_consume_mcp_scan_budget() {
+    let temp = fixture();
+    for index in 0..=4096 {
+        fs::create_dir(temp.path().join(format!("unmanaged-{index:04}"))).unwrap();
+    }
+
+    let responses = run_mcp(
+        temp.path(),
+        &[
+            call(1, "search_notes", json!({"query":"nebula"})),
+            call(2, "validate_instance", json!({})),
+        ],
+    );
+
+    assert!(
+        !tool_is_error(&responses[0]),
+        "search must ignore unrelated root entries when applying the managed-tree scan budget"
+    );
+    assert!(
+        !tool_is_error(&responses[1]),
+        "validation must ignore unrelated root entries when applying the managed-tree scan budget"
+    );
+}
+
+#[test]
+fn read_note_path_limit_counts_unicode_characters_like_the_schema() {
+    let temp = fixture();
+    let path = format!("{}.md", "é".repeat(600));
+    let responses = run_mcp(
+        temp.path(),
+        &[call(1, "read_note", json!({"path":path}))],
+    );
+
+    assert!(tool_is_error(&responses[0]));
+    let error = responses[0]["result"]["structuredContent"]["error"]
+        .as_str()
+        .unwrap();
+    assert!(
+        error.contains("approved managed content directory"),
+        "a 603-character path must pass the 1024-character length check before managed-path validation: {error}"
+    );
+}
+
+#[test]
 fn bounds_recursive_markdown_and_attachment_scans() {
     let markdown = fixture();
     for index in 0..=4096 {
