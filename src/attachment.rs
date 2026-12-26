@@ -57,7 +57,10 @@ fn is_svg_document(text: &str) -> bool {
         .split(|character: char| character.is_ascii_whitespace() || matches!(character, '/' | '>'))
         .next()
         .unwrap_or("");
-    name.eq_ignore_ascii_case("svg")
+    name.rsplit(':')
+        .next()
+        .unwrap_or(name)
+        .eq_ignore_ascii_case("svg")
 }
 
 /// Identify allowed attachment content independently of its filename extension.
