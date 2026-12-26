@@ -46,7 +46,7 @@ Linux test evidence for Phase 6 is recorded in the [Phase 6 candidate report](do
 
 - Phase 5: private Linux beta preparation and real-world owner use.
 - Phase 6: Markdown/Obsidian import, independent Markdown export and roll-forward recovery are integrated in main. Upgrade/migration remains intentionally absent because no newer content format exists.
-- Unix manual pages: being developed separately on the docs/man-pages branch; not yet integrated into main.
+- Unix manual pages: English and Brazilian Portuguese section 1 pages, with Makefile-based installation and syntax checks, are included in this documentation update.
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 
