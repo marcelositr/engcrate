@@ -1,0 +1,224 @@
+.TH ENGCRATE 1 "Dezembro 2026" "Engcrate 1.0.0" "Comandos do usuário"
+.SH NOME
+engcrate \- base de conhecimento local em Markdown para engenharia
+.SH SINOPSE
+.B engcrate
+.RI [ \-\-instance " CAMINHO|UUID" ]
+.I COMANDO
+.RI [ ARGUMENTOS ]
+.br
+.B engcrate
+.RI { help | \-\-help }
+.SH DESCRIÇÃO
+.B engcrate
+é uma aplicação de linha de comando para manter uma base de conhecimento de engenharia em arquivos Markdown comuns. Gerencia capturas, projetos, decisões, notas, referências, validação, busca, importação e exportação independente.
+.PP
+Os arquivos Markdown são a fonte de verdade. O índice de busca SQLite FTS5 é derivado e pode ser reconstruído. O servidor MCP opcional oferece acesso local somente leitura por entrada e saída padrão.
+.PP
+O aplicativo não cria commits, não envia alterações, não sincroniza nem publica conteúdo automaticamente.
+.SH COMANDOS
+.TP
+.B init [CAMINHO]
+Cria e registra uma instância vazia. Sem CAMINHO, usa o diretório atual. O destino deve estar ausente ou ser um diretório vazio.
+.TP
+.B capture [TEXTO]
+Cria uma captura em
+.IR inbox/ .
+Sem TEXTO, lê Markdown da entrada padrão ou do editor configurado.
+.TP
+.B today [\-\-json]
+Mostra capturas e projetos ativos sem consultar o índice de busca.
+.TP
+.B search CONSULTA [OPÇÕES]
+Pesquisa títulos, corpos Markdown, tags e metadados de projetos. Consulte
+.BR engcrate-search (1).
+.TP
+.B index rebuild [\-\-json]
+Reconstrói o índice SQLite derivado. Os arquivos Markdown não são modificados.
+.TP
+.B project new SLUG
+Cria um projeto com arquivo de estado e subdiretórios padrão.
+.TP
+.B project status SLUG [\-\-json]
+Mostra o estado de um projeto.
+.TP
+.B decision new PROJETO SLUG
+Cria uma decisão proposta em um projeto existente.
+.TP
+.B note new PROJETO SLUG
+Cria uma nota de projeto. O corpo Markdown vem da entrada padrão ou do editor configurado.
+.TP
+.B instance register CAMINHO [\-\-label RÓTULO]
+Registra uma instância existente.
+.TP
+.B instance recover CAMINHO [\-\-label RÓTULO]
+Recupera um registro inválido e legível, preservando um backup e substituindo-o por um registro que contém a instância selecionada.
+.TP
+.B instance list [\-\-json]
+Lista as instâncias registradas.
+.TP
+.B instance use UUID
+Seleciona a instância padrão registrada.
+.TP
+.B instance current [\-\-json]
+Mostra a instância selecionada nesta execução.
+.TP
+.B import ORIGEM [\-\-apply] [\-\-json]
+Planeja ou aplica a importação de um diretório Markdown ou vault Obsidian. O padrão é dry-run. Consulte
+.BR engcrate-import (1).
+.TP
+.B import recover JOURNAL
+Retoma a recuperação pendente de uma importação usando seu journal. A recuperação faz roll-forward e verifica tamanho e SHA-256 dos payloads.
+.TP
+.B export DESTINO [\-\-apply] [\-\-json]
+Planeja ou aplica uma exportação independente de Markdown e anexos. O padrão é dry-run. Consulte
+.BR engcrate-export (1).
+.TP
+.B validate [\-\-strict] [\-\-json]
+Valida Markdown gerenciado, metadados, links, caminhos e anexos. O modo strict promove avisos a erros.
+.TP
+.B doctor [\-\-json]
+Diagnostica o registro de instâncias e a resolução da instância.
+.TP
+.B version [\-\-json]
+Mostra as versões do produto e do formato de conteúdo.
+.TP
+.B mcp
+Inicia o servidor MCP local somente leitura por entrada e saída padrão. Consulte
+.BR engcrate-mcp (1).
+.SH OPÇÕES GLOBAIS
+.TP
+.BI \-\-instance " CAMINHO|UUID"
+Seleciona explicitamente uma instância para comandos que operam sobre uma instância. CAMINHO é o diretório da instância; UUID identifica uma instância registrada. A opção deve aparecer antes do comando.
+.PP
+Sem essa opção, a resolução usa:
+.IP 1. 4
+A variável
+.B ENGCRATE_INSTANCE
+como UUID registrado ou caminho.
+.IP 2. 4
+O ancestral mais próximo do diretório atual que contenha um marcador de instância.
+.IP 3. 4
+A instância padrão selecionada no registro local da máquina.
+.SH OPÇÕES DE COMANDO
+.TP
+.B \-\-json
+Quando suportada, imprime uma resposta JSON em vez da saída legível por humanos. É uma opção específica de cada comando, não global.
+.TP
+.B \-\-strict
+Em
+.BR validate ,
+promove avisos a erros de validação.
+.TP
+.B \-\-apply
+Em
+.B import
+e
+.BR export ,
+executa a operação planejada. Sem essa opção, ambos executam dry-run.
+.TP
+.B \-\-project SLUG
+Em
+.BR search ,
+restringe os resultados a um projeto.
+.TP
+.B \-\-type TIPO
+Em
+.BR search ,
+restringe os resultados a um tipo de documento.
+.TP
+.B \-\-limit N
+Em
+.BR search ,
+define o limite entre 1 e 100. O padrão é 10.
+.SH VARIÁVEIS DE AMBIENTE
+.TP
+.B ENGCRATE_INSTANCE
+Caminho da instância padrão ou UUID registrado. Um valor explícito inválido causa falha, sem fallback silencioso.
+.TP
+.B XDG_CONFIG_HOME
+No Linux, diretório-base do registro local. O registro fica em XDG_CONFIG_HOME/engcrate/instances.json. Se não estiver definido, usa HOME/.config/engcrate/instances.json.
+.TP
+.B HOME
+Diretório alternativo para localizar o registro Linux quando XDG_CONFIG_HOME não estiver definido.
+.TP
+.B VISUAL
+Editor preferencial para captura interativa e criação de notas de projeto.
+.TP
+.B EDITOR
+Editor alternativo quando VISUAL não estiver definido.
+.SH ARQUIVOS
+.TP
+.I .engcrate/instance.json
+Marcador da instância.
+.TP
+.I .engcrate/index.sqlite
+Índice de busca SQLite FTS5 derivado. Pode ser reconstruído e não é a fonte de verdade.
+.TP
+.I $XDG_CONFIG_HOME/engcrate/instances.json
+Registro local de instâncias no Linux. Sem XDG_CONFIG_HOME, usa $HOME/.config/engcrate/instances.json.
+.TP
+.I inbox/
+Documentos de captura.
+.TP
+.I projects/
+Estados de projetos, decisões e notas de projeto.
+.TP
+.I reference/
+Material de referência.
+.TP
+.I archive/
+Material arquivado.
+.TP
+.I attachments/
+Arquivos vinculados pelos documentos Markdown.
+.SH CÓDIGO DE SAÍDA
+.TP
+.B 0
+O comando terminou com sucesso.
+.TP
+.B 2
+O comando falhou. Uma mensagem é escrita na saída de erro.
+.SH EXEMPLOS
+Criar uma instância e inspecioná-la:
+.nf
+engcrate init "$HOME/Conhecimento"
+cd "$HOME/Conhecimento"
+engcrate doctor
+.fi
+.PP
+Criar uma captura:
+.nf
+engcrate capture "Investigar timeout de armazenamento"
+.fi
+.PP
+Enviar Markdown pela entrada padrão:
+.nf
+printf '%s\\n' "# Incidente" "" "Observado após a implantação." | engcrate capture
+.fi
+.PP
+Pesquisar na instância ativa:
+.nf
+engcrate search "timeout armazenamento" --limit 20
+.fi
+.PP
+Validar antes de criar um commit:
+.nf
+engcrate validate --strict
+.fi
+.SH OBSERVAÇÕES
+O registro é local à máquina e não fica dentro da base de conhecimento nem é sincronizado com ela. Mantenha a instância separada do checkout do código-fonte do Engcrate.
+.PP
+A busca trata os termos como tokens literais unidos por OR. Não é uma linguagem executável de consultas FTS ou SQL. O índice é descartável e recriado quando está ausente, corrompido ou incompatível.
+.PP
+Um journal de recuperação de importação pendente bloqueia leituras e escritas normais de conteúdo até a recuperação terminar. Use
+.B "engcrate import recover JOURNAL"
+com o caminho indicado pelo diagnóstico.
+.PP
+Não existe comando de migração ou atualização automática de conteúdo. Substituir o executável não migra os dados do usuário.
+.SH VEJA TAMBÉM
+.BR engcrate-import (1),
+.BR engcrate-export (1),
+.BR engcrate-instance (1),
+.BR engcrate-search (1),
+.BR engcrate-mcp (1)

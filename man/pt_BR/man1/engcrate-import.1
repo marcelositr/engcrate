@@ -1,0 +1,69 @@
+.TH ENGCRATE-IMPORT 1 "Dezembro 2026" "Engcrate 1.0.0" "Comandos do usuário"
+.SH NOME
+engcrate-import \- importar diretórios Markdown e vaults Obsidian para o Engcrate
+.SH SINOPSE
+.B engcrate import
+.I ORIGEM
+.RI [ \-\-apply ]
+.RI [ \-\-json ]
+.br
+.B engcrate import recover
+.I JOURNAL
+.SH DESCRIÇÃO
+.B engcrate import
+inspeciona um diretório Markdown genérico ou vault Obsidian e planeja a importação para a instância selecionada. Converte notas compatíveis para a estrutura aprovada do Engcrate, identifica anexos pelo conteúdo e relata links não resolvidos ou ambíguos e material não suportado.
+.PP
+A árvore de origem é somente leitura. Arquivos existentes no destino nunca são sobrescritos.
+.SH OPÇÕES
+.TP
+.B ORIGEM
+Caminho de um diretório Markdown ou vault Obsidian.
+.TP
+.B \-\-apply
+Aplica o plano de importação sem colisões. Sem essa opção, executa dry-run e não publica os arquivos importados.
+.TP
+.B \-\-json
+Imprime o relatório de importação em JSON.
+.SH RECUPERAÇÃO
+.B engcrate import recover JOURNAL
+retoma uma importação interrompida usando o journal preservado. A recuperação é roll-forward idempotente, não rollback.
+.PP
+O journal versão 2 registra o tamanho em bytes e o resumo SHA-256 esperado de cada payload. A recuperação verifica os payloads preparados antes da instalação. Um payload preparado ausente só é aceito quando o destino já corresponde aos dois valores registrados. Destinos conflitantes, links simbólicos ou inseguros não são sobrescritos.
+.PP
+Se a recuperação for interrompida, o journal e a área de staging permanecem disponíveis para nova tentativa. Leitores e escritores normais de conteúdo são bloqueados enquanto houver journal pendente. Os comandos
+.B doctor
+e
+.B validate
+podem relatar esse estado; use o caminho do journal indicado.
+.PP
+Uma recuperação bem-sucedida informa quantos arquivos foram instalados e quantos já correspondiam ao conteúdo esperado.
+.SH LIMITES DE SEGURANÇA
+A inspeção da origem é limitada a 4.096 entradas de filesystem, 32 níveis de diretório, 500 arquivos Markdown, 1 MiB por arquivo Markdown e 256 MiB de leitura total. A inspeção dos anexos existentes no destino é limitada a 4.096 entradas e 32 níveis. Exceder um orçamento global aborta o planejamento.
+.PP
+Links simbólicos não são seguidos. Colisões no destino são relatadas em vez de sobrescritas. Anexos são identificados por assinaturas e heurísticas de conteúdo, não apenas pela extensão do nome.
+.SH EXEMPLOS
+Visualizar o plano:
+.nf
+engcrate import "$HOME/Obsidian"
+.fi
+.PP
+Aplicar depois de revisar o relatório:
+.nf
+engcrate import "$HOME/Obsidian" --apply
+.fi
+.PP
+Retomar uma recuperação pendente:
+.nf
+engcrate doctor
+engcrate --instance "$HOME/Conhecimento" import recover /caminho/do/journal
+.fi
+.SH CÓDIGO DE SAÍDA
+.TP
+.B 0
+O plano, a importação ou a recuperação terminou com sucesso.
+.TP
+.B 2
+O comando falhou ou a recuperação continua incompleta. Uma mensagem é escrita na saída de erro.
+.SH VEJA TAMBÉM
+.BR engcrate (1),
+.BR engcrate-export (1)

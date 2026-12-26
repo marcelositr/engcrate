@@ -1,0 +1,69 @@
+.TH ENGCRATE-IMPORT 1 "December 2026" "Engcrate 1.0.0" "User Commands"
+.SH NAME
+engcrate-import \- import Markdown directories and Obsidian vaults into Engcrate
+.SH SYNOPSIS
+.B engcrate import
+.I SOURCE
+.RI [ \-\-apply ]
+.RI [ \-\-json ]
+.br
+.B engcrate import recover
+.I JOURNAL
+.SH DESCRIPTION
+.B engcrate import
+inspects a generic Markdown directory or an Obsidian vault and plans an import into the selected Engcrate instance. It converts supported notes to the approved Engcrate layout, identifies attachments by content, and reports unresolved or ambiguous links and unsupported material.
+.PP
+The source tree is read-only. Existing destination files are never overwritten.
+.SH OPTIONS
+.TP
+.B SOURCE
+Path to a Markdown directory or Obsidian vault.
+.TP
+.B \-\-apply
+Apply the collision-free import plan. Without this option, the command performs a dry-run and does not publish imported files.
+.TP
+.B \-\-json
+Print the import report as JSON.
+.SH RECOVERY
+.B engcrate import recover JOURNAL
+resumes an interrupted import using its retained journal. Recovery is idempotent roll-forward, not rollback.
+.PP
+The version 2 journal records the expected byte length and SHA-256 digest of each payload. Recovery verifies staged payloads before installation. A missing staged payload is accepted only when the destination already matches both recorded values. Conflicting, symbolic-link or unsafe destinations are not overwritten.
+.PP
+If recovery is interrupted, the journal and staging area remain available for another attempt. Normal content readers and writers are blocked while a recovery journal is pending. The
+.B doctor
+and
+.B validate
+commands can report the pending state; use the journal path they identify.
+.PP
+A successful recovery reports the number of files installed and the number already matching the expected content.
+.SH SAFETY LIMITS
+Source inspection is bounded to 4,096 filesystem entries, 32 directory levels, 500 Markdown files, 1 MiB per Markdown file and 256 MiB total bytes read. Inspection of existing destination attachments is bounded to 4,096 entries and 32 directory levels. Exceeding a global inspection budget aborts planning.
+.PP
+Symbolic links are not followed. Existing destination collisions are reported rather than overwritten. Attachment candidates are identified by content signatures and heuristics, not by filename extension alone.
+.SH EXAMPLES
+Preview an import:
+.nf
+engcrate import "$HOME/Obsidian"
+.fi
+.PP
+Apply an import after reviewing the dry-run report:
+.nf
+engcrate import "$HOME/Obsidian" --apply
+.fi
+.PP
+Resume a pending recovery:
+.nf
+engcrate doctor
+engcrate --instance "$HOME/Knowledge" import recover /path/to/journal
+.fi
+.SH EXIT STATUS
+.TP
+.B 0
+The plan, import or recovery completed successfully.
+.TP
+.B 2
+The command failed or recovery remains incomplete. A diagnostic is written to standard error.
+.SH SEE ALSO
+.BR engcrate (1),
+.BR engcrate-export (1)

@@ -1,0 +1,229 @@
+.TH ENGCRATE 1 "December 2026" "Engcrate 1.0.0" "User Commands"
+.SH NAME
+engcrate \- local-first Markdown knowledge base for engineering work
+.SH SYNOPSIS
+.B engcrate
+.RI [ \-\-instance " PATH|UUID" ]
+.I COMMAND
+.RI [ ARGUMENTS ]
+.br
+.B engcrate
+.RI { help | \-\-help }
+.SH DESCRIPTION
+.B engcrate
+is a local-first command-line application for maintaining an engineering knowledge base as ordinary Markdown files. It manages captures, projects, decisions, notes, references, validation, search, import and independent export.
+.PP
+Markdown files are the user-facing source of truth. The SQLite FTS5 search index is derived data and can be rebuilt. The optional MCP server exposes local read-only access over standard input and output.
+.PP
+The application does not automatically commit, push, synchronize or publish user content.
+.SH COMMANDS
+.TP
+.B init [PATH]
+Create and register a new, empty instance. If PATH is omitted, use the current directory. The destination must be absent or an empty directory.
+.TP
+.B capture [TEXT]
+Create a capture in
+.IR inbox/ .
+If TEXT is omitted, read Markdown from standard input or the configured editor.
+.TP
+.B today [\-\-json]
+Show captures and active projects without consulting the search index.
+.TP
+.B search QUERY [OPTIONS]
+Search titles, Markdown bodies, tags and project metadata.
+.TP
+.B index rebuild [\-\-json]
+Rebuild the derived SQLite search index. Markdown files are not modified.
+.TP
+.B project new SLUG
+Create a project with its initial state file and standard subdirectories.
+.TP
+.B project status SLUG [\-\-json]
+Display a project's state.
+.TP
+.B decision new PROJECT SLUG
+Create a proposed decision record in an existing project.
+.TP
+.B note new PROJECT SLUG
+Create a project note. Supply its Markdown body through standard input or the configured editor.
+.TP
+.B instance register PATH [\-\-label LABEL]
+Register an existing instance.
+.TP
+.B instance recover PATH [\-\-label LABEL]
+Recover an invalid, readable registry by preserving a backup and replacing it with a registry containing the selected instance.
+.TP
+.B instance list [\-\-json]
+List registered instances.
+.TP
+.B instance use UUID
+Select the default registered instance.
+.TP
+.B instance current [\-\-json]
+Print the instance selected for this invocation.
+.TP
+.B import SOURCE [\-\-apply] [\-\-json]
+Plan or apply import from a Markdown directory or Obsidian vault. Dry-run is the default. See
+.BR engcrate-import (1).
+.TP
+.B import recover JOURNAL
+Resume a pending import recovery using its journal. Recovery is roll-forward and verifies recorded payload sizes and SHA-256 digests.
+.TP
+.B export DESTINATION [\-\-apply] [\-\-json]
+Plan or apply an independent Markdown-and-attachment export. Dry-run is the default. See
+.BR engcrate-export (1).
+.TP
+.B validate [\-\-strict] [\-\-json]
+Validate managed Markdown, metadata, links, paths and attachments. Strict mode promotes warnings to errors.
+.TP
+.B doctor [\-\-json]
+Diagnose the instance registry and instance resolution.
+.TP
+.B version [\-\-json]
+Print product and content-format versions.
+.TP
+.B mcp
+Start the local read-only MCP server over standard input and output. See
+.BR engcrate-mcp (1).
+.SH GLOBAL OPTIONS
+.TP
+.BI \-\-instance " PATH|UUID"
+Select an instance explicitly for commands that operate on an instance. PATH is an instance directory; UUID identifies a registered instance. This option must appear before the command.
+.PP
+Without this option, instance resolution uses:
+.IP 1. 4
+.B ENGCRATE_INSTANCE
+as a registered UUID or filesystem path.
+.IP 2. 4
+The nearest ancestor of the current working directory containing an instance marker.
+.IP 3. 4
+The default instance selected in the machine-local registry.
+.SH COMMAND OPTIONS
+.TP
+.B \-\-json
+Where supported, print a machine-readable JSON response instead of human-readable output. This is command-specific, not global.
+.TP
+.B \-\-strict
+For
+.BR validate ,
+promote warnings to validation errors.
+.TP
+.B \-\-apply
+For
+.B import
+and
+.BR export ,
+perform the planned operation. Without it, both commands run in dry-run mode.
+.TP
+.B \-\-project SLUG
+For
+.BR search ,
+restrict results to a project.
+.TP
+.B \-\-type TYPE
+For
+.BR search ,
+restrict results to a document type.
+.TP
+.B \-\-limit N
+For
+.BR search ,
+set the result limit from 1 to 100. The default is 10.
+.SH ENVIRONMENT
+.TP
+.B ENGCRATE_INSTANCE
+Default instance path or registered UUID. An invalid explicit value fails closed.
+.TP
+.B XDG_CONFIG_HOME
+On Linux, base directory for the machine-local registry. The registry is stored in XDG_CONFIG_HOME/engcrate/instances.json. If unset, HOME/.config/engcrate/instances.json is used.
+.TP
+.B HOME
+Fallback base for the Linux registry and default home directory used by shell/editor tools.
+.TP
+.B VISUAL
+Preferred editor for interactive capture and project-note creation.
+.TP
+.B EDITOR
+Fallback editor when VISUAL is unset.
+.SH FILES
+.TP
+.I .engcrate/instance.json
+Instance marker.
+.TP
+.I .engcrate/index.sqlite
+Derived SQLite FTS5 search index. It can be rebuilt and is not the source of truth.
+.TP
+.I $XDG_CONFIG_HOME/engcrate/instances.json
+Linux machine-local instance registry. If XDG_CONFIG_HOME is unset, the fallback is $HOME/.config/engcrate/instances.json.
+.TP
+.I inbox/
+Capture documents.
+.TP
+.I projects/
+Project state, decisions and project notes.
+.TP
+.I reference/
+Reference material.
+.TP
+.I archive/
+Archived material.
+.TP
+.I attachments/
+Files linked from Markdown documents.
+.SH EXIT STATUS
+.TP
+.B 0
+The command completed successfully.
+.TP
+.B 2
+The command failed. A diagnostic is written to standard error.
+.SH EXAMPLES
+Initialize an instance and inspect it:
+.nf
+engcrate init "$HOME/Knowledge"
+cd "$HOME/Knowledge"
+engcrate doctor
+.fi
+.PP
+Capture a short note:
+.nf
+engcrate capture "Investigate the storage timeout"
+.fi
+.PP
+Capture Markdown from standard input:
+.nf
+printf '%s\\n' "# Incident notes" "" "Observed after deploy." | engcrate capture
+.fi
+.PP
+Search the active instance:
+.nf
+engcrate search "storage timeout" --limit 20
+.fi
+.PP
+Validate before committing changes:
+.nf
+engcrate validate --strict
+.fi
+.PP
+Select a different registered instance:
+.nf
+engcrate --instance 6d7a2b4e-1d3f-4a65-9a10-000000000000 today
+.fi
+.SH NOTES
+The registry is machine-local and is not stored in or synchronized with the knowledge-base directory. Keep the instance separate from the Engcrate source checkout.
+.PP
+Search uses literal query tokens joined with OR. It is not an executable FTS or SQL query language. The index is disposable and is recreated when missing, corrupt or incompatible.
+.PP
+A pending import-recovery journal blocks normal content reads and writes until recovery is completed. Use
+.B "engcrate import recover JOURNAL"
+with the path reported by diagnostics.
+.PP
+There is no automatic content migration or upgrade command. Replacing the executable does not migrate user data.
+.SH SEE ALSO
+.BR engcrate-import (1),
+.BR engcrate-export (1),
+.BR engcrate-instance (1),
+.BR engcrate-search (1),
+.BR engcrate-mcp (1)
+.SH AUTHORS
+Engcrate contributors.

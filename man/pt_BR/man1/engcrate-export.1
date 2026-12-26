@@ -1,0 +1,49 @@
+.TH ENGCRATE-EXPORT 1 "Dezembro 2026" "Engcrate 1.0.0" "Comandos do usuário"
+.SH NOME
+engcrate-export \- exportar uma instância como Markdown e anexos independentes
+.SH SINOPSE
+.B engcrate export
+.I DESTINO
+.RI [ \-\-apply ]
+.RI [ \-\-json ]
+.SH DESCRIÇÃO
+.B engcrate export
+planeja uma cópia independente da instância selecionada, composta por arquivos Markdown e anexos. A árvore exportada pode ser lida sem o Engcrate. A instância de origem não é modificada.
+.PP
+O comando executa dry-run por padrão. Informa os arquivos e bytes que seriam exportados, mas não cria o destino.
+.SH OPÇÕES
+.TP
+.B DESTINO
+Caminho onde a árvore exportada será publicada. O diretório-pai precisa existir. O próprio destino deve estar ausente ou ser um diretório vazio existente.
+.TP
+.B \-\-apply
+Publica a exportação planejada. Um destino não vazio é recusado; uma exportação anterior nunca é sobrescrita.
+.TP
+.B \-\-json
+Imprime o relatório de exportação em JSON.
+.SH SEGURANÇA
+A exportação não segue links simbólicos e recusa entradas inseguras na origem. A varredura é limitada a 4.096 entradas de filesystem e 32 níveis de diretório. Exceder qualquer limite aborta o planejamento.
+.PP
+Arquivos regulares já armazenados em attachments são preservados byte a byte, inclusive aqueles que o validador possa sinalizar. Exportação não é migração de conteúdo nem reparo de validação.
+.PP
+Se houver um journal de recuperação de importação pendente, a exportação é bloqueada em vez de publicar uma árvore parcialmente importada.
+.SH EXEMPLOS
+Visualizar a exportação:
+.nf
+engcrate export "$HOME/Conhecimento-backup"
+.fi
+.PP
+Publicar após revisar o plano:
+.nf
+engcrate export "$HOME/Conhecimento-backup" --apply
+.fi
+.SH CÓDIGO DE SAÍDA
+.TP
+.B 0
+O planejamento ou a exportação terminou com sucesso.
+.TP
+.B 2
+O comando falhou. Uma mensagem é escrita na saída de erro.
+.SH VEJA TAMBÉM
+.BR engcrate (1),
+.BR engcrate-import (1)

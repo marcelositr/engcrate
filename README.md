@@ -4,28 +4,24 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 ## Project status
 
-**Phases 0 through 4 are approved and integrated in `main`.** Phase 4 was merged by PR #6 in merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. The local read-only MCP server over stdio and its eight read-only tools are part of the current product.
+**Phases 0 through 6 are integrated into `main`.** Phase 6 was merged by PR #8 in merge commit `08306e6120d4875533ad9ec1099e9c6a17ed832b`. The 1.0.0 candidate includes Markdown/Obsidian import, independent Markdown export, version 2 roll-forward import recovery and the local read-only MCP server.
 
-**Current released stage: private Linux beta (Phase 5), version `0.2.0-beta.1`.** The repository remains private. Phase 6 implementation is on `phase-6-1.0` and is not integrated into `main` or included in the current beta. The `phase-6-1.0` baseline at commit `4ceb290` passed the owner-run Linux suite: 181 passed, 0 failed, 1 ignored. The final code/documentation audit is isolated in `audit/final-code-docs`, derived from that baseline; its additional code fixes still require local revalidation. The bilingual candidate documentation has been reviewed and corrected, while final owner acceptance remains open. It contains Markdown/Obsidian import and independent Markdown export; upgrade/migration tooling is intentionally not implemented because no newer content format exists. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
+**Current project state: private Linux-only 1.0.0 candidate, not released.** The repository remains private. The final candidate passed the owner-run Linux suite (194 passed, 0 failed, 1 ignored), formatting checks and Release build. CI remains paused by explicit owner decision. No tag, binary publication or crates.io publication has been made or authorized. Linux is the only platform validated for this candidate; Windows and macOS runtime validation remain deferred. See the [Linux installation guide](docs/en/linux-install.md) for source-checkout installation.
 
 ### CLI commands
 
 Commands available in `main`:
 
-- `init`, `capture`
-- `instance register`, `instance list`, `instance use`, `instance current`
-- `project new`, `project status`
-- `decision new`, `note new`
-- `today`, `validate`, `doctor`, `version`
-
-Phase 6 implementation on `phase-6-1.0`, with final audit fixes on `audit/final-code-docs` (neither branch is integrated into `main`; the audit branch awaits local revalidation and owner acceptance):
-
+- `init`, `capture`, `today`, `search`, `index rebuild`
+- `instance register/recover/list/use/current`
+- `project new/status`, `decision new`, `note new`
 - `import <SOURCE> [--apply] [--json]` (dry-run by default)
-- `import recover <JOURNAL>` (conservative rollback)
-- `export <DESTINATION> [--apply] [--json]` (dry-run by default; never overwrites an existing non-empty destination)
-- [Approved import design](docs/en/import-design.md)
-- [Version compatibility and migration contract](docs/en/compatibility.md)
-- [Phase 6 candidate report](docs/en/phase-6-report.md)
+- `import recover <JOURNAL>` (idempotent roll-forward; verifies payload size and SHA-256)
+- `export <DESTINATION> [--apply] [--json]` (dry-run by default; never overwrites a non-empty destination)
+- `validate`, `doctor`, `version`, `mcp`
+- [CLI command contract](docs/en/commands.md)
+- [Import design](docs/en/import-design.md)
+- [Phase 6 report](docs/en/phase-6-report.md)
 
 Phase 5 beta addition:
 
@@ -49,7 +45,8 @@ Linux test evidence for Phase 6 is recorded in the [Phase 6 candidate report](do
 ### Work scheduled for later phases
 
 - Phase 5: private Linux beta preparation and real-world owner use.
-- Phase 6: Markdown/Obsidian import and independent Markdown export are implemented. The final audit branch contains additional validation, filesystem-durability and documentation corrections; local revalidation and explicit release acceptance remain. Upgrade/migration is intentionally not implemented because no newer content format exists.
+- Phase 6: Markdown/Obsidian import, independent Markdown export and roll-forward recovery are integrated in main. Upgrade/migration remains intentionally absent because no newer content format exists.
+- Unix manual pages: English and Brazilian Portuguese section 1 pages, with Makefile-based installation and syntax checks, are included in this documentation update.
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 
@@ -94,6 +91,7 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [English specification](docs/en/specification.md)
 - [Portuguese overview](docs/pt-BR/README.md)
 - [CLI command contract — English](docs/en/commands.md)
+- [Unix manual pages and installation](docs/en/man-pages.md)
 - [Comandos implementados — pt-BR](docs/pt-BR/comandos.md)
 - [ADR 0007: bundled rusqlite dependency](docs/en/adr/0007-rusqlite-bundled.md)
 - [ADR 0008: Linux-first private beta](docs/en/adr/0008-linux-first-private-beta.md)

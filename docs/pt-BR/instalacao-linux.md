@@ -1,11 +1,11 @@
 # Instalação no Linux
 
-O Engcrate é distribuído atualmente apenas como beta privado para Linux. O repositório é privado; é necessário ter acesso a ele. Estas instruções não representam uma promessa de instalação pública em outras plataformas.
+O Engcrate 1.0.0 está atualmente como candidata privada, ainda não lançada, para Linux na main. O repositório é privado; é necessário ter acesso a ele. Nenhuma tag de release ou pacote/binário público foi publicado.
 
 ## Requisitos
 
 - Linux.
-- Rust 1.88 ou mais recente para o beta integrado à `main`. A candidata 1.0/auditoria final declara Rust 1.89 como MSRV.
+- Rust 1.89 ou mais recente, MSRV declarado da candidata 1.0.0.
 - Compilador C e linker funcionais. A compilação da SQLite incorporada compila código C nativo; não é necessário instalar a SQLite do sistema.
 - Git, para instalar diretamente do repositório privado.
 
@@ -19,7 +19,7 @@ Configure primeiro a autenticação Git para o repositório privado. O Cargo usa
 cargo install --git https://github.com/marcelositr/engcrate.git --branch main --locked
 ```
 
-O Cargo instala o executável `engcrate` no diretório de binários configurado, normalmente `~/.cargo/bin`. Esse diretório precisa estar no `PATH`.
+O Cargo instala o executável `engcrate` no diretório de binários configurado, normalmente `~/.cargo/bin`. Esse diretório precisa estar no `PATH`. Esse método instala somente o executável, não instala as páginas man do sistema.
 
 Confira a instalação:
 
@@ -28,19 +28,26 @@ engcrate version
 engcrate --help
 ```
 
-## Instalar a candidata 1.0 da auditoria
+## Instalar o executável e as páginas man
 
-A candidata da auditoria final não está integrada à `main`. Use a branch privada `audit/final-code-docs` e Rust 1.89 ou superior ao testar essa candidata. Ela continua sendo uma candidata somente Linux, não um pacote 1.0 publicado.
+A partir de um checkout da main, execute:
+
+```sh
+make build
+sudo make install
+```
+
+Isso compila o executável Release e instala o binário em `/usr/local/bin` e as páginas man da seção 1 em `/usr/local/share/man/man1`. Para empacotamento e instalação em diretório temporário, sobrescreva `PREFIX`, `BINDIR`, `MANDIR` ou `DESTDIR`. Consulte o [guia das páginas man Unix](paginas-man.md).
 
 ## Instalar a partir de um checkout existente
 
 Na raiz do repositório, usando a branch ou tag que deseja instalar. O beta privado atual está integrado à `main`:
 
 ```sh
-cargo install --path . --locked
+make install
 ```
 
-O executável será instalado no diretório de binários configurado pelo Cargo.
+Esse método instala o executável e as páginas man pelo Makefile. Para instalar somente o executável com Cargo, use `cargo install --path . --locked`.
 
 ## Compilar e executar o binário Release local
 
