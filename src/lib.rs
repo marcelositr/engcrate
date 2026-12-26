@@ -2208,3 +2208,82 @@ mod registry_recovery_backup_tests {
         assert_eq!(fs::read(&registry).unwrap(), b"corrupt registry");
     }
 }
+
+
+#[cfg(test)]
+mod attachment_validation_tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn validates_attachment_content_extension_and_per_file_size() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+
+        fs::write(attachments.join("plain-note.txt"), b"valid UTF-8 text\n").unwrap();
+        fs::write(
+            attachments.join("mismatched.txt"),
+            b"\x89PNG\r\n\x1a\nnot-a-complete-image-but-a-recognized-signature",
+        )
+        .unwrap();
+        fs::write(attachments.join("active.svg"), b"<svg><script/></svg>").unwrap();
+
+        let mut exact_limit = fs::File::create(attachments.join("maximum-size.txt")).unwrap();
+        exact_limit
+            .write_all(&vec![b'a'; crate::attachment::MAX_ATTACHMENT_BYTES as usize])
+            .unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report.errors.iter().any(|error| error.contains("active.svg")
+            && error.contains("not an allowed")));
+        assert!(report.warnings.iter().any(|warning| warning.contains("mismatched.txt")
+            && warning.contains("extension")));
+        assert!(!report.errors.iter().any(|error| error.contains("maximum-size.txt")));
+        assert!(!report.warnings.iter().any(|warning| warning.contains("maximum-size.txt")));
+    }
+
+    #[test]
+    fn rejects_oversized_attachment_and_warns_on_aggregate_growth() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+
+        let oversized = attachments.join("oversized.txt");
+        let file = fs::File::create(&oversized).unwrap();
+        file.set_len(crate::attachment::WARN_ATTACHMENT_TOTAL_BYTES + 1)
+            .unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report.errors.iter().any(|error| error.contains("oversized.txt")
+            && error.contains("10 MiB")));
+        assert!(report.warnings.iter().any(|warning| warning.contains("100 MiB")
+            && warning.contains("bytes")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn attachment_validation_does_not_follow_symlinks_or_count_their_targets() {
+        use std::os::unix::fs::symlink;
+
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().join("root");
+        let outside = temporary.path().join("outside.txt");
+        fs::create_dir_all(root.join("attachments")).unwrap();
+        fs::write(&outside, vec![b'x'; 1024]).unwrap();
+        symlink(&outside, root.join("attachments/external.txt")).unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(&root, &mut report).unwrap();
+
+        assert!(report.warnings.iter().any(|warning| warning.contains("symlink was not traversed")));
+        assert!(!report.errors.iter().any(|error| error.contains("external.txt")
+            && error.contains("not an allowed")));
+    }
+}
