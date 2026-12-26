@@ -187,11 +187,11 @@ fn recent_captures_sorts_by_absolute_rfc3339_time() {
 fn imported_nested_note_is_readable_through_mcp() {
     let temp = fixture();
     let root = temp.path();
-    let source = root.join("import-source");
+    let source = tempfile::tempdir().unwrap();
     let config = root.join("config");
-    fs::create_dir_all(source.join("guides/linux")).unwrap();
+    fs::create_dir_all(source.path().join("guides/linux")).unwrap();
     fs::write(
-        source.join("guides/linux/terminal.md"),
+        source.path().join("guides/linux/terminal.md"),
         "# Terminal guide\\n\\nImported nested content.\\n",
     )
     .unwrap();
@@ -204,7 +204,7 @@ fn imported_nested_note_is_readable_through_mcp() {
         .arg("--instance")
         .arg(root)
         .arg("import")
-        .arg(&source)
+        .arg(source.path())
         .arg("--apply")
         .output()
         .expect("run nested-note import");
