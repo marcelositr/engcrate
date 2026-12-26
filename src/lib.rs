@@ -473,7 +473,15 @@ pub fn marker_path(root: &Path) -> PathBuf {
 const MAX_INSTANCE_MARKER_BYTES: u64 = 64 * 1024;
 
 fn read_utf8_limited(path: &Path, maximum: u64, label: &str) -> Result<String, String> {
-    let mut file = fs::File::open(path)
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let mut file = options
+        .open(path)
         .map_err(|error| format!("{}: cannot open {label}: {error}", path.display()))?;
     let before = file
         .metadata()
@@ -1963,7 +1971,7 @@ fn inspect_stored_attachment(
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
     }
     let file = options
         .open(path)
