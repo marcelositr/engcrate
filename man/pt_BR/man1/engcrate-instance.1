@@ -1,0 +1,86 @@
+.TH ENGCRATE-INSTANCE 1 "Dezembro 2026" "Engcrate 1.0.0" "Comandos do usuário"
+.SH NOME
+engcrate-instance \- registrar, inspecionar e selecionar instâncias do Engcrate
+.SH SINOPSE
+.B engcrate instance register
+.I CAMINHO
+.RI [ \-\-label " RÓTULO" ]
+.br
+.B engcrate instance recover
+.I CAMINHO
+.RI [ \-\-label " RÓTULO" ]
+.br
+.B engcrate instance list
+.RI [ \-\-json ]
+.br
+.B engcrate instance use
+.I UUID
+.br
+.B engcrate instance current
+.RI [ \-\-json ]
+.SH DESCRIÇÃO
+Uma instância é um diretório que contém a base de conhecimento Markdown do usuário e um marcador do Engcrate. O registro local da máquina mantém as instâncias conhecidas e o UUID da instância padrão.
+.SH COMANDOS
+.TP
+.B register CAMINHO [\-\-label RÓTULO]
+Valida o marcador de uma instância existente e a registra. RÓTULO é opcional e serve para identificação humana.
+.TP
+.B recover CAMINHO [\-\-label RÓTULO]
+Repara um registro inválido usando uma instância validada. O registro inválido existente é preservado byte a byte em um backup com nome exclusivo antes de ser substituído. Um registro válido ou ausente é recusado. As outras instâncias precisam ser registradas novamente, uma por uma.
+.TP
+.B list [\-\-json]
+Lista as instâncias registradas e identifica a padrão configurada.
+.TP
+.B use UUID
+Define como padrão a instância registrada com esse UUID.
+.TP
+.B current [\-\-json]
+Mostra a instância resolvida para a execução atual, incluindo caminho e origem da seleção.
+.SH RESOLUÇÃO DA INSTÂNCIA
+Para comandos que operam sobre uma instância, a seleção segue esta ordem:
+.IP 1. 4
+A opção global
+.B \-\-instance CAMINHO|UUID
+antes do comando.
+.IP 2. 4
+.B ENGCRATE_INSTANCE
+como caminho ou UUID registrado.
+.IP 3. 4
+O ancestral mais próximo do diretório de trabalho atual que contenha um marcador de instância.
+.IP 4. 4
+O UUID da instância padrão no registro.
+.PP
+Uma seleção explícita inválida causa falha. O Engcrate não troca silenciosamente para outra instância.
+.SH ARQUIVO DE REGISTRO
+No Linux, o registro fica em
+.I $XDG_CONFIG_HOME/engcrate/instances.json
+ou, se
+.B XDG_CONFIG_HOME
+não estiver definido,
+.IR $HOME/.config/engcrate/instances.json .
+O registro é local à máquina e não faz parte da árvore Markdown da instância.
+.SH EXEMPLOS
+Registrar uma instância existente:
+.nf
+engcrate instance register "$HOME/Conhecimento" --label pessoal
+.fi
+.PP
+Selecionar uma instância registrada:
+.nf
+engcrate instance use 6d7a2b4e-1d3f-4a65-9a10-000000000000
+.fi
+.PP
+Inspecionar a instância selecionada:
+.nf
+engcrate instance current
+.fi
+.SH CÓDIGO DE SAÍDA
+.TP
+.B 0
+A operação terminou com sucesso.
+.TP
+.B 2
+A operação falhou. Uma mensagem é escrita na saída de erro.
+.SH VEJA TAMBÉM
+.BR engcrate (1),
+.BR engcrate-mcp (1)
