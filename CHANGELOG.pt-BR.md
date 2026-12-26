@@ -8,8 +8,8 @@ As mudanças relevantes do produto são registradas aqui. O versionamento SemVer
 - Exportação independente de Markdown e anexos com planejamento dry-run, publicação explícita e regras que impedem sobrescrita do destino.
 - Bloqueio seguro de criação nativa de conteúdo quando documentos gerenciados usam versões de schema desconhecidas ou não suportadas.
 - Documentação ampliada de compatibilidade, separando versões do produto, instância, documento, registro e índice.
-- A suíte local completa de testes Linux, incluindo os casos hostis da Fase 6, passou: 155 aprovados, 0 falhas e 1 benchmark manual ignorado. As evidências executadas pelo dono e as limitações residuais estão no [relatório candidato da Fase 6](docs/pt-BR/fase-6.md).
-- A revisão documental bilíngue foi concluída e os metadados do pacote estão em `1.0.0`. A validação local e o aceite explícito do dono para o release continuam pendentes. Não existe comando de upgrade/migração porque nenhum formato de conteúdo mais novo foi definido.
+- A linha de base `phase-6-1.0`, no commit `4ceb290`, passou na suíte Linux executada pelo responsável: 181 aprovados, 0 falhas e 1 ignorado. As correções adicionais da auditoria final estão isoladas em `audit/final-code-docs` e aguardam revalidação local. As evidências da linha de base e limitações residuais estão no [relatório candidato da Fase 6](docs/pt-BR/fase-6.md).
+- A documentação candidata bilíngue foi revisada e corrigida; a branch de auditoria final ainda exige revalidação local pelo responsável e aceite explícito para o release. Não existe comando de upgrade/migração porque nenhum formato de conteúdo mais novo foi definido.
 
 ## [0.2.0-beta.1] - 2026-12-25
 
