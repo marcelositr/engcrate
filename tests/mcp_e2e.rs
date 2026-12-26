@@ -249,6 +249,60 @@ fn imported_nested_note_is_readable_through_mcp() {
 }
 
 #[test]
+fn read_note_rejects_reserved_directories_inside_archive() {
+    let temp = fixture();
+    let root = temp.path();
+    for (path, title) in [
+        ("archive/.engcrate/private.md", "Private metadata"),
+        ("archive/.git/internal.md", "Git internals"),
+        ("archive/.obsidian/metadata.md", "Obsidian internals"),
+    ] {
+        write_note(
+            &root.join(path),
+            "reference",
+            title,
+            None,
+            None,
+            "This file must not be exposed as managed archive content.",
+        );
+    }
+    write_note(
+        &root.join("archive/2026/old-note.md"),
+        "reference",
+        "Archived note",
+        None,
+        None,
+        "A legitimate note in a nested archive directory.",
+    );
+
+    let responses = run_mcp(
+        root,
+        &[
+            call(1, "read_note", json!({"path":"archive/.engcrate/private.md"})),
+            call(2, "read_note", json!({"path":"archive/.git/internal.md"})),
+            call(3, "read_note", json!({"path":"archive/.obsidian/metadata.md"})),
+            call(4, "read_note", json!({"path":"archive/2026/old-note.md"})),
+        ],
+    );
+
+    for response in &responses[..3] {
+        assert!(
+            tool_is_error(response),
+            "reserved internal directories must not be readable through MCP: {response:?}"
+        );
+    }
+    assert!(
+        !tool_is_error(&responses[3]),
+        "legitimate nested archive notes must remain readable: {:?}",
+        responses[3]
+    );
+    assert_eq!(
+        tool_data(&responses[3])["path"],
+        "archive/2026/old-note.md"
+    );
+}
+
+#[test]
 fn current_protocol_discovers_and_calls_exactly_eight_read_only_tools() {
     let temp = fixture();
     let root = temp.path();
