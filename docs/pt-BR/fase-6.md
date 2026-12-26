@@ -68,7 +68,7 @@ Na linha de base candidata 1.0, antes da branch de auditoria final, o responsáv
 
 ## Correções da auditoria final (2026-12-26)
 
-A branch isolada `audit/final-code-docs` acrescenta as seguintes correções à linha de base anteriormente validada:
+A branch isolada `audit/final-code-docs` acrescenta oito testes de regressão e as seguintes correções à linha de base anteriormente validada. Os resultados dependem da execução local pelo responsável:
 
 - A validação ignora `.gitkeep` somente quando é um placeholder vazio. Placeholders não vazios são rejeitados em conteúdo gerenciado e anexos.
 - A detecção de SVG também rejeita elementos raiz XML que usam prefixo de namespace.
