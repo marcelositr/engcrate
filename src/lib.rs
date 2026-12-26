@@ -367,7 +367,7 @@ pub fn new_document(
     render_document(&metadata, body)
 }
 
-fn create_dir_all_durable(path: &Path) -> Result<(), String> {
+pub(crate) fn create_dir_all_durable(path: &Path) -> Result<(), String> {
     let mut missing = Vec::new();
     let mut current = path;
     loop {
