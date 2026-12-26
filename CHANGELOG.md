@@ -17,7 +17,7 @@ Beta pre-release candidate for the integrated Phase 6 product; GitHub tag and re
 
 ## [1.0.0] — Superseded unreleased candidate
 
-The Phase 6 implementation originally carried a `1.0.0` candidate version. It was not released under that version. The integrated product is released as the beta pre-release `1.0.0-beta.1` above. The Phase 6 scope and validation history are documented in the [Phase 6 report](docs/en/phase-6-report.md).
+The Phase 6 implementation originally carried a `1.0.0` candidate version. It was not released under that version. The integrated product is prepared for the beta pre-release `1.0.0-beta.1` above. The Phase 6 scope and validation history are documented in the [Phase 6 report](docs/en/phase-6-report.md).
 
 ## [0.2.0-beta.1] - 2026-12-25
 
