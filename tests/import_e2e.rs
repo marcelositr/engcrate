@@ -67,6 +67,7 @@ fn dry_run_is_default_and_generic_notes_land_in_reference() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(String::from_utf8_lossy(&out.stdout).contains("dry-run"));
+    assert!(!root.join("reference/design.md").exists());
     assert!(!root.join("reference/folder/sub/design.md").exists());
     assert_eq!(
         fs::read_to_string(source.join("folder/sub/design.md")).unwrap(),
@@ -78,9 +79,102 @@ fn dry_run_is_default_and_generic_notes_land_in_reference() {
         "{}",
         String::from_utf8_lossy(&applied.stderr)
     );
-    assert!(root.join("reference/folder/sub/design.md").is_file());
+    assert!(root.join("reference/design.md").is_file());
+    assert!(!root.join("reference/folder/sub/design.md").exists());
     assert!(!root.join("notes").exists());
     assert!(source.join("folder/sub/design.md").is_file());
+
+    let validation = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["validate"],
+    );
+    assert!(
+        validation.status.success(),
+        "{}",
+        String::from_utf8_lossy(&validation.stderr)
+    );
+
+    let search = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["search", "design", "--json"],
+    );
+    assert!(search.status.success(), "{}", String::from_utf8_lossy(&search.stderr));
+    let search_json: serde_json::Value = serde_json::from_slice(&search.stdout).unwrap();
+    assert!(search_json["results"].as_array().unwrap().iter().any(|item| {
+        item["path"] == "reference/design.md"
+    }));
+}
+
+#[test]
+fn nested_project_notes_are_normalized_to_the_approved_layout() {
+    let (_t, root, source, config) = setup();
+    fs::create_dir_all(source.join("projects/orbit/notes/linux")).unwrap();
+    fs::write(
+        source.join("projects/orbit/state.md"),
+        "# Orbit state\\n",
+    )
+    .unwrap();
+    fs::write(
+        source.join("projects/orbit/notes/linux/workflow.md"),
+        "---\\nproject: orbit\\ntype: project-note\\ntitle: Linux workflow\\n---\\nNested workflow content\\n",
+    )
+    .unwrap();
+
+    let out = import(&root, &source, &config, &["--apply"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(root.join("projects/orbit/state.md").is_file());
+    assert!(root.join("projects/orbit/notes/workflow.md").is_file());
+    assert!(!root.join("projects/orbit/notes/linux/workflow.md").exists());
+
+    let validation = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["validate"],
+    );
+    assert!(
+        validation.status.success(),
+        "{}",
+        String::from_utf8_lossy(&validation.stderr)
+    );
+
+    let search = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &["search", "workflow", "--json"],
+    );
+    assert!(
+        search.status.success(),
+        "{}",
+        String::from_utf8_lossy(&search.stderr)
+    );
+    let search_json: serde_json::Value = serde_json::from_slice(&search.stdout).unwrap();
+    assert!(search_json["results"].as_array().unwrap().iter().any(|item| {
+        item["path"] == "projects/orbit/notes/workflow.md"
+    }));
+}
+
+#[test]
+fn nested_notes_with_same_filename_block_flattening_without_overwrite() {
+    let (_t, root, source, config) = setup();
+    fs::create_dir_all(source.join("linux")).unwrap();
+    fs::create_dir_all(source.join("windows")).unwrap();
+    fs::write(source.join("linux/setup.md"), "# Linux setup\\n").unwrap();
+    fs::write(source.join("windows/setup.md"), "# Windows setup\\n").unwrap();
+
+    let out = import(&root, &source, &config, &["--apply"]);
+    assert!(out.status.success());
+    assert!(!root.join("reference/setup.md").exists());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("destination collision"));
 }
 
 #[test]
