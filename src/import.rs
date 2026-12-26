@@ -2576,7 +2576,7 @@ mod tests {
         fs::create_dir_all(&stage).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 2,
+            format_version: 1,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2611,7 +2611,7 @@ mod tests {
         let stage = root.join(".engcrate/tmp/import-recovery");
         fs::create_dir_all(&stage).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 2,
+            format_version: 1,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2660,7 +2660,7 @@ mod tests {
         fs::create_dir_all(root.join(".engcrate")).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 2,
+            format_version: 1,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2699,7 +2699,7 @@ mod tests {
         fs::create_dir_all(root.join("reference")).unwrap();
 
         let marker = crate::InstanceMarker {
-            format_version: 2,
+            format_version: 1,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2735,7 +2735,7 @@ mod tests {
         fs::create_dir_all(root.join("reference")).unwrap();
 
         let marker = crate::InstanceMarker {
-            format_version: 2,
+            format_version: 1,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2796,7 +2796,7 @@ mod tests {
         fs::create_dir_all(root.join(".engcrate")).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 2,
+            format_version: 1,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
@@ -2826,6 +2826,44 @@ mod tests {
         );
     }
 
+    #[test]
+    fn recovery_rejects_staged_payload_with_wrong_hash() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let stage = root.join(".engcrate/tmp/import-tampered");
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(root.join(".engcrate")).unwrap();
+        fs::create_dir_all(root.join("reference")).unwrap();
+        let marker = crate::InstanceMarker {
+            format_version: 1,
+            instance_id: Uuid::new_v4().to_string(),
+            created_at: now_rfc3339().unwrap(),
+            preferred_language: None,
+        };
+        fs::write(
+            root.join(".engcrate/instance.json"),
+            serde_json::to_vec(&marker).unwrap(),
+        )
+        .unwrap();
+        fs::write(stage.join("payload"), b"tampered payload").unwrap();
+        let journal = Journal {
+            version: 2,
+            stage_dir: ".engcrate/tmp/import-tampered".into(),
+            writes: vec![JournalWrite::new(
+                "reference/note.md",
+                "payload",
+                b"original payload",
+            )],
+            installed: Vec::new(),
+        };
+        let journal_path = stage.join("journal.json");
+        fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+
+        assert!(recover_import(root, &journal_path).is_err());
+        assert!(!root.join("reference/note.md").exists());
+        assert!(stage.exists());
+    }
+
     #[cfg(unix)]
     #[test]
     fn recovery_rejects_symlinked_staged_payload() {
@@ -2838,7 +2876,7 @@ mod tests {
         fs::create_dir_all(root.join(".engcrate")).unwrap();
         fs::create_dir_all(root.join("reference")).unwrap();
         let marker = crate::InstanceMarker {
-            format_version: 2,
+            format_version: 1,
             instance_id: Uuid::new_v4().to_string(),
             created_at: now_rfc3339().unwrap(),
             preferred_language: None,
