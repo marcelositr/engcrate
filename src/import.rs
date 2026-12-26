@@ -732,7 +732,10 @@ fn scan(
             .open(&path)
             .map_err(|error| format!("{}: {error}", path.display()))?;
         let opened = file.metadata().map_err(|error| {
-            format!("{}: cannot inspect opened source file: {error}", path.display())
+            format!(
+                "{}: cannot inspect opened source file: {error}",
+                path.display()
+            )
         })?;
         if !opened.is_file() || opened.len() != metadata.len() {
             return Err(format!(
@@ -756,7 +759,10 @@ fn scan(
             .read_to_end(&mut bytes)
             .map_err(|error| format!("{}: {error}", path.display()))?;
         let after = file.metadata().map_err(|error| {
-            format!("{}: cannot recheck opened source file: {error}", path.display())
+            format!(
+                "{}: cannot recheck opened source file: {error}",
+                path.display()
+            )
         })?;
         if !after.is_file()
             || after.len() != opened.len()
