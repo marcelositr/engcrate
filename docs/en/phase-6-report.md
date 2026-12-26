@@ -62,6 +62,10 @@ The owner ran the full local validation suite on Linux at baseline commit `4ceb2
 
 This 181-test result is baseline evidence for commit `4ceb290`, before the final-audit code changes described below. The final-audit branch has not yet been run locally. No CI result is claimed.
 
+## External MCP Inspector baseline
+
+On baseline commit `4ceb290`, the owner completed the MCP Inspector handshake and exercised all eight advertised tools. Every call returned `isError: false`; all tools were annotated read-only, and responses carried the untrusted-instance-data boundary marker. Inspector strict mode reported zero errors and two portability warnings: the optional `project` and `types` input properties use valid JSON Schema union types (`["string","null"]` and `["array","null"]`). Some clients that implement only a restricted single-type schema subset may reject or ignore those constraints. This is a client-compatibility warning, not an invalid JSON Schema result. The Inspector run has not yet been repeated after the final-audit code changes.
+
 ## Final audit changes (2026-12-26)
 
 The isolated `audit/final-code-docs` branch adds the following corrections to the previously validated baseline:
