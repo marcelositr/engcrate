@@ -1,0 +1,71 @@
+.TH ENGCRATE-SEARCH 1 "Dezembro 2026" "Engcrate 1.0.0" "Comandos do usuário"
+.SH NOME
+engcrate-search \- pesquisar a base de conhecimento Markdown
+.SH SINOPSE
+.B engcrate search
+.I CONSULTA
+.RI [ \-\-project " SLUG" ]
+.RI [ \-\-type " TIPO" ]
+.RI [ \-\-limit " N" ]
+.RI [ \-\-json ]
+.br
+.B engcrate index rebuild
+.RI [ \-\-json ]
+.SH DESCRIÇÃO
+.B engcrate search
+pesquisa títulos, corpos Markdown, tags e metadados de projetos na instância selecionada. Mantém e consulta um índice local SQLite FTS5 derivado dos arquivos Markdown.
+.PP
+O comando percorre os caminhos Markdown gerenciados e detecta edições externas. Documentos válidos novos ou alterados são indexados incrementalmente; documentos apagados ou que se tornaram inválidos são removidos. Um índice regular ausente, corrompido ou incompatível é recriado automaticamente.
+.SH SINTAXE DA CONSULTA
+O texto da consulta é dividido em tokens literais unidos por OR. Pontuação e operadores FTS/SQL não são sintaxe executável. A busca ignora diferenças entre maiúsculas e minúsculas e remove diacríticos comuns. O tokenizer não faz stemming nem morfologia específica de idioma.
+.PP
+Os resultados são ordenados por BM25 com pesos: título 8, corpo 1, tags 3 e metadados do projeto 2.
+.SH OPÇÕES
+.TP
+.B CONSULTA
+Um ou mais termos. Coloque a consulta entre aspas quando contiver espaços ou metacaracteres do shell.
+.TP
+.B \-\-project SLUG
+Restringe os resultados ao slug de um projeto.
+.TP
+.B \-\-type TIPO
+Restringe os resultados a um tipo de documento.
+.TP
+.B \-\-limit N
+Define o máximo de resultados. N deve estar entre 1 e 100. O padrão é 10.
+.TP
+.B \-\-json
+Imprime o envelope estável de resultados em JSON.
+.SH RECONSTRUÇÃO DO ÍNDICE
+.B engcrate index rebuild
+força a regeneração completa do índice derivado a partir dos arquivos Markdown válidos. Não exclui, reescreve nem migra conteúdo Markdown.
+.PP
+O arquivo de índice fica em
+.IR .engcrate/index.sqlite .
+Apagá-lo é seguro; a próxima busca o recria. Um link simbólico ou objeto que não seja arquivo regular nesse caminho é recusado, nunca seguido nem removido.
+.PP
+Um journal de recuperação de importação pendente bloqueia a busca e a reconstrução do índice até a recuperação terminar.
+.SH EXEMPLOS
+Pesquisar um termo:
+.nf
+engcrate search "timeout armazenamento"
+.fi
+.PP
+Limitar a busca a um projeto e tipo:
+.nf
+engcrate search "implantação" --project api-gateway --type runbook
+.fi
+.PP
+Reconstruir o índice:
+.nf
+engcrate index rebuild
+.fi
+.SH CÓDIGO DE SAÍDA
+.TP
+.B 0
+A busca ou reconstrução terminou com sucesso.
+.TP
+.B 2
+O comando falhou. Uma mensagem é escrita na saída de erro.
+.SH VEJA TAMBÉM
+.BR engcrate (1)
