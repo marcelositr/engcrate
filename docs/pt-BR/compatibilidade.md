@@ -1,12 +1,12 @@
 # Versionamento e migração
 
-Estado: contrato de projeto futuro. O beta privado Linux atual não possui comando `upgrade` nem implementação de migração de conteúdo; os requisitos abaixo se aplicam quando essa ferramenta for projetada e implementada.
+Estado: contrato de compatibilidade atual do beta privado Linux e da candidata 1.0. Nenhuma das branches oferece comando `upgrade` ou implementação de migração de conteúdo, pois não existe formato de conteúdo mais novo.
 
 ## Inventário atual de versões
 
 | Domínio de versão | Valor atual | Armazenado em |
 |---|---:|---|
-| Produto | `0.2.0-beta.1` | Metadados do pacote Cargo |
+| Produto | `0.2.0-beta.1` na `main`; `1.0.0` na candidata da Fase 6/auditoria final | Metadados do pacote Cargo |
 | Formato da instância | `1` | `.engcrate/instance.json`, campo `format_version` |
 | Schema dos documentos Markdown | `1` | Frontmatter YAML, campo `schema_version` |
 | Schema do registro local | `1` | Registro na configuração do usuário, campo `registry_version` |
