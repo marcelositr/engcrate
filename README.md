@@ -98,6 +98,7 @@ The product's longer-term platform scope remains Linux, macOS and Windows, but t
 - [ADR 0007: bundled rusqlite dependency](docs/en/adr/0007-rusqlite-bundled.md)
 - [ADR 0008: Linux-first private beta](docs/en/adr/0008-linux-first-private-beta.md)
 - [ADR 0009: corrupt registry recovery (accepted)](docs/en/adr/0009-corrupt-registry-recovery.md)
+- [ADR 0011: 1.0 candidate dependency refresh](docs/en/adr/0011-dependency-refresh-1.0.md)
 - [MCP server contract — English](docs/en/mcp.md)
 - [Contrato do servidor MCP — pt-BR](docs/pt-BR/mcp.md)
 
