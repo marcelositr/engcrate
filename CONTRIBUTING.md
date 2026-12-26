@@ -2,7 +2,7 @@
 
 ## English
 
-Engcrate is currently a private, Linux-only beta. Contributions are limited to work explicitly authorized by the repository owner and the active phase scope.
+Engcrate remains a private, Linux-only beta on `main`; the separate `audit/final-code-docs` branch is a 1.0 candidate under owner evaluation. Contributions are limited to work explicitly authorized by the repository owner and the active phase scope.
 
 Before proposing a change:
 
@@ -28,7 +28,7 @@ A pull request is not authorization to expand scope, change product contracts, m
 
 ## Português (Brasil)
 
-O Engcrate está atualmente em beta privado, somente para Linux. Contribuições ficam limitadas ao trabalho explicitamente autorizado pelo responsável pelo repositório e ao escopo da fase ativa.
+O Engcrate continua em beta privado, somente para Linux, na `main`; a branch separada `audit/final-code-docs` é uma candidata 1.0 em avaliação pelo responsável. Contribuições ficam limitadas ao trabalho explicitamente autorizado pelo responsável pelo repositório e ao escopo da fase ativa.
 
 Antes de propor uma alteração:
 
