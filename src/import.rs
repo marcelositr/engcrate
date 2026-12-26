@@ -679,6 +679,9 @@ fn scan(
         if !metadata.is_file() {
             continue;
         }
+        if name == ".gitkeep" && metadata.len() == 0 {
+            continue;
+        }
 
         let markdown = path
             .extension()
