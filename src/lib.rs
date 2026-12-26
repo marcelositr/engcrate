@@ -439,6 +439,25 @@ pub fn load_marker(root: &Path) -> Result<InstanceMarker, String> {
     let canonical_root = root
         .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance root: {e}", root.display()))?;
+    let metadata_dir = canonical_root.join(".engcrate");
+    let metadata = fs::symlink_metadata(&metadata_dir).map_err(|error| {
+        format!(
+            "{}: cannot inspect generated metadata directory: {error}",
+            metadata_dir.display()
+        )
+    })?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "{}: generated metadata directory must not be a symlink; restore a real .engcrate directory inside the instance",
+            metadata_dir.display()
+        ));
+    }
+    if !metadata.is_dir() {
+        return Err(format!(
+            "{}: generated metadata path is not a directory; restore .engcrate",
+            metadata_dir.display()
+        ));
+    }
     let canonical_marker = path.canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance marker: {e}; run engcrate init or register the correct instance", path.display()))?;
     if !canonical_marker.starts_with(&canonical_root) {
