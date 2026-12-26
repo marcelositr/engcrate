@@ -136,7 +136,7 @@ fn read_regular_file_limited(path: &Path, maximum: u64, label: &str) -> Result<V
     }
 
     let mut bytes = Vec::new();
-    file.by_ref()
+    Read::by_ref(&mut file)
         .take(maximum.saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(|error| format!("{}: cannot read {label}: {error}", path.display()))?;
@@ -1919,6 +1919,15 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<RecoveryReport
     let mut destinations = std::collections::HashSet::new();
     let mut staged_names = std::collections::HashSet::new();
     for write in &journal.writes {
+        if write.size > MAX_ATTACHMENT
+            || write.sha256.len() != 64
+            || !write.sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
+            return Err(format!(
+                "{}: invalid payload size or SHA-256 metadata; no recovery performed",
+                write.staged
+            ));
+        }
         let destination = Path::new(&write.destination);
         let components: Vec<_> = destination.components().collect();
         let valid_root = components
@@ -2643,7 +2652,7 @@ mod tests {
     }
 
     #[test]
-    fn recovery_leaves_matching_files_not_recorded_as_installed() {
+    fn recovery_accepts_missing_payload_when_destination_matches_journal() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let stage = root.join(".engcrate/tmp/import-uninstalled");
@@ -2661,7 +2670,6 @@ mod tests {
             serde_json::to_vec(&marker).unwrap(),
         )
         .unwrap();
-        fs::write(stage.join("payload"), b"same bytes").unwrap();
         fs::write(root.join("reference/user.md"), b"same bytes").unwrap();
         let journal = Journal {
             version: 2,
