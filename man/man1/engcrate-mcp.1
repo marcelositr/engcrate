@@ -1,0 +1,46 @@
+.TH ENGCRATE-MCP 1 "December 2026" "Engcrate 1.0.0" "User Commands"
+.SH NAME
+engcrate-mcp \- run the local read-only Model Context Protocol server
+.SH SYNOPSIS
+.B engcrate
+.RI [ \-\-instance " PATH|UUID" ]
+.B mcp
+.SH DESCRIPTION
+.B engcrate mcp
+starts the Engcrate MCP server over standard input and standard output using the Model Context Protocol.
+.PP
+The server resolves one instance at startup and exposes exactly eight read-only tools for searching and reading notes, projects, decisions and recent captures, plus instance validation. It does not provide tools for writing, editing, deleting, committing or publishing user content.
+.PP
+Protocol messages use standard input and output. Standard output is reserved for protocol traffic; diagnostics are written to standard error.
+.SH INSTANCE SELECTION
+The instance is resolved once when the server starts. Use the global
+.B \-\-instance PATH|UUID
+option before
+.B mcp
+or configure
+.B ENGCRATE_INSTANCE .
+Otherwise, normal current-directory and registry resolution applies.
+.SH SAFETY
+The server is local stdio, not a network listener. It is read-only, but it is not a sandbox against shell access or another process running as the same operating-system user.
+.PP
+When an import-recovery journal is pending, content-reading tools fail closed instead of returning content from a partially published tree. The validation tool remains available to report the pending recovery.
+.SH EXAMPLES
+Start the server for the default instance:
+.nf
+engcrate mcp
+.fi
+.PP
+Start it for a specific instance:
+.nf
+engcrate --instance "$HOME/Knowledge" mcp
+.fi
+.SH EXIT STATUS
+.TP
+.B 0
+The server stopped normally.
+.TP
+.B 2
+Startup or runtime failed. A diagnostic is written to standard error.
+.SH SEE ALSO
+.BR engcrate (1),
+.BR engcrate-instance (1)
