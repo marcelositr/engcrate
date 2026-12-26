@@ -64,7 +64,7 @@ This 181-test result is baseline evidence for commit `4ceb290`, before the final
 
 ## External MCP Inspector baseline
 
-On baseline commit `4ceb290`, the owner completed the MCP Inspector handshake and exercised all eight advertised tools. Every call returned `isError: false`; all tools were annotated read-only, and responses carried the untrusted-instance-data boundary marker. Inspector strict mode reported zero errors and two portability warnings: the optional `project` and `types` input properties use valid JSON Schema union types (`["string","null"]` and `["array","null"]`). Some clients that implement only a restricted single-type schema subset may reject or ignore those constraints. This is a client-compatibility warning, not an invalid JSON Schema result. The Inspector run has not yet been repeated after the final-audit code changes.
+On the 1.0 candidate baseline before the final-audit branch, the owner completed the MCP Inspector handshake and exercised all eight advertised tools. Every call returned `isError: false`; all tools were annotated read-only, and responses carried the untrusted-instance-data boundary marker. Inspector strict mode reported zero errors and two portability warnings: the optional `project` and `types` input properties use valid JSON Schema union types (`["string","null"]` and `["array","null"]`). Some clients that implement only a restricted single-type schema subset may reject or ignore those constraints. This is a client-compatibility warning, not an invalid JSON Schema result. The Inspector run has not yet been repeated after the final-audit code changes.
 
 ## Final audit changes (2026-12-26)
 
