@@ -10,10 +10,14 @@ fn is_svg_document(text: &str) -> bool {
 
     loop {
         if rest.starts_with("<!--") {
-            let end = rest.find("-->")?;
+            let Some(end) = rest.find("-->") else {
+                return false;
+            };
             rest = rest[end + 3..].trim_start();
         } else if rest.starts_with("<?") {
-            let end = rest.find("?>")?;
+            let Some(end) = rest.find("?>") else {
+                return false;
+            };
             rest = rest[end + 2..].trim_start();
         } else if rest.starts_with("<!DOCTYPE") {
             let mut bracket_depth = 0usize;
@@ -37,17 +41,28 @@ fn is_svg_document(text: &str) -> bool {
                     _ => {}
                 }
             }
-            rest = rest.get(end?..)?.trim_start();
+            let Some(end) = end else {
+                return false;
+            };
+            let Some(after_doctype) = rest.get(end..) else {
+                return false;
+            };
+            rest = after_doctype.trim_start();
         } else {
             break;
         }
     }
 
-    let name = rest.strip_prefix('<')?.split(|character: char| {
-        character.is_ascii_whitespace() || matches!(character, '/' | '>')
-    }).next()?;
-    name.eq_ignore_ascii_case("svg").then_some(())
-        .is_some()
+    let Some(after_opening_bracket) = rest.strip_prefix('<') else {
+        return false;
+    };
+    let name = after_opening_bracket
+        .split(|character: char| {
+            character.is_ascii_whitespace() || matches!(character, '/' | '>')
+        })
+        .next()
+        .unwrap_or("");
+    name.eq_ignore_ascii_case("svg")
 }
 
 /// Identify allowed attachment content independently of its filename extension.
