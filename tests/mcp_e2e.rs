@@ -220,7 +220,11 @@ fn imported_nested_note_is_readable_through_mcp() {
         root,
         &[
             call(1, "read_note", json!({"path":"reference/terminal.md"})),
-            call(2, "search_notes", json!({"query":"Imported nested content"})),
+            call(
+                2,
+                "search_notes",
+                json!({"query":"Imported nested content"}),
+            ),
             call(3, "validate_instance", json!({})),
         ],
     );
@@ -228,10 +232,7 @@ fn imported_nested_note_is_readable_through_mcp() {
         !tool_is_error(&responses[0]),
         "MCP read_note must accept the imported managed path"
     );
-    assert_eq!(
-        tool_data(&responses[0])["path"],
-        "reference/terminal.md"
-    );
+    assert_eq!(tool_data(&responses[0])["path"], "reference/terminal.md");
     assert!(
         !tool_is_error(&responses[1]),
         "MCP search must index the imported note"
