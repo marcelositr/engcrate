@@ -831,14 +831,12 @@ fn pending_import_recovery_blocks_all_content_readers_but_allows_validation() {
 
     assert!(!tool_is_error(&responses[7]));
     assert_eq!(tool_data(&responses[7])["valid"], false);
-    let validation_errors = tool_data(&responses[7])["errors"]
-        .as_array()
-        .unwrap();
+    let validation_errors = tool_data(&responses[7])["errors"].as_array().unwrap();
     assert!(validation_errors.iter().any(|error| {
-        error
-            .as_str()
-            .is_some_and(|message| message.contains("validation blocked because import recovery is pending")
-                && message.contains("import-pending-mcp/journal.json"))
+        error.as_str().is_some_and(|message| {
+            message.contains("validation blocked because import recovery is pending")
+                && message.contains("import-pending-mcp/journal.json")
+        })
     }));
 }
 
