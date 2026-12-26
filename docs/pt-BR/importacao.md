@@ -1,6 +1,6 @@
 # Desenho da importação
 
-Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas na candidata da Fase 6. A linha de base do commit `4ceb290` passou na suíte Linux executada pelo responsável (181 aprovados, 0 falhas e 1 ignorado); as alterações da auditoria final estão isoladas em `audit/final-code-docs` e exigem revalidação local. A documentação bilíngue foi revisada em cruzamento e corrigida. O aceite do responsável para o release continua pendente. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
+Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas na branch candidata 1.0 isolada `fix/import-recovery-roll-forward`. A suíte Linux executada pelo responsável na branch atual passou em 195 testes, com 0 falhas e 1 ignorado; esta é evidência local, não resultado de CI. O aceite do responsável para o release continua pendente. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
 
 ## Mapeamento de destinos aprovado
 
@@ -36,7 +36,7 @@ O destino `notes/` na raiz está explicitamente proibido. Diretórios aprovados 
 - `engcrate import <SOURCE>`: dry-run por padrão; nenhuma escrita no destino.
 - `engcrate import <SOURCE> --json`: relatório de dry-run em formato legível por máquina.
 - `engcrate import <SOURCE> --apply`: aplicação explícita depois do planejamento.
-- `engcrate import recover <JOURNAL>`: rollback conservador a partir de um journal de transação retido.
+- `engcrate import recover <JOURNAL>`: roll-forward idempotente a partir de um journal de transação retido. Instala payloads preparados e verificados que ainda estejam ausentes e preserva destinos que já correspondam ao journal.
 
 O comando de importação nunca faz commit nem push.
 
@@ -50,7 +50,7 @@ Seguir a [ADR 0010](adr/0010-politica-de-anexos.md): somente JPEG, PNG, GIF, Web
 
 ## Garantias e limites transacionais
 
-Staging e journal permitem rollback e recuperação controlados. A instalação ocorre arquivo por arquivo, sem sobrescrita. Uma atualização de árvore com vários arquivos não é globalmente atômica em Linux, macOS e Windows; a implementação não pode afirmar o contrário. O journal registra um destino como instalado somente depois que a gravação sem sobrescrita termina com sucesso. A recuperação considera exclusivamente destinos da lista de instalados e remove um arquivo somente quando seu conteúdo ainda corresponde ao payload preparado; arquivos alterados ou não reconhecidos permanecem intactos. Se o processo ou a máquina parar depois da instalação de um destino, mas antes de registrar essa instalação no journal, a recuperação não consegue provar a propriedade daquele arquivo e deliberadamente o deixa intacto para inspeção manual. Nunca deve presumir que todas as gravações planejadas foram instaladas.
+O staging e o journal de recuperação versão 2 permitem roll-forward retomável e idempotente. A instalação ocorre arquivo por arquivo, sem sobrescrita. Uma atualização de árvore com vários arquivos não é globalmente atômica em Linux, macOS e Windows; a implementação não pode afirmar o contrário. Cada registro de payload no journal contém o tamanho esperado em bytes e o resumo SHA-256. A recuperação verifica ambos antes da instalação. Se um payload preparado estiver ausente, a recuperação só aceita esse item quando o destino já existir como arquivo regular e corresponder ao tamanho e ao resumo registrados; caso contrário, interrompe sem modificar os destinos. Destinos alterados, conflitantes, simbólicos ou inseguros nunca são sobrescritos. A recuperação faz uma pré-verificação da transação antes de instalar arquivos ausentes. Se a instalação for interrompida, o journal e a área de staging permanecem disponíveis para que outra execução possa retomar a recuperação. O staging só é removido depois que a verificação dos destinos termina com sucesso. Uma falha relatada pode, portanto, deixar um journal pendente, que precisa ser recuperado antes que operações normais de conteúdo sejam retomadas.
 
 ## Fora do escopo explícito
 
