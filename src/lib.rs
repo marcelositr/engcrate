@@ -2354,6 +2354,21 @@ mod tests {
     }
 
     #[test]
+    fn yaml_scalar_strings_survive_render_parse_roundtrip() {
+        let metadata = json!({
+            "title": "off",
+            "identifier": "0012",
+            "enabled": true
+        });
+        let rendered = render_document(&metadata, "Body").unwrap();
+        let parsed = parse_frontmatter(&rendered, &PathBuf::from("roundtrip.md")).unwrap();
+
+        assert_eq!(parsed.metadata["title"], "off");
+        assert_eq!(parsed.metadata["identifier"], "0012");
+        assert_eq!(parsed.metadata["enabled"], true);
+    }
+
+    #[test]
     fn frontmatter_resolves_yaml_aliases_and_merge_keys() {
         let input = "---\ndefaults: &defaults\n  custom_field: preserved\n  enabled: true\nmetadata:\n  <<: *defaults\n  title: Test\n---\nBody\n";
         let parsed = parse_frontmatter(input, &PathBuf::from("aliases.md")).unwrap();
