@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     fs,
+    io::Read,
     path::{Component, Path, PathBuf},
 };
 use time::format_description::well_known::Rfc3339;
@@ -14,6 +15,20 @@ use uuid::Uuid;
 
 const MAX_ATTACHMENT: u64 = crate::attachment::MAX_ATTACHMENT_BYTES;
 const WARN_TOTAL: u64 = crate::attachment::WARN_ATTACHMENT_TOTAL_BYTES;
+
+// Import limits are intentionally independent from the stricter MCP read budgets.
+const MAX_SOURCE_ENTRIES: usize = 4096;
+const MAX_SOURCE_DEPTH: usize = 32;
+const MAX_MARKDOWN_FILES: usize = 500;
+const MAX_MARKDOWN_BYTES: u64 = 1024 * 1024;
+const MAX_TOTAL_READ_BYTES: u64 = 256 * 1024 * 1024;
+
+#[derive(Default)]
+struct ScanBudget {
+    entries: usize,
+    markdown_files: usize,
+    bytes_read: u64,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportItem {
@@ -151,7 +166,8 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
         items: Vec::new(),
     };
     let mut entries = Vec::new();
-    scan(&source, &source, &mut entries, &mut r)?;
+    let mut scan_budget = ScanBudget::default();
+    scan(&source, &source, 0, &mut entries, &mut r, &mut scan_budget)?;
     let mut targets = HashMap::new();
     let mut attachment_targets = HashMap::new();
     let mut writes = Vec::new();
@@ -166,6 +182,11 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             }
         }
     }
+    let mut all_link_targets: HashMap<PathBuf, PathBuf> = attachment_targets
+        .iter()
+        .map(|(source, target)| (source.clone(), target.clone()))
+        .collect();
+    all_link_targets.extend(targets.iter().map(|(source, target)| (source.clone(), target.clone())));
     for e in entries.iter().filter(|e| e.markdown) {
         if let Ok(text) = String::from_utf8(e.bytes.clone()) {
             if let Ok((meta, _, _)) = split_doc(&text, &e.relative) {
@@ -287,12 +308,6 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
         }
         let kind = classify(&e.relative, &meta, project.is_some());
         let target = destination(&e.relative, &kind, project.as_deref())?;
-        let mut all_link_targets = targets.clone();
-        all_link_targets.extend(
-            attachment_targets
-                .iter()
-                .map(|(source, target)| (source.clone(), target.clone())),
-        );
         let (attachments_rewritten, unresolved_markdown) =
             rewrite_attachment_links(&body, &e.relative, &target, &all_link_targets);
         r.unresolved_links += unresolved_markdown;
@@ -397,6 +412,7 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             continue;
         }
         targets.insert(e.relative.clone(), target.clone());
+        all_link_targets.insert(e.relative.clone(), target.clone());
         *counts
             .entry(target.to_string_lossy().into_owned())
             .or_default() += 1;
@@ -569,15 +585,36 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
     Ok(r)
 }
 
-fn scan(root: &Path, dir: &Path, out: &mut Vec<Entry>, r: &mut ImportReport) -> Result<(), String> {
-    let mut children = fs::read_dir(dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
-    children.sort_by_key(|e| e.file_name());
+fn scan(
+    root: &Path,
+    dir: &Path,
+    depth: usize,
+    out: &mut Vec<Entry>,
+    report: &mut ImportReport,
+    budget: &mut ScanBudget,
+) -> Result<(), String> {
+    if depth > MAX_SOURCE_DEPTH {
+        return Err(format!(
+            "import source exceeds the maximum directory depth of {MAX_SOURCE_DEPTH}"
+        ));
+    }
+
+    let mut children = Vec::new();
+    for child in fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let child = child.map_err(|e| format!("{}: {e}", dir.display()))?;
+        budget.entries = budget.entries.saturating_add(1);
+        if budget.entries > MAX_SOURCE_ENTRIES {
+            return Err(format!(
+                "import source exceeds the maximum of {MAX_SOURCE_ENTRIES} filesystem entries"
+            ));
+        }
+        children.push(child);
+    }
+    children.sort_by_key(|entry| entry.file_name());
+
     for child in children {
         let path = child.path();
-        let rel = path
+        let relative = path
             .strip_prefix(root)
             .map_err(|_| "source path escaped root")?
             .to_path_buf();
@@ -585,35 +622,82 @@ fn scan(root: &Path, dir: &Path, out: &mut Vec<Entry>, r: &mut ImportReport) -> 
         if name == ".obsidian" || name == ".git" {
             continue;
         }
-        let m = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
-        if m.file_type().is_symlink() {
-            exclude(r, &rel, "symbolic link not followed");
+
+        let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+        if metadata.file_type().is_symlink() {
+            exclude(report, &relative, "symbolic link not followed");
             continue;
         }
-        if m.is_dir() {
-            scan(root, &path, out, r)?
-        } else if m.is_file() {
-            let md = path
-                .extension()
-                .and_then(|s| s.to_str())
-                .map(|s| s.eq_ignore_ascii_case("md") || s.eq_ignore_ascii_case("markdown"))
-                .unwrap_or(false);
-            let max = if md { u64::MAX } else { MAX_ATTACHMENT + 1 };
-            if m.len() > max {
-                exclude(r, &rel, "file exceeds import read limit");
-                continue;
-            }
-            let b = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            if !md && b.len() as u64 > max {
-                exclude(r, &rel, "attachment grew beyond import read limit");
-                continue;
-            }
-            out.push(Entry {
-                relative: rel,
-                bytes: b,
-                markdown: md,
-            })
+        if metadata.is_dir() {
+            scan(root, &path, depth + 1, out, report, budget)?;
+            continue;
         }
+        if !metadata.is_file() {
+            continue;
+        }
+
+        let markdown = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .map(|extension| {
+                extension.eq_ignore_ascii_case("md")
+                    || extension.eq_ignore_ascii_case("markdown")
+            })
+            .unwrap_or(false);
+
+        let read_limit = if markdown {
+            budget.markdown_files = budget.markdown_files.saturating_add(1);
+            if budget.markdown_files > MAX_MARKDOWN_FILES {
+                return Err(format!(
+                    "import source exceeds the maximum of {MAX_MARKDOWN_FILES} Markdown files"
+                ));
+            }
+            if metadata.len() > MAX_MARKDOWN_BYTES {
+                return Err(format!(
+                    "{}: Markdown file exceeds the 1 MiB import limit",
+                    relative.display()
+                ));
+            }
+            MAX_MARKDOWN_BYTES
+        } else {
+            if metadata.len() > MAX_ATTACHMENT {
+                exclude(report, &relative, "attachment exceeds 10 MiB");
+                continue;
+            }
+            MAX_ATTACHMENT
+        };
+
+        let remaining = MAX_TOTAL_READ_BYTES.saturating_sub(budget.bytes_read);
+        if metadata.len() > remaining {
+            return Err(format!(
+                "import source exceeds the total read budget of 256 MiB"
+            ));
+        }
+        let file = fs::File::open(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let mut bytes = Vec::new();
+        file.take(read_limit.min(remaining).saturating_add(1))
+            .read_to_end(&mut bytes)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+
+        if bytes.len() as u64 > read_limit {
+            if markdown {
+                return Err(format!(
+                    "{}: Markdown file grew beyond the 1 MiB import limit while being read",
+                    relative.display()
+                ));
+            }
+            exclude(report, &relative, "attachment grew beyond 10 MiB while being read");
+            continue;
+        }
+        if bytes.len() as u64 > remaining {
+            return Err("import source exceeded the total read budget of 256 MiB while being read".into());
+        }
+        budget.bytes_read = budget.bytes_read.saturating_add(bytes.len() as u64);
+        out.push(Entry {
+            relative,
+            bytes,
+            markdown,
+        });
     }
     Ok(())
 }
@@ -1659,6 +1743,147 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scan_report() -> ImportReport {
+        ImportReport {
+            source: String::new(),
+            destination_instance: String::new(),
+            dry_run: true,
+            applied: false,
+            blocked: false,
+            imported: 0,
+            converted: 0,
+            excluded: 0,
+            unresolved_links: 0,
+            unknown_frontmatter: 0,
+            attachment_bytes: 0,
+            warnings: Vec::new(),
+            items: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn scan_rejects_directory_depth_over_limit() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut nested = temp.path().to_path_buf();
+        for index in 0..=MAX_SOURCE_DEPTH {
+            nested.push(format!("d{index}"));
+        }
+        fs::create_dir_all(&nested).unwrap();
+
+        let result = scan(
+            temp.path(),
+            temp.path(),
+            0,
+            &mut Vec::new(),
+            &mut scan_report(),
+            &mut ScanBudget::default(),
+        );
+
+        assert!(result.unwrap_err().contains("maximum directory depth"));
+    }
+
+    #[test]
+    fn scan_rejects_too_many_filesystem_entries() {
+        let temp = tempfile::tempdir().unwrap();
+        for index in 0..=MAX_SOURCE_ENTRIES {
+            fs::write(temp.path().join(format!("file-{index}")), b"x").unwrap();
+        }
+
+        let result = scan(
+            temp.path(),
+            temp.path(),
+            0,
+            &mut Vec::new(),
+            &mut scan_report(),
+            &mut ScanBudget::default(),
+        );
+
+        assert!(result.unwrap_err().contains("filesystem entries"));
+    }
+
+    #[test]
+    fn scan_rejects_too_many_markdown_files() {
+        let temp = tempfile::tempdir().unwrap();
+        for index in 0..=MAX_MARKDOWN_FILES {
+            fs::write(temp.path().join(format!("note-{index}.md")), b"x").unwrap();
+        }
+
+        let result = scan(
+            temp.path(),
+            temp.path(),
+            0,
+            &mut Vec::new(),
+            &mut scan_report(),
+            &mut ScanBudget::default(),
+        );
+
+        assert!(result.unwrap_err().contains("Markdown files"));
+    }
+
+    #[test]
+    fn scan_rejects_oversized_markdown_file() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(
+            temp.path().join("large.md"),
+            vec![b'x'; MAX_MARKDOWN_BYTES as usize + 1],
+        )
+        .unwrap();
+
+        let result = scan(
+            temp.path(),
+            temp.path(),
+            0,
+            &mut Vec::new(),
+            &mut scan_report(),
+            &mut ScanBudget::default(),
+        );
+
+        assert!(result.unwrap_err().contains("1 MiB"));
+    }
+
+    #[test]
+    fn scan_enforces_total_read_budget() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut budget = ScanBudget {
+            bytes_read: MAX_TOTAL_READ_BYTES - 1,
+            ..ScanBudget::default()
+        };
+        fs::write(temp.path().join("note.md"), b"two").unwrap();
+
+        let result = scan(
+            temp.path(),
+            temp.path(),
+            0,
+            &mut Vec::new(),
+            &mut scan_report(),
+            &mut budget,
+        );
+
+        assert!(result.unwrap_err().contains("total read budget"));
+    }
+
+    #[test]
+    fn scan_reads_markdown_at_exact_size_limit() {
+        let temp = tempfile::tempdir().unwrap();
+        let expected = vec![b'x'; MAX_MARKDOWN_BYTES as usize];
+        fs::write(temp.path().join("limit.md"), &expected).unwrap();
+        let mut entries = Vec::new();
+
+        scan(
+            temp.path(),
+            temp.path(),
+            0,
+            &mut entries,
+            &mut scan_report(),
+            &mut ScanBudget::default(),
+        )
+        .unwrap();
+
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].bytes.len(), MAX_MARKDOWN_BYTES as usize);
+    }
+
     #[test]
     fn wikilinks_are_not_rewritten_inside_inline_or_fenced_code() {
         let entries = vec![Entry {
