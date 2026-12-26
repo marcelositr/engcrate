@@ -11,6 +11,7 @@ MAN1_PAGES = \
 	man/man1/engcrate-export.1 \
 	man/man1/engcrate-instance.1 \
 	man/man1/engcrate-search.1 \
+	man/man1/engcrate-search.1 \
 	man/man1/engcrate-mcp.1
 
 .PHONY: build install uninstall check-man
