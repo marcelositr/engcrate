@@ -1,69 +1,4 @@
-#[cfg(unix)]
-struct RegistryLock {
-    file: File,
-}
-
-#[cfg(unix)]
-impl Drop for RegistryLock {
-    fn drop(&mut self) {
-        unsafe {
-            libc::flock(std::os::fd::AsRawFd::as_raw_fd(&self.file), libc::LOCK_UN);
-        }
-    }
-}
-
-#[cfg(unix)]
-fn lock_registry() -> Result<RegistryLock, String> {
-    use std::os::unix::fs::OpenOptionsExt;
-    use std::os::fd::AsRawFd;
-
-    let registry = registry_path()?;
-    let parent = registry.parent().ok_or_else(|| {
-        format!("{}: registry path has no parent directory", registry.display())
-    })?;
-    fs::create_dir_all(parent).map_err(|error| {
-        format!("{}: cannot create registry directory: {error}", parent.display())
-    })?;
-    let filename = registry.file_name().and_then(|name| name.to_str()).unwrap_or("instances.json");
-    let lock_path = parent.join(format!("{filename}.lock"));
-    let mut options = OpenOptions::new();
-    options.read(true).write(true).create(true).mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
-    let file = options.open(&lock_path).map_err(|error| {
-        format!("{}: cannot open registry lock: {error}", lock_path.display())
-    })?;
-    let metadata = file.metadata().map_err(|error| {
-        format!("{}: cannot inspect registry lock: {error}", lock_path.display())
-    })?;
-    if !metadata.is_file() {
-        return Err(format!("{}: registry lock is not a regular file", lock_path.display()));
-    }
-    let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
-    if result != 0 {
-        return Err(format!("{}: cannot acquire registry lock: {}", lock_path.display(), std::io::Error::last_os_error()));
-    }
-    Ok(RegistryLock { file })
-}
-
-#[cfg(not(unix))]
-fn lock_registry() -> Result<(), String> {
-    Err("concurrent registry updates are not supported on this platform".to_string())
-}
-
-fn save_registry_unlocked(registry: &Registry) -> Result<(), String> {
-    let path = registry_path()?;
-    let value =
-        serde_json::to_value(registry).map_err(|e| format!("cannot serialize registry: {e}"))?;
-    validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string())
-        .map_err(|e| e.join("\\n"))?;
-    let bytes =
-        serde_json::to_vec_pretty(&value).map_err(|e| format!("cannot serialize registry: {e}"))?;
-    atomic_write(&path, &bytes, true)
-}
-
-pub fn save_registry(registry: &Registry) -> Result<(), String> {
-    let _lock = lock_registry()?;
-    save_registry_unlocked(registry)
-}use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -669,15 +604,71 @@ pub fn load_registry() -> Result<Registry, String> {
     parse_registry_bytes(&bytes, &path)
 }
 
-pub fn save_registry(registry: &Registry) -> Result<(), String> {
+#[cfg(unix)]
+struct RegistryLock {
+    file: File,
+}
+
+#[cfg(unix)]
+impl Drop for RegistryLock {
+    fn drop(&mut self) {
+        use std::os::fd::AsRawFd;
+        unsafe {
+            libc::flock(self.file.as_raw_fd(), libc::LOCK_UN);
+        }
+    }
+}
+
+#[cfg(unix)]
+fn lock_registry() -> Result<RegistryLock, String> {
+    use std::os::fd::AsRawFd;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let registry = registry_path()?;
+    let parent = registry.parent().ok_or_else(|| {
+        format!("{}: registry path has no parent directory", registry.display())
+    })?;
+    fs::create_dir_all(parent).map_err(|error| {
+        format!("{}: cannot create registry directory: {error}", parent.display())
+    })?;
+    let filename = registry.file_name().and_then(|name| name.to_str()).unwrap_or("instances.json");
+    let lock_path = parent.join(format!("{filename}.lock"));
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(&lock_path)
+        .map_err(|error| format!("{}: cannot open registry lock: {error}", lock_path.display()))?;
+    if !file.metadata().map_err(|error| format!("{}: cannot inspect registry lock: {error}", lock_path.display()))?.is_file() {
+        return Err(format!("{}: registry lock is not a regular file", lock_path.display()));
+    }
+    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } != 0 {
+        return Err(format!("{}: cannot acquire registry lock: {}", lock_path.display(), std::io::Error::last_os_error()));
+    }
+    Ok(RegistryLock { file })
+}
+
+#[cfg(not(unix))]
+fn lock_registry() -> Result<(), String> {
+    Err("concurrent registry updates are not supported on this platform".to_string())
+}
+
+fn save_registry_unlocked(registry: &Registry) -> Result<(), String> {
     let path = registry_path()?;
     let value =
         serde_json::to_value(registry).map_err(|e| format!("cannot serialize registry: {e}"))?;
     validate_json_schema(&value, REGISTRY_SCHEMA, &path.display().to_string())
-        .map_err(|e| e.join("\n"))?;
+        .map_err(|e| e.join("\\n"))?;
     let bytes =
         serde_json::to_vec_pretty(&value).map_err(|e| format!("cannot serialize registry: {e}"))?;
     atomic_write(&path, &bytes, true)
+}
+
+pub fn save_registry(registry: &Registry) -> Result<(), String> {
+    let _lock = lock_registry()?;
+    save_registry_unlocked(registry)
 }
 
 fn create_registry_backup_at(
@@ -740,6 +731,7 @@ pub fn recover_instance_registry(
         .canonicalize()
         .map_err(|error| format!("{}: cannot resolve instance path: {error}", root.display()))?;
     let marker = load_marker(&root)?;
+    let _lock = lock_registry()?;
     let registry_file = registry_path()?;
 
     let metadata = fs::symlink_metadata(&registry_file).map_err(|error| {
@@ -822,6 +814,7 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
         .canonicalize()
         .map_err(|e| format!("{}: cannot resolve instance path: {e}", root.display()))?;
     let marker = load_marker(&root)?;
+    let _lock = lock_registry()?;
     let mut registry = load_registry()?;
     let path_string = root.to_string_lossy().to_string();
     if let Some(other) = registry
@@ -847,9 +840,10 @@ pub fn register_instance(root: &Path, label: Option<String>) -> Result<InstanceM
             label,
         });
     }
-    save_registry(&registry)?;
+    save_registry_unlocked(&registry)?;
     Ok(marker)
 }
+
 
 pub fn set_active_instance(instance_id: &str) -> Result<(), String> {
     let _lock = lock_registry()?;
