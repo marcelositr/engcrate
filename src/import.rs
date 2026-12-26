@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     fs,
-    io::Read,
+    io::{Read, Write},
     path::{Component, Path, PathBuf},
 };
 use time::format_description::well_known::Rfc3339;
@@ -1480,6 +1480,7 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
     check_path(root, tmp_rel)?;
     let stage = tmp.join(format!("import-{}", Uuid::new_v4()));
     fs::create_dir(&stage).map_err(|e| e.to_string())?;
+    crate::sync_directory(&tmp)?;
 
     let mut journal = Journal {
         version: 1,
@@ -1494,9 +1495,23 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
 
     for (index, write) in writes.iter().enumerate() {
         let staged = format!("payload-{index:06}");
-        if let Err(error) = fs::write(stage.join(&staged), &write.bytes) {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(format!("could not stage {}: {error}", write.source));
+        let staged_path = stage.join(&staged);
+        let staged_result = (|| -> std::io::Result<()> {
+            let mut file = fs::File::create(&staged_path)?;
+            file.write_all(&write.bytes)?;
+            file.sync_all()?;
+            Ok(())
+        })();
+        if let Err(error) = staged_result {
+            let cleanup = fs::remove_dir_all(&stage);
+            let _ = crate::sync_directory(&tmp);
+            return Err(match cleanup {
+                Ok(()) => format!("could not stage {}: {error}", write.source),
+                Err(cleanup_error) => format!(
+                    "could not stage {}: {error}; staging cleanup failed: {cleanup_error}",
+                    write.source
+                ),
+            });
         }
         journal.writes.push(JournalWrite {
             destination: write.target.to_string_lossy().into(),
@@ -1504,9 +1519,11 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
         });
     }
 
+    crate::sync_directory(&stage)?;
     let journal_path = stage.join("journal.json");
     if let Err(error) = save_journal(&journal_path, &journal) {
         let cleanup = fs::remove_dir_all(&stage);
+        let _ = crate::sync_directory(&tmp);
         return Err(match cleanup {
             Ok(()) => format!("could not create import journal: {error}"),
             Err(cleanup_error) => format!(
@@ -1565,6 +1582,8 @@ fn apply_transaction(root: &Path, writes: &[WritePlan]) -> Result<(), String> {
 
     fs::remove_dir_all(&stage)
         .map_err(|e| format!("import applied but staging cleanup failed: {e}"))?;
+    crate::sync_directory(&tmp)
+        .map_err(|error| format!("import applied but staging cleanup was not synced: {error}"))?;
     Ok(())
 }
 fn save_journal(p: &Path, j: &Journal) -> Result<(), String> {
@@ -1645,6 +1664,10 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
             Ok(actual) if actual == expected => {
                 if let Err(error) = fs::remove_file(&target) {
                     errors.push(format!("{}: {error}", target.display()));
+                } else if let Some(parent) = target.parent() {
+                    if let Err(error) = crate::sync_directory(parent) {
+                        errors.push(format!("{}: {error}", parent.display()));
+                    }
                 }
             }
             _ => errors.push(format!("{} changed; left untouched", target.display())),
@@ -1652,7 +1675,11 @@ fn rollback(root: &Path, stage: &Path, journal: &Journal) -> Result<(), String> 
     }
 
     if errors.is_empty() {
-        fs::remove_dir_all(stage).map_err(|e| e.to_string())
+        fs::remove_dir_all(stage).map_err(|e| e.to_string())?;
+        let parent = stage
+            .parent()
+            .ok_or_else(|| "staging directory has no parent".to_string())?;
+        crate::sync_directory(parent)
     } else {
         Err(errors.join("; "))
     }
