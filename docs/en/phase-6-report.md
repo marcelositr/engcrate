@@ -3,7 +3,7 @@
 Date: 2026-12-26  
 Branch: `fix/import-recovery-roll-forward` (based on the reviewed `audit/final-code-docs` candidate)  
 Product version: `1.0.0` candidate; integrated `main` remains `0.2.0-beta.1`  
-Status: **FINAL CODE AUDIT IN PROGRESS; LATEST IMPORT RECOVERY TESTS PASS; RELEASE ACCEPTANCE PENDING**
+Status: **FINAL CODE AUDIT IN PROGRESS; FULL LOCAL SUITE PASSES; RELEASE ACCEPTANCE PENDING**
 
 ## Scope and decisions
 
@@ -25,7 +25,7 @@ The candidate changes remain isolated on the private `fix/import-recovery-roll-f
 - Resolves wikilinks only when unambiguous. Broken and ambiguous links are preserved and reported, never guessed.
 - Reports imported, converted, excluded, colliding, unresolved, and unknown-metadata entries, plus attachment warnings.
 - Refuses existing destinations and destination collisions. It never overwrites user content.
-- Uses staging and a recovery journal for rollback on ordinary apply failures and idempotent roll-forward after interrupted publication. The source tree remains read-only.
+- Uses staging and a version 2 recovery journal for idempotent roll-forward after interrupted publication. Journal payload records include byte length and SHA-256; recovery verifies staged payloads, or accepts a missing staged payload only when its destination already matches both recorded values. Interrupted recovery preserves the journal and staging area for a later retry. The source tree remains read-only.
 
 ### Export
 
@@ -60,7 +60,7 @@ The owner ran the full local validation suite on Linux at baseline commit `4ceb2
 | `cargo fmt --all -- --check` | Passed |
 | `git diff --check` | Passed |
 
-This 181-test result is baseline evidence for commit `4ceb290`. On the final-audit candidate, `cargo test --all-targets` later passed with 189 passed, 0 failed and 1 ignored before the final roll-forward recovery patch. After that patch, the owner ran `cargo test --lib import::tests`: 32 passed, 0 failed. The full all-targets suite was not rerun after this narrow recovery change. No CI result is claimed.
+This 181-test result is historical baseline evidence for commit `4ceb290`. After the recovery and MCP pending-journal protections were applied, the owner ran `cargo test --all-targets` on the current `fix/import-recovery-roll-forward` branch: 195 passed, 0 failed and 1 ignored. Breakdown: 108 unit tests, 33 CLI E2E, 4 golden, 25 import E2E, 22 MCP E2E, 2 search E2E and 1 write-confinement E2E. The focused recovery/MCP regression tests also passed. `cargo fmt --all -- --check` and `git diff --check` passed. No CI result is claimed.
 
 ## External MCP Inspector baseline
 
@@ -68,7 +68,7 @@ On the 1.0 candidate baseline before the final-audit branch, the owner completed
 
 ## Final audit changes (2026-12-26)
 
-The current isolated candidate adds nine regression tests, including the import-recovery regression, and the following corrections to the previously validated baseline. The full suite and targeted post-fix results are recorded above; CI was intentionally not run:
+The current isolated candidate includes the following corrections to the previously validated baseline. The full 195-test suite passed after the recovery and MCP changes; CI was intentionally not run:
 
 - Validation ignores `.gitkeep` only when it is an empty placeholder. Non-empty placeholders are rejected in managed content and attachments.
 - SVG detection also rejects XML root elements using a namespace prefix.
@@ -79,18 +79,18 @@ The current isolated candidate adds nine regression tests, including the import-
 - Registry updates use Rust 1.89 standard-library `File::lock`, replacing the prior Unix-only lock implementation. This provides the standard library's Unix and Windows lock backends. The concurrent-registration E2E test is no longer Unix-gated and can run on all platforms; Windows/macOS runtime validation has still not been performed.
 - Export syncs copied file contents and the staged directory tree before publication, then syncs the destination parent on Unix. Instance and project publication sync their staged directories and parent on Unix. Directory syncing is explicitly a no-op on non-Unix targets, so no power-loss durability guarantee is claimed there.
 
-Owner-run checks also confirmed: `cargo fmt --all` and the targeted import test suite passed after the recovery patch; the earlier full candidate run had 189 passed, 0 failed and 1 ignored. The release build, `cargo audit` (123 dependencies, no findings), `cargo deny check` (all four checks passed, with five visible transitive duplicate-package warnings), isolated 1.0.0 installation, Markdown link scan (100 files/134 links/0 problems), and MCP Inspector checks were completed before the final recovery-only patch. No CI result is claimed.
+Owner-run checks also confirmed: the full current `cargo test --all-targets` suite passed with 195 passed, 0 failed and 1 ignored; formatting and diff checks passed. The release build, `cargo audit` (123 dependencies, no findings), `cargo deny check` (all four checks passed, with five visible transitive duplicate-package warnings), isolated 1.0.0 installation, Markdown link scan (100 files/134 links/0 problems), and MCP Inspector checks were completed before the latest recovery and MCP pending-journal changes. The current changes have local E2E coverage, but the MCP Inspector was not rerun after them. No CI result is claimed.
 
 
 ## Security properties and residual limitations
 
-- Import installation is file-by-file and no-clobber, not globally atomic across a multi-file tree. If a process stops after publishing a destination but before recording it in the journal, recovery uses the complete journal plan to roll forward idempotently: matching destinations are preserved, missing destinations are installed after a full preflight, and conflicting, symlinked or unsafe destinations block recovery without being overwritten. Every staged payload must exist: the journal is written only after all payload files and the staging directory have been synced. A missing payload blocks recovery and preserves the staging area and all destinations. The staging area is removed only after destination verification.
+- Import installation is file-by-file and no-clobber, not globally atomic across a multi-file tree. The version 2 journal records the expected size and SHA-256 digest of each payload. Recovery verifies those values before installation. If a staged payload is missing, its destination is accepted only if it is already a regular file matching both recorded values; otherwise recovery stops without modifying destinations. Matching destinations are preserved, missing destinations are installed after a full preflight, and conflicting, symlinked or unsafe destinations block recovery without being overwritten. An interrupted installation leaves the journal and staging area available for retry. The staging area is removed only after destination verification.
 - Import and MCP path checks reject static traversal and symlink escapes. Portable path-based checks cannot eliminate every TOCTOU race against a malicious concurrent local process running as the same user.
 - Export checks source metadata before and after each copy, but this is change detection, not a filesystem snapshot or lock. A concurrent writer may produce a source tree that is not a mutually consistent point-in-time view, including changes that metadata checks do not detect.
 - On Unix, export traverses source directories relative to retained descriptors. The non-Unix fallback uses path-based opening and has weaker directory/symlink race protection. Linux publication pins the destination parent by descriptor; non-Linux publication retains a path-based race limitation.
 - Export requires an existing destination parent and refuses a non-empty destination.
 - Attachment identification is heuristic/signature-based, not full image/PDF structural validation. Export preserves regular stored attachments regardless of the import allowlist.
-- Secret scanning is heuristic. An authorized MCP client can read and exfiltrate content it is permitted to access. MCP is read-only, local stdio, and exposes exactly eight read tools; it is not a sandbox against shell access or another process running as the same user.
+- While an import-recovery journal is pending, the seven MCP content readers (`search_notes`, `list_projects`, `read_project_state`, `list_decisions`, `read_decision`, `read_note` and `recent_captures`) fail closed instead of returning content from a partially published tree. `validate_instance` remains available to report the pending recovery. Secret scanning is heuristic. An authorized MCP client can read and exfiltrate content it is permitted to access. MCP is read-only, local stdio, and exposes exactly eight read tools; it is not a sandbox against shell access or another process running as the same user.
 - Linux is the only platform validated for this candidate. Windows/macOS runtime proof and cross-platform CI are deferred. CI remains paused.
 
 ## Deliberate exclusions
@@ -101,7 +101,7 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 This report records the Phase 6 / 1.0 candidate; it does not declare a 1.0 release or close the phase. The bilingual documentation has been cross-reviewed and corrected on this branch. Remaining gates are:
 
-1. The latest import-recovery change has passed its focused regression suite (32/32 import tests); the complete 1.0 candidate suite passed before that narrow change (189 passed, 0 failed, 1 ignored). The release build and dependency checks were also completed before the recovery-only patch.
+1. The current recovery and MCP pending-journal changes have passed the complete local suite: 195 passed, 0 failed and 1 ignored. The release build and dependency checks were completed before these latest changes and have not yet been rerun against the current HEAD.
 2. Obtain the owner's explicit acceptance before integrating the candidate into `main` or taking any release/publication action. No merge, release or publication is implied by this report.
 
 No migration implementation is a release gate.
