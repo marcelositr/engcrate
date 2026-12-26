@@ -906,10 +906,7 @@ fn unmanaged_instance_root_entries_do_not_consume_mcp_scan_budget() {
 fn read_note_path_limit_counts_unicode_characters_like_the_schema() {
     let temp = fixture();
     let path = format!("{}.md", "é".repeat(600));
-    let responses = run_mcp(
-        temp.path(),
-        &[call(1, "read_note", json!({"path":path}))],
-    );
+    let responses = run_mcp(temp.path(), &[call(1, "read_note", json!({"path":path}))]);
 
     assert!(tool_is_error(&responses[0]));
     let error = responses[0]["result"]["structuredContent"]["error"]
