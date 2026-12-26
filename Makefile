@@ -27,7 +27,7 @@ install: build
 uninstall:
 	rm -f "$(DESTDIR)$(BINDIR)/engcrate"
 	for page in $(MAN1_PAGES); do \
-		rm -f "$(DESTDIR)$(MANDIR)/man1/$$(basename "$$page")"; \
+		rm -f "$(DESTDIR)$(MANDIR)/man1/$$(basename "$page")"; \
 	done
 
 check-man:
