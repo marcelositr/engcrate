@@ -387,11 +387,7 @@ fn project_note_without_state_is_excluded_instead_of_creating_invalid_project() 
 #[test]
 fn wikilinks_to_future_schema_documents_remain_unresolved() {
     let (_t, root, source, config) = setup();
-    fs::write(
-        source.join("A.md"),
-        "See [[Future note]] for details.\n",
-    )
-    .unwrap();
+    fs::write(source.join("A.md"), "See [[Future note]] for details.\n").unwrap();
     fs::write(
         source.join("Future note.md"),
         "---\nschema_version: 2\ntype: reference\n---\nFuture content\n",
