@@ -9,7 +9,7 @@ All notable product changes are recorded here. This project uses product SemVer 
 - Fail-closed native content creation when managed documents use an unknown or unsupported schema version.
 - Expanded compatibility documentation separating product, instance, document, registry and index versions.
 - The full local Linux test suite, including Phase 6 hostile cases, passed: 155 passed, 0 failed, 1 manual benchmark ignored. Owner-run evidence and residual limitations are recorded in the [Phase 6 candidate report](docs/en/phase-6-report.md).
-- Final bilingual documentation consistency review, product-version update and owner release acceptance remain in progress. No upgrade/migration command is provided because no newer content format has been defined.
+- The final bilingual documentation consistency review is complete. Product-version metadata and lockfile updates, followed by owner release acceptance, remain pending. No upgrade/migration command is provided because no newer content format has been defined.
 
 ## [0.2.0-beta.1] - 2026-12-25
 
