@@ -25,3 +25,7 @@ There is currently no newer instance or document format to migrate from or to. T
 ## Future migration requirements
 
 When a real migration is defined, it must detect source versions, support a no-write dry run, emit a per-file report and human-readable diff, create a recoverable backup, apply changes atomically, verify results and provide rollback. It must never overwrite user-authored notes. Unknown or unsupported document schema versions must fail closed for content migration.
+
+## Phase 6 acceptance decision
+
+Migration tooling is explicitly **not a Phase 6 or 1.0 acceptance requirement**. The current supported instance and Markdown formats remain at version 1; no source-to-target content transition exists, and the SQLite search index is disposable and rebuildable. The migration criterion is therefore not applicable to this release, rather than an unimplemented release blocker. The first future change that requires an incompatible instance or document format must define and deliver its migration design, dry-run, backup, atomic application, verification and rollback before that format change is released.
