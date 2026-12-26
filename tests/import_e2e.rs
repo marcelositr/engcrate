@@ -115,12 +115,12 @@ fn nested_project_notes_are_normalized_to_the_approved_layout() {
     fs::create_dir_all(source.join("projects/orbit/notes/linux")).unwrap();
     fs::write(
         source.join("projects/orbit/state.md"),
-        "# Orbit state\\n",
+        "# Orbit state\n",
     )
     .unwrap();
     fs::write(
         source.join("projects/orbit/notes/linux/workflow.md"),
-        "---\\nproject: orbit\\ntype: project-note\\ntitle: Linux workflow\\n---\\nNested workflow content\\n",
+        "---\nproject: orbit\ntype: project-note\ntitle: Linux workflow\n---\nNested workflow content\n",
     )
     .unwrap();
 
@@ -168,8 +168,8 @@ fn nested_notes_with_same_filename_block_flattening_without_overwrite() {
     let (_t, root, source, config) = setup();
     fs::create_dir_all(source.join("linux")).unwrap();
     fs::create_dir_all(source.join("windows")).unwrap();
-    fs::write(source.join("linux/setup.md"), "# Linux setup\\n").unwrap();
-    fs::write(source.join("windows/setup.md"), "# Windows setup\\n").unwrap();
+    fs::write(source.join("linux/setup.md"), "# Linux setup\n").unwrap();
+    fs::write(source.join("windows/setup.md"), "# Windows setup\n").unwrap();
 
     let out = import(&root, &source, &config, &["--apply"]);
     assert!(out.status.success());
