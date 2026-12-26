@@ -2110,6 +2110,9 @@ pub fn validate_instance_with_limits(
 ) -> Result<ValidationReport, String> {
     let mut report = ValidationReport::default();
     let marker = load_marker(root)?;
+    if let Err(error) = import::ensure_no_pending_import(root, "validation") {
+        report.errors.push(error);
+    }
     let marker_value =
         serde_json::to_value(marker).map_err(|e| format!("cannot serialize marker: {e}"))?;
     if let Err(errors) = validate_json_schema(&marker_value, INSTANCE_SCHEMA, "instance marker") {
