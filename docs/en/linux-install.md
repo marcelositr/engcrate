@@ -33,6 +33,7 @@ engcrate --help
 From a source checkout of main, run:
 
 ```sh
+make build
 sudo make install
 ```
 
