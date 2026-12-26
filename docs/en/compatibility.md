@@ -1,12 +1,12 @@
 # Versioning and migration
 
-Status: future design contract. The current private Linux beta has no `upgrade` command or content-migration implementation; the requirements below apply when that tooling is designed and implemented.
+Status: current compatibility contract for the private Linux beta and the 1.0 candidate. Neither branch exposes an `upgrade` command or content-migration implementation because no newer content format exists.
 
 ## Current version inventory
 
 | Version domain | Current value | Stored in |
 |---|---:|---|
-| Product | `0.2.0-beta.1` | Cargo package metadata |
+| Product | `0.2.0-beta.1` on `main`; `1.0.0` on the Phase 6 / final-audit candidate | Cargo package metadata |
 | Instance format | `1` | `.engcrate/instance.json`, field `format_version` |
 | Markdown document schema | `1` | YAML frontmatter, field `schema_version` |
 | Local registry schema | `1` | User config registry, field `registry_version` |
