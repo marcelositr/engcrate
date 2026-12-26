@@ -60,7 +60,7 @@ The owner ran the local validation suite on Linux after pulling commit `0c1149c`
 | `cargo fmt --all -- --check` | Passed |
 | `git diff --check` | Passed |
 
-The subsequent commit `a4d83c4` changed only `docs/en/threat-model.md). The owner pulled it successfully and reported no output from `git status --short`. No rebuild was required for that documentation-only change. No CI result is claimed.
+The subsequent commit `a4d83c4` changed only `docs/en/threat-model.md`. The owner pulled it successfully and reported no output from `git status --short`. No rebuild was required for that documentation-only change. No CI result is claimed.
 
 ## Security properties and residual limitations
 
@@ -81,8 +81,8 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 This report records the Phase 6 candidate; it does not declare a 1.0 release or close the phase. The final bilingual documentation consistency review for the Phase 6 core documents is complete, and the reviewed internal links resolve. Remaining gates are:
 
-1. Update product version metadata and the lockfile coherently for the approved 1.0 candidate, without changing content-format or index versions unnecessarily.
-2. Re-run the owner's local formatting, test, and diff checks after any non-documentation change; do not claim results not run.
+1. Package version metadata in `Cargo.toml` and the root package entry in `Cargo.lock` are now set to `1.0.0`; content-format and index versions remain unchanged.
+2. Re-run the owner's local formatting, test, and diff checks after the version change; do not claim results not run.
 3. Obtain the owner's explicit acceptance before integrating the branch into `main` or taking any release/publication action.
 
 No migration implementation is a release gate.
