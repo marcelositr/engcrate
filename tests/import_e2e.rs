@@ -535,3 +535,52 @@ fn escaping_source_symlink_is_never_followed() {
     assert!(!root.join("reference/escape.md").exists());
     assert!(!root.join("reference/outside-secret.md").exists());
 }
+
+#[test]
+fn import_recover_cli_reports_roll_forward_installation() {
+    let (_t, root, _source, config) = setup();
+    let stage_relative = Path::new(".engcrate/tmp/import-cli-recovery");
+    let stage = root.join(stage_relative);
+    fs::create_dir_all(&stage).unwrap();
+    fs::write(stage.join("payload-000000"), b"recovered note").unwrap();
+
+    let journal = serde_json::json!({
+        "version": 1,
+        "stage_dir": stage_relative.to_string_lossy(),
+        "writes": [{
+            "destination": "reference/recovered.md",
+            "staged": "payload-000000"
+        }],
+        "installed": []
+    });
+    fs::write(
+        stage.join("journal.json"),
+        serde_json::to_vec(&journal).unwrap(),
+    )
+    .unwrap();
+
+    let out = run(
+        Path::new(env!("CARGO_BIN_EXE_engcrate")),
+        &root,
+        &config,
+        &[
+            "import",
+            "recover",
+            ".engcrate/tmp/import-cli-recovery/journal.json",
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "stdout: {}\\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stdout).contains(
+        "Import recovery completed: 1 file(s) installed, 0 already matched"
+    ));
+    assert_eq!(
+        fs::read(root.join("reference/recovered.md")).unwrap(),
+        b"recovered note"
+    );
+    assert!(!stage.exists());
+}
