@@ -537,6 +537,7 @@ fn copy_source_file_without_following_symlinks(
         .create_new(true)
         .open(target)?;
     let copied = std::io::copy(&mut input, &mut output)?;
+    output.sync_all()?;
     ensure_source_metadata_unchanged(&metadata_before, &input.metadata()?)?;
     Ok(copied)
 }
