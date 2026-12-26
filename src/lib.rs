@@ -2651,6 +2651,25 @@ mod attachment_validation_tests {
     }
 
     #[test]
+    fn managed_directory_walk_handles_deep_trees_iteratively() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let mut nested = root.join("inbox");
+        for _ in 0..128 {
+            nested.push("d");
+        }
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("note.md"), b"deep note").unwrap();
+
+        let mut files = Vec::new();
+        let mut report = ValidationReport::default();
+        walk_markdown(root, root, &mut files, &mut report).unwrap();
+
+        assert_eq!(files.len(), 1);
+        assert!(files[0].ends_with("note.md"));
+    }
+
+    #[test]
     fn managed_content_ignores_only_empty_gitkeep_files() {
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path();
