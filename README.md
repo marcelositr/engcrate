@@ -6,7 +6,7 @@ A local-first engineering second brain built on Markdown and Git. The Rust CLI c
 
 **Phases 0 through 4 are approved and integrated in `main`.** Phase 4 was merged by PR #6 in merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. The local read-only MCP server over stdio and its eight read-only tools are part of the current product.
 
-**Current released stage: private Linux beta (Phase 5), version `0.2.0-beta.1`.** The repository remains private. Phase 6 implementation is on `phase-6-1.0` and is not integrated into `main` or included in the current beta. The full local test suite, including Phase 6 hostile cases, has been executed on Linux. The final bilingual documentation review is complete and package metadata is set to `1.0.0`; local validation and explicit owner release acceptance remain open. It contains Markdown/Obsidian import and independent Markdown export; upgrade/migration tooling is intentionally not implemented because no newer content format exists. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
+**Current released stage: private Linux beta (Phase 5), version `0.2.0-beta.1`.** The repository remains private. Phase 6 implementation is on `phase-6-1.0` and is not integrated into `main` or included in the current beta. The `phase-6-1.0` baseline at commit `4ceb290` passed the owner-run Linux suite: 181 passed, 0 failed, 1 ignored. The final code/documentation audit is isolated in `audit/final-code-docs`, derived from that baseline; its additional code fixes still require local revalidation. The bilingual candidate documentation has been reviewed and corrected, while final owner acceptance remains open. It contains Markdown/Obsidian import and independent Markdown export; upgrade/migration tooling is intentionally not implemented because no newer content format exists. See the [Linux installation guide](docs/en/linux-install.md) for installation from the private Git repository or a local checkout. Linux is the only platform currently offered and validated. GitHub Actions CI is paused by Marcelo's explicit decision; no workflow may be dispatched without his explicit request.
 
 ### CLI commands
 
@@ -18,7 +18,7 @@ Commands available in `main`:
 - `decision new`, `note new`
 - `today`, `validate`, `doctor`, `version`
 
-Phase 6 implementation on `phase-6-1.0` (not integrated into `main`; awaiting local validation and owner acceptance):
+Phase 6 implementation on `phase-6-1.0`, with final audit fixes on `audit/final-code-docs` (neither branch is integrated into `main`; the audit branch awaits local revalidation and owner acceptance):
 
 - `import <SOURCE> [--apply] [--json]` (dry-run by default)
 - `import recover <JOURNAL>` (conservative rollback)
@@ -49,7 +49,7 @@ Linux test evidence for Phase 6 is recorded in the [Phase 6 candidate report](do
 ### Work scheduled for later phases
 
 - Phase 5: private Linux beta preparation and real-world owner use.
-- Phase 6: Markdown/Obsidian import and independent Markdown export are implemented on `phase-6-1.0`; local validation and explicit release acceptance remain. Upgrade/migration is intentionally not implemented because no newer content format exists.
+- Phase 6: Markdown/Obsidian import and independent Markdown export are implemented. The final audit branch contains additional validation, filesystem-durability and documentation corrections; local revalidation and explicit release acceptance remain. Upgrade/migration is intentionally not implemented because no newer content format exists.
 
 The product's longer-term platform scope remains Linux, macOS and Windows, but this is internal project intent, not a current support promise. Code must remain portable; no Unix-only assumptions are allowed. The cross-platform proof and binaries are deferred until after successful real-world Linux use and the later public-repository decision. See [ADR 0008](docs/en/adr/0008-linux-first-private-beta.md).
 
