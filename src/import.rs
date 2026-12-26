@@ -182,11 +182,6 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             }
         }
     }
-    let mut all_link_targets: HashMap<PathBuf, PathBuf> = attachment_targets
-        .iter()
-        .map(|(source, target)| (source.clone(), target.clone()))
-        .collect();
-    all_link_targets.extend(targets.iter().map(|(source, target)| (source.clone(), target.clone())));
     for e in entries.iter().filter(|e| e.markdown) {
         if let Ok(text) = String::from_utf8(e.bytes.clone()) {
             if let Ok((meta, _, _)) = split_doc(&text, &e.relative) {
@@ -203,6 +198,15 @@ pub fn import_path(source: &Path, instance: &Path, apply: bool) -> Result<Import
             }
         }
     }
+    let mut all_link_targets: HashMap<PathBuf, PathBuf> = attachment_targets
+        .iter()
+        .map(|(source, target)| (source.clone(), target.clone()))
+        .collect();
+    all_link_targets.extend(
+        targets
+            .iter()
+            .map(|(source, target)| (source.clone(), target.clone())),
+    );
     for e in entries.iter().filter(|e| e.markdown) {
         let text = match String::from_utf8(e.bytes.clone()) {
             Ok(s) => s,
