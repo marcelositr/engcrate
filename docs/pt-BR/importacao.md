@@ -1,6 +1,6 @@
 # Desenho da importação
 
-Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas em `phase-6-1.0`; a suíte local completa de testes Linux, incluindo os casos hostis da Fase 6, foi executada e suas evidências estão registradas no [relatório candidato da Fase 6](fase-6.md). A revisão final de consistência documental bilíngue foi concluída; ainda faltam a atualização dos metadados de versão do produto e o aceite do dono para o release. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
+Estado: desenho aprovado da importação. Importação e exportação independente estão implementadas em `phase-6-1.0`; a suíte local completa de testes Linux, incluindo os casos hostis da Fase 6, foi executada e suas evidências estão registradas no [relatório candidato da Fase 6](fase-6.md). A revisão final de consistência documental bilíngue foi concluída e os metadados do pacote estão em `1.0.0`; ainda faltam a validação local e o aceite do dono para o release. Upgrade/migração não está implementado porque nenhum formato de conteúdo mais novo foi definido.
 
 ## Mapeamento de destinos aprovado
 
