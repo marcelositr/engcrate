@@ -3,7 +3,7 @@
 Date: 2026-12-26  
 Branch: `audit/final-code-docs` (based on `phase-6-1.0` commit `4ceb290`)  
 Product version: `1.0.0` candidate; integrated `main` remains `0.2.0-beta.1`  
-Status: **FINAL CODE/DOCUMENTATION AUDIT PATCHES PREPARED; OWNER LOCAL REVALIDATION AND RELEASE ACCEPTANCE PENDING**
+Status: **FINAL CODE AUDIT IN PROGRESS; LATEST IMPORT RECOVERY TESTS PASS; RELEASE ACCEPTANCE PENDING**
 
 ## Scope and decisions
 
@@ -25,7 +25,7 @@ The candidate changes are isolated on the private `audit/final-code-docs` branch
 - Resolves wikilinks only when unambiguous. Broken and ambiguous links are preserved and reported, never guessed.
 - Reports imported, converted, excluded, colliding, unresolved, and unknown-metadata entries, plus attachment warnings.
 - Refuses existing destinations and destination collisions. It never overwrites user content.
-- Uses staging and a recovery journal for controlled rollback. The source tree remains read-only.
+- Uses staging and a recovery journal for rollback on ordinary apply failures and idempotent roll-forward after interrupted publication. The source tree remains read-only.
 
 ### Export
 
@@ -45,7 +45,7 @@ The candidate changes are isolated on the private `audit/final-code-docs` branch
 
 ## Linux verification evidence
 
-The owner ran the full local validation suite on Linux at baseline commit `4ceb290`, after the `.gitkeep` import/export correction:
+The owner ran the full local validation suite on Linux at baseline commit `4ceb290`, after the `.gitkeep` import/export correction. This is historical baseline evidence, not the result for the latest recovery patch:
 
 | Check | Result |
 |---|---:|
@@ -60,15 +60,15 @@ The owner ran the full local validation suite on Linux at baseline commit `4ceb2
 | `cargo fmt --all -- --check` | Passed |
 | `git diff --check` | Passed |
 
-This 181-test result is baseline evidence for commit `4ceb290`, before the final-audit code changes described below. The final-audit branch has not yet been run locally. No CI result is claimed.
+This 181-test result is baseline evidence for commit `4ceb290`. On the final-audit candidate, `cargo test --all-targets` later passed with 189 passed, 0 failed and 1 ignored before the final roll-forward recovery patch. After that patch, the owner ran `cargo test --lib import::tests`: 32 passed, 0 failed. The full all-targets suite was not rerun after this narrow recovery change. No CI result is claimed.
 
 ## External MCP Inspector baseline
 
-On the 1.0 candidate baseline before the final-audit branch, the owner completed the MCP Inspector handshake and exercised all eight advertised tools. Every call returned `isError: false`; all tools were annotated read-only, and responses carried the untrusted-instance-data boundary marker. Inspector strict mode reported zero errors and two portability warnings: the optional `project` and `types` input properties use valid JSON Schema union types (`["string","null"]` and `["array","null"]`). Some clients that implement only a restricted single-type schema subset may reject or ignore those constraints. This is a client-compatibility warning, not an invalid JSON Schema result. The Inspector run has not yet been repeated after the final-audit code changes.
+On the 1.0 candidate baseline before the final-audit branch, the owner completed the MCP Inspector handshake and exercised all eight advertised tools. Every call returned `isError: false`; all tools were annotated read-only, and responses carried the untrusted-instance-data boundary marker. Inspector strict mode reported zero errors and two portability warnings: the optional `project` and `types` input properties use valid JSON Schema union types (`["string","null"]` and `["array","null"]`). Some clients that implement only a restricted single-type schema subset may reject or ignore those constraints. This is a client-compatibility warning, not an invalid JSON Schema result. The Inspector run was repeated after the final-audit changes and before the later import-recovery-only roll-forward patch; that patch did not change MCP code. Strict mode reported 0 errors and the same 2 valid-schema portability warnings. All eight tool calls succeeded; negative checks for traversal, reserved directories, secret-bearing files and symlinks outside the instance were blocked without exposing secret contents.
 
 ## Final audit changes (2026-12-26)
 
-The isolated `audit/final-code-docs` branch adds eight regression tests and the following corrections to the previously validated baseline. Their results are pending owner-run local execution:
+The isolated final-audit candidate adds nine regression tests, including the later import-recovery regression, and the following corrections to the previously validated baseline. The full suite and targeted post-fix results are recorded above; CI was intentionally not run:
 
 - Validation ignores `.gitkeep` only when it is an empty placeholder. Non-empty placeholders are rejected in managed content and attachments.
 - SVG detection also rejects XML root elements using a namespace prefix.
@@ -79,7 +79,7 @@ The isolated `audit/final-code-docs` branch adds eight regression tests and the 
 - Registry updates use Rust 1.89 standard-library `File::lock`, replacing the prior Unix-only lock implementation. This provides the standard library's Unix and Windows lock backends. The concurrent-registration E2E test is no longer Unix-gated and can run on all platforms; Windows/macOS runtime validation has still not been performed.
 - Export syncs copied file contents and the staged directory tree before publication, then syncs the destination parent on Unix. Instance and project publication sync their staged directories and parent on Unix. Directory syncing is explicitly a no-op on non-Unix targets, so no power-loss durability guarantee is claimed there.
 
-These changes have not yet been executed by the owner. The 181-test result above belongs to baseline commit `4ceb290`, not this audit branch.
+Owner-run checks also confirmed: `cargo fmt --all` and the targeted import test suite passed after the recovery patch; the earlier full candidate run had 189 passed, 0 failed and 1 ignored. The release build, `cargo audit` (123 dependencies, no findings), `cargo deny check` (all four checks passed, with five visible transitive duplicate-package warnings), isolated 1.0.0 installation, Markdown link scan (100 files/134 links/0 problems), and MCP Inspector checks were completed before the final recovery-only patch. No CI result is claimed.
 
 
 ## Security properties and residual limitations
@@ -101,8 +101,7 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 This report records the Phase 6 / 1.0 candidate; it does not declare a 1.0 release or close the phase. The bilingual documentation has been cross-reviewed and corrected on this branch. Remaining gates are:
 
-1. Package version metadata in `Cargo.toml` and the root package entry in `Cargo.lock` are now set to `1.0.0`; content-format and index versions remain unchanged.
-2. Run the owner's local formatting, complete test suite, release build, dependency audit and diff checks on `audit/final-code-docs`; do not claim results before they are run.
-3. Obtain the owner's explicit acceptance before integrating the branch into `main` or taking any release/publication action.
+1. The latest import-recovery change has passed its focused regression suite (32/32 import tests); the complete 1.0 candidate suite passed before that narrow change (189 passed, 0 failed, 1 ignored). The release build and dependency checks were also completed before the recovery-only patch.
+2. Obtain the owner's explicit acceptance before integrating the candidate into `main` or taking any release/publication action. No merge, release or publication is implied by this report.
 
 No migration implementation is a release gate.
