@@ -128,6 +128,8 @@ mod tests {
         assert!(sniff(b"<!-- exported by a tool -->\n<svg/>").is_none());
         assert!(sniff(b"<?xml version='1.0'?>\n<!-- comment -->\n<svg/>").is_none());
         assert!(sniff(b"<!DOCTYPE svg [<!ENTITY x 'y'>]>\n<svg/>").is_none());
+        assert!(sniff(b"<svg:svg xmlns:svg='http://www.w3.org/2000/svg'/>").is_none());
+        assert!(sniff(b"<SVG:SVG xmlns:SVG='http://www.w3.org/2000/svg'/>").is_none());
         assert_eq!(
             sniff(b"<!-- ordinary text comment -->\nplain text")
                 .unwrap()
