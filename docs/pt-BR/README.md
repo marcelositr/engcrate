@@ -10,7 +10,7 @@ Princípios: conteúdo em arquivos Markdown legíveis; índice SQLite FTS5 deriv
 
 Tipos oficiais: `capture`, `project-state`, `decision`, `project-note`, `reference`, `map`, `runbook`, `postmortem`. Estrutura: `inbox/`, `projects/<slug>/state.md`, `decisions/`, `projects/<slug>/notes/`, `reference/maps/`, `archive/`, `attachments/`, `templates/`, `AGENTS.md` e `README.md`. Nomes kebab-case ASCII; títulos no idioma do usuário; links Markdown relativos.
 
-CLI integrada à `main`: `init`, `capture`, `today`, `instance register/recover/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `mcp` e `version`. Na candidata da Fase 6, também estão implementados `import`, `import recover` e `export`. As correções da auditoria final estão em `audit/final-code-docs`; nada disso foi integrado à `main` e a branch de auditoria aguarda revalidação local e aceite do dono. `upgrade` não está implementado. O MCP é local, stdio, somente leitura e limitado à raiz da instância.
+CLI integrada à `main`: `init`, `capture`, `today`, `instance register/recover/list/use/current`, `project new/status`, `decision new`, `note new`, `search`, `validate`, `index rebuild`, `doctor`, `mcp`, `version`, `import`, `import recover` e `export`. A recuperação de importação executa roll-forward idempotente, verificando tamanho e SHA-256 dos payloads. `upgrade` não está implementado. O MCP é local, stdio, somente leitura e limitado à raiz da instância.
 
 Fora da 1.0: gerenciador de tarefas, colaboração multiusuário, serviço próprio de sincronização remota/hospedada, HTTP público, embeddings, telemetria, criptografia, classificação automática e escrita por agentes. A sincronização manual por Git continua sendo o mecanismo previsto. O beta privado atual é somente Linux. Não há promessa pública de suporte a Windows ou macOS. Software MIT; notas pertencem ao autor.
 
@@ -30,6 +30,7 @@ Pré-requisitos de uma eventual distribuição pública: reservar `engcrate` no 
 - [Primeiro uso](primeiro-uso.md)
 - [Fluxo Git de uma instância](fluxo-git.md)
 - [Revisão de dependências](revisao-dependencias.md)
+- [Páginas man Unix e instalação](paginas-man.md)
 
 ## Relatórios das fases
 
@@ -45,7 +46,7 @@ Pré-requisitos de uma eventual distribuição pública: reservar `engcrate` no 
 
 As Fases 0 a 4 estão aprovadas e integradas à `main`. A Fase 3 entrou pelo PR #5, merge commit `3d15fb310316a5c80653df12830c8ea4879e98cc`. Resultados e limitações estão no [relatório da Fase 3](fase-3.md). A Fase 4 entrou pelo PR #6, merge commit `b1d59142af6af05c0a5d95c26ea6cd53d6b510b1`. O servidor MCP local via stdio expõe exatamente oito ferramentas somente leitura. Consulte o [contrato MCP em português](mcp.md), a [versão em inglês](../en/mcp.md) e o [relatório da Fase 4](fase-4.md). A CI continua pausada por decisão do Marcelo.
 
-**Estado da versão integrada: beta privado Linux (Fase 5), versão `0.2.0-beta.1`.** O repositório permanece privado. A implementação da Fase 6 está na candidata `phase-6-1.0`, com correções adicionais em `audit/final-code-docs`, ainda não integradas à `main` nem incluídas no beta atual. Consulte o [guia de instalação Linux](instalacao-linux.md) para instalar a partir do Git privado ou de um checkout local. Linux é a única plataforma oferecida e validada nesta etapa. Windows e macOS continuam como intenção interna de portabilidade, não como promessa de suporte. A prova multiplataforma e os binários dessas plataformas ficam para depois do uso real aprovado pelo dono e da futura decisão de tornar o repositório público. O código deve permanecer portável desde já, sem pressupostos Unix-only. Consulte a [ADR 0008](../en/adr/0008-linux-first-private-beta.md).
+**Estado da versão integrada: beta privado Linux (Fase 5), versão `0.2.0-beta.1`.** O repositório permanece privado. A Fase 6 está integrada à `main`; as páginas man estão em desenvolvimento separado na branch `docs/man-pages` e ainda não foram integradas. Consulte o [guia de instalação Linux](instalacao-linux.md) para instalar a partir do Git privado ou de um checkout local. Linux é a única plataforma oferecida e validada nesta etapa. Windows e macOS continuam como intenção interna de portabilidade, não como promessa de suporte. A prova multiplataforma e os binários dessas plataformas ficam para depois do uso real aprovado pelo dono e da futura decisão de tornar o repositório público. O código deve permanecer portável desde já, sem pressupostos Unix-only. Consulte a [ADR 0008](../en/adr/0008-linux-first-private-beta.md).
 
 ## Cobertura da documentação em português
 
