@@ -1909,6 +1909,31 @@ mod tests {
     }
 
     #[test]
+    fn existing_attachment_tree_rejects_excessive_entry_count() {
+        let temp = tempfile::tempdir().unwrap();
+        for index in 0..=MAX_EXISTING_ATTACHMENT_ENTRIES {
+            fs::write(temp.path().join(format!("file-{index}")), b"x").unwrap();
+        }
+
+        let error = attachment_tree_bytes(temp.path()).unwrap_err();
+        assert!(error.contains("existing attachments tree"));
+        assert!(error.contains("entry inspection limit"));
+    }
+
+    #[test]
+    fn existing_attachment_tree_rejects_excessive_depth() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut nested = temp.path().to_path_buf();
+        for index in 0..=MAX_EXISTING_ATTACHMENT_DEPTH {
+            nested.push(format!("d{index}"));
+        }
+        fs::create_dir_all(&nested).unwrap();
+
+        let error = attachment_tree_bytes(temp.path()).unwrap_err();
+        assert!(error.contains("depth limit"));
+    }
+
+    #[test]
     fn scan_rejects_directory_depth_over_limit() {
         let temp = tempfile::tempdir().unwrap();
         let mut nested = temp.path().to_path_buf();
