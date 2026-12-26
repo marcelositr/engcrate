@@ -1635,11 +1635,14 @@ fn scan_attachments_inner(
                         crate::knowledge::MAX_SCAN_BYTES.saturating_sub(current.bytes_read)
                     }),
                 ) {
-                    Ok((size, content, bytes_read)) => {
+                    Ok((size, content, bytes_read, text)) => {
                         if let Some(current) = budget.as_deref_mut() {
                             current.consume_bytes(bytes_read, &path)?;
                         }
                         attachment_total_bytes = attachment_total_bytes.saturating_add(size);
+                        if let Some(text) = text.as_deref() {
+                            scan_secret_warnings(&path, text, report);
+                        }
                         if size > crate::attachment::MAX_ATTACHMENT_BYTES {
                             report.errors.push(format!(
                                 "{}: attachment is {} bytes, exceeding the 10 MiB per-file limit",
@@ -1687,7 +1690,7 @@ fn scan_attachments_inner(
 fn inspect_stored_attachment(
     path: &Path,
     read_budget: Option<u64>,
-) -> Result<(u64, Option<(&'static str, &'static str)>, u64), String> {
+) -> Result<(u64, Option<(&'static str, &'static str)>, u64, Option<String>), String> {
     let before = fs::symlink_metadata(path).map_err(|error| {
         format!(
             "{}: cannot inspect attachment metadata: {error}",
@@ -1701,7 +1704,7 @@ fn inspect_stored_attachment(
         ));
     }
     if before.len() > crate::attachment::MAX_ATTACHMENT_BYTES {
-        return Ok((before.len(), None, 0));
+        return Ok((before.len(), None, 0, None));
     }
 
     let mut options = OpenOptions::new();
@@ -1748,6 +1751,7 @@ fn inspect_stored_attachment(
                 opened.len().max(bytes.len() as u64),
                 None,
                 bytes.len() as u64,
+                None,
             ));
         }
         return Err(format!(
@@ -1756,10 +1760,18 @@ fn inspect_stored_attachment(
         ));
     }
     if bytes.len() as u64 > crate::attachment::MAX_ATTACHMENT_BYTES {
-        return Ok((opened.len(), None, bytes.len() as u64));
+        return Ok((opened.len(), None, bytes.len() as u64, None));
     }
     let bytes_read = bytes.len() as u64;
-    Ok((opened.len(), crate::attachment::sniff(&bytes), bytes_read))
+    let content = crate::attachment::sniff(&bytes);
+    let text = if content.is_some_and(|(kind, _)| kind == "plain text") {
+        // The content sniffer has already verified UTF-8 and rejected binary
+        // and active content, so reuse these bytes for secret scanning.
+        Some(String::from_utf8(bytes).expect("plain-text attachment must be valid UTF-8"))
+    } else {
+        None
+    };
+    Ok((opened.len(), content, bytes_read, text))
 }
 
 fn is_attachment_target(root: &Path, resolved: &Path) -> bool {
@@ -2353,6 +2365,57 @@ mod attachment_validation_tests {
             .warnings
             .iter()
             .any(|warning| warning.contains("100 MiB") && warning.contains("bytes")));
+    }
+
+    #[test]
+    fn scans_plain_text_attachments_for_secrets_without_exposing_values() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let attachments = root.join("attachments");
+        fs::create_dir_all(&attachments).unwrap();
+        fs::write(
+            attachments.join("credentials.txt"),
+            "service: example\\napi_key = FICTITIOUS-SECRET-VALUE\\npassword: FICTITIOUS-PASSWORD\\n",
+        )
+        .unwrap();
+        fs::write(
+            attachments.join("private-key.txt"),
+            "-----BEGIN PRIVATE KEY-----\\nFICTITIOUS-PRIVATE-KEY-MATERIAL\\n-----END PRIVATE KEY-----\\n",
+        )
+        .unwrap();
+        fs::write(
+            attachments.join("ordinary.txt"),
+            "ordinary project notes without credentials\\n",
+        )
+        .unwrap();
+
+        let mut report = ValidationReport::default();
+        scan_attachments(root, &mut report).unwrap();
+
+        assert!(report.warnings.iter().any(|warning| {
+            warning.contains("credentials.txt:2")
+                && warning.contains("credential assignment")
+        }));
+        assert!(report.warnings.iter().any(|warning| {
+            warning.contains("credentials.txt:3")
+                && warning.contains("credential assignment")
+        }));
+        assert!(report.warnings.iter().any(|warning| {
+            warning.contains("private-key.txt:1")
+                && warning.contains("private-key material")
+        }));
+        let warnings = report.warnings.join("\\n");
+        for secret in [
+            "FICTITIOUS-SECRET-VALUE",
+            "FICTITIOUS-PASSWORD",
+            "FICTITIOUS-PRIVATE-KEY-MATERIAL",
+        ] {
+            assert!(!warnings.contains(secret), "secret value leaked in warning");
+        }
+        assert!(!report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("ordinary.txt")));
     }
 
     #[cfg(unix)]
