@@ -468,7 +468,7 @@ fn copy_relative_file_without_following_symlinks(
         libc::openat(
             current.as_raw_fd(),
             filename.as_ptr(),
-            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
         )
     };
     if fd < 0 {
