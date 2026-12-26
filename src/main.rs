@@ -7,6 +7,18 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tempfile::Builder;
 
+#[cfg(unix)]
+fn sync_directory(path: &Path) -> Result<(), String> {
+    fs::File::open(path)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|error| format!("{}: cannot sync directory: {error}", path.display()))
+}
+
+#[cfg(not(unix))]
+fn sync_directory(_path: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 fn fail(message: impl AsRef<str>) -> ! {
     eprintln!("error: {}", message.as_ref());
     std::process::exit(2);
@@ -167,9 +179,9 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         "inbox",
         ".engcrate",
     ] {
-        crate::sync_directory(&root.join(directory))?;
+        sync_directory(&root.join(directory))?;
     }
-    crate::sync_directory(root)?;
+    sync_directory(root)?;
 
     if destination_exists {
         fs::remove_dir(&destination).map_err(|e| {
@@ -178,7 +190,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
                 destination.display()
             )
         })?;
-        crate::sync_directory(&parent)?;
+        sync_directory(&parent)?;
     }
     if let Err(error) = fs::rename(root, &destination) {
         if destination_exists {
@@ -190,7 +202,7 @@ fn init_instance(path: &Path) -> Result<InstanceMarker, String> {
         ));
     }
 
-    crate::sync_directory(&parent).map_err(|error| {
+    sync_directory(&parent).map_err(|error| {
         format!(
             "{}: instance was published but is not yet registered; its parent directory could not be synchronized: {error}. After checking the directory, register it with engcrate instance register <PATH>",
             destination.display()
@@ -449,16 +461,16 @@ fn command_project_new(root: &Path, input_slug: &str) -> Result<PathBuf, String>
     );
     let content = new_document("project-state", &title, Some(&slug), None, &body)?;
     atomic_write(&staging.path().join("state.md"), content.as_bytes(), false)?;
-    crate::sync_directory(&decisions_dir)?;
-    crate::sync_directory(&notes_dir)?;
-    crate::sync_directory(staging.path())?;
+    sync_directory(&decisions_dir)?;
+    sync_directory(&notes_dir)?;
+    sync_directory(staging.path())?;
     fs::rename(staging.path(), &dir).map_err(|e| {
         format!(
             "{}: cannot publish complete project directory: {e}",
             dir.display()
         )
     })?;
-    crate::sync_directory(&projects_root).map_err(|error| {
+    sync_directory(&projects_root).map_err(|error| {
         format!(
             "{}: project was published, but its parent directory could not be synchronized: {error}",
             dir.display()
