@@ -2,14 +2,14 @@
 
 As mudanças relevantes do produto são registradas aqui. O versionamento SemVer do produto é independente das versões do formato Markdown e do schema interno do índice de busca.
 
-## [Não lançado] — candidato da Fase 6 (ainda não integrado à main)
+## [1.0.0] — candidata de release da Fase 6 (aguardando aceite do dono; ainda não integrada à main)
 
 - Importação de Markdown e vault Obsidian com planejamento dry-run, aplicação explícita, recuperação conservadora, proteção contra colisões e tratamento de anexos.
 - Exportação independente de Markdown e anexos com planejamento dry-run, publicação explícita e regras que impedem sobrescrita do destino.
 - Bloqueio seguro de criação nativa de conteúdo quando documentos gerenciados usam versões de schema desconhecidas ou não suportadas.
 - Documentação ampliada de compatibilidade, separando versões do produto, instância, documento, registro e índice.
 - A suíte local completa de testes Linux, incluindo os casos hostis da Fase 6, passou: 155 aprovados, 0 falhas e 1 benchmark manual ignorado. As evidências executadas pelo dono e as limitações residuais estão no [relatório candidato da Fase 6](docs/pt-BR/fase-6.md).
-- A revisão final de consistência documental bilíngue foi concluída. A atualização dos metadados de versão do produto e do lockfile, seguida do aceite do dono para o release, continua pendente. Não existe comando de upgrade/migração porque nenhum formato de conteúdo mais novo foi definido.
+- A revisão documental bilíngue foi concluída e os metadados do pacote estão em `1.0.0`. A validação local e o aceite explícito do dono para o release continuam pendentes. Não existe comando de upgrade/migração porque nenhum formato de conteúdo mais novo foi definido.
 
 ## [0.2.0-beta.1] - 2026-12-25
 
