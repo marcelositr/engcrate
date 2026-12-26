@@ -907,10 +907,7 @@ fn marker_loader_rejects_internal_and_external_metadata_directory_symlinks() {
         std::fs::rename(vault.join(".engcrate"), &target).unwrap();
         symlink(&target, vault.join(".engcrate")).unwrap();
 
-        for args in [
-            vec!["validate", "--json"],
-            vec!["doctor", "--json"],
-        ] {
+        for args in [vec!["validate", "--json"], vec!["doctor", "--json"]] {
             let output = run(&bin, &vault, &config, &args);
             let combined = format!(
                 "{}{}",
