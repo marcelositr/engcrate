@@ -1656,7 +1656,14 @@ fn scan_attachments_inner(
                             }
                         }
                     }
-                    Err(error) => report.errors.push(error),
+                    Err(error) => {
+                        if budget.is_some()
+                            && error.contains("MCP filesystem scan exceeds the")
+                        {
+                            return Err(error);
+                        }
+                        report.errors.push(error);
+                    },
                 }
             }
         }
