@@ -1882,8 +1882,13 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 
     let mut installed = std::collections::HashSet::new();
     for destination in &journal.installed {
-        if !destinations.contains(destination.as_str()) || !installed.insert(destination.as_str()) {
-            return Err("journal installed list contains an unknown or duplicate destination; no recovery performed".into());
+        if !destinations.contains(destination.as_str())
+            || !installed.insert(destination.as_str())
+        {
+            return Err(
+                "journal installed list contains an unknown or duplicate destination; no recovery performed"
+                    .into(),
+            );
         }
     }
 
@@ -1948,13 +1953,18 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
             continue;
         };
 
-        let expected = fs::read(&staged_path)
-            .map_err(|error| format!("{}: cannot read staged payload: {error}", staged_path.display()))?;
+        let expected = fs::read(&staged_path).map_err(|error| {
+            format!(
+                "{}: cannot read staged payload: {error}",
+                staged_path.display()
+            )
+        })?;
 
         match target_metadata {
             Some(_) => {
-                let actual = fs::read(&target)
-                    .map_err(|error| format!("{}: cannot read destination: {error}", target.display()))?;
+                let actual = fs::read(&target).map_err(|error| {
+                    format!("{}: cannot read destination: {error}", target.display())
+                })?;
                 if actual != expected {
                     return Err(format!(
                         "{} changed; left untouched; no recovery performed",
@@ -2001,7 +2011,6 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
         .map_err(|error| format!("recovery applied but staging cleanup failed: {error}"))?;
     let parent = stage.parent().ok_or("staging directory has no parent")?;
     crate::sync_directory(parent)
-}
 }
 #[cfg(test)]
 mod tests {
