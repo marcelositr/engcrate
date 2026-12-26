@@ -885,11 +885,13 @@ fn marker_loader_rejects_internal_and_external_metadata_directory_symlinks() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_BIN_EXE_engcrate")));
 
-    for (name, target) in [
-        ("internal", temporary.path().join("internal-metadata")),
-        ("external", temporary.path().join("external-metadata")),
-    ] {
+    for name in ["internal", "external"] {
         let vault = temporary.path().join(format!("{name}-instance"));
+        let target = if name == "internal" {
+            vault.join(".engcrate-real")
+        } else {
+            temporary.path().join("external-metadata")
+        };
         let init = run(
             &bin,
             temporary.path(),
