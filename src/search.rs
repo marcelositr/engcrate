@@ -367,7 +367,15 @@ fn create_database(database: &Path) -> Result<Connection, String> {
 }
 
 fn read_bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
-    let mut file = fs::File::open(path)
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+    }
+    let mut file = options
+        .open(path)
         .map_err(|error| format!("{}: cannot open Markdown: {error}", path.display()))?;
     let before = file
         .metadata()
