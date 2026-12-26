@@ -1894,7 +1894,9 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
 
     // Reconcile the complete durable plan. A process can stop after publishing a
     // destination but before recording it in `installed`; rolling back only the
-    // recorded subset would leave a partially applied import.
+    // recorded subset would leave a partially applied import. Preflight every
+    // destination before publishing any missing payload during recovery.
+    let mut pending_installs = Vec::new();
     for write in &journal.writes {
         let staged_path = stage.join(&write.staged);
         let destination = Path::new(&write.destination);
@@ -1975,14 +1977,20 @@ pub fn recover_import(root: &Path, journal_path: &Path) -> Result<(), String> {
                 // remove or rewrite it merely because the journal is incomplete.
             }
             None => {
-                let parent = target.parent().ok_or("destination parent missing")?;
-                crate::create_dir_all_durable(parent)?;
-                check_path(&root, destination.parent().unwrap_or(Path::new("")))?;
-                atomic_write(&target, &expected, false).map_err(|error| {
-                    format!("{}: recovery install failed: {error}", target.display())
-                })?;
+                pending_installs.push((destination.to_path_buf(), target, expected));
             }
         }
+    }
+
+    // All conflicts have been checked. Complete the missing writes without
+    // replacing anything that appeared after preflight.
+    for (destination, target, expected) in pending_installs {
+        let parent = target.parent().ok_or("destination parent missing")?;
+        crate::create_dir_all_durable(parent)?;
+        check_path(&root, destination.parent().unwrap_or(Path::new("")))?;
+        atomic_write(&target, &expected, false).map_err(|error| {
+            format!("{}: recovery install failed: {error}", target.display())
+        })?;
     }
 
     // Verify every destination that still has a staged payload before removing
