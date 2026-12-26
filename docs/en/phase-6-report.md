@@ -1,9 +1,9 @@
 # Phase 6 report: Markdown import and independent export
 
-Date: 2026-12-25  
-Branch: `phase-6-1.0`  
-Product version at audit: `0.2.0-beta.1`  
-Status: **TECHNICAL CANDIDATE DOCUMENTED; 1.0 RELEASE GATES NOT YET CLOSED**
+Date: 2026-12-26  
+Branch: `audit/final-code-docs` (based on `phase-6-1.0` commit `4ceb290`)  
+Product version: `1.0.0` candidate; integrated `main` remains `0.2.0-beta.1`  
+Status: **FINAL CODE/DOCUMENTATION AUDIT PATCHES PREPARED; OWNER LOCAL REVALIDATION AND RELEASE ACCEPTANCE PENDING**
 
 ## Scope and decisions
 
@@ -11,7 +11,7 @@ Phase 6 adds generic Markdown and Obsidian-vault import, independent Markdown-an
 
 The migration criterion was explicitly removed from Phase 6 and 1.0 acceptance with the owner's approval. Instance and document formats remain at version 1; no newer source-to-target content transition exists. The SQLite search index is derived and rebuildable. A future incompatible format change must deliver a real migration design, dry-run, per-file report and diff, recoverable backup, atomic application, verification, and rollback before that format is released. No placeholder `upgrade` command is provided.
 
-The candidate remains on the private `phase-6-1.0` branch. It has not been integrated into `main`. The repository remains private, and GitHub Actions CI remains paused by explicit owner decision.
+The candidate changes are isolated on the private `audit/final-code-docs` branch, based on `phase-6-1.0` commit `4ceb290`. They have not been integrated into `main`. The repository remains private, and GitHub Actions CI remains paused by explicit owner decision.
 
 ## Delivered behavior
 
@@ -45,22 +45,22 @@ The candidate remains on the private `phase-6-1.0` branch. It has not been integ
 
 ## Linux verification evidence
 
-The owner ran the local validation suite on Linux after pulling commit `0c1149c`:
+The owner ran the full local validation suite on Linux at baseline commit `4ceb290`, after the `.gitkeep` import/export correction:
 
 | Check | Result |
 |---|---:|
-| Unit tests | 82 passed |
-| CLI E2E | 31 passed |
+| Unit tests | 97 passed |
+| CLI E2E | 33 passed |
 | Golden tests | 4 passed |
-| Import E2E | 17 passed |
-| MCP E2E | 18 passed |
+| Import E2E | 23 passed |
+| MCP E2E | 21 passed |
 | Search E2E | 2 passed, 1 ignored (manual 10,000-note benchmark) |
 | Write-confinement E2E | 1 passed |
-| **Total** | **155 passed, 0 failed, 1 ignored** |
+| **Total** | **181 passed, 0 failed, 1 ignored** |
 | `cargo fmt --all -- --check` | Passed |
 | `git diff --check` | Passed |
 
-The subsequent commit `a4d83c4` changed only `docs/en/threat-model.md`. The owner pulled it successfully and reported no output from `git status --short`. No rebuild was required for that documentation-only change. No CI result is claimed.
+This 181-test result is baseline evidence for commit `4ceb290`, before the final-audit code changes described below. The final-audit branch has not yet been run locally. No CI result is claimed.
 
 ## Security properties and residual limitations
 
@@ -79,10 +79,10 @@ No public repository, crates.io publication, domain action, platform binaries, W
 
 ## Remaining release gates
 
-This report records the Phase 6 candidate; it does not declare a 1.0 release or close the phase. The final bilingual documentation consistency review for the Phase 6 core documents is complete, and the reviewed internal links resolve. Remaining gates are:
+This report records the Phase 6 / 1.0 candidate; it does not declare a 1.0 release or close the phase. The bilingual documentation has been cross-reviewed and corrected on this branch. Remaining gates are:
 
 1. Package version metadata in `Cargo.toml` and the root package entry in `Cargo.lock` are now set to `1.0.0`; content-format and index versions remain unchanged.
-2. Re-run the owner's local formatting, test, and diff checks after the version change; do not claim results not run.
+2. Run the owner's local formatting, complete test suite, release build, dependency audit and diff checks on `audit/final-code-docs`; do not claim results before they are run.
 3. Obtain the owner's explicit acceptance before integrating the branch into `main` or taking any release/publication action.
 
 No migration implementation is a release gate.
