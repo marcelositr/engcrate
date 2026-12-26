@@ -1158,6 +1158,7 @@ pub fn run_search(
     doc_type: Option<&str>,
     limit: usize,
 ) -> Result<SearchReport, String> {
+    crate::import::ensure_no_pending_import(root, "search")?;
     let expression = match_expression(query)?;
     validate_filters(project, doc_type, limit)?;
 
@@ -1266,6 +1267,7 @@ pub fn run_search_readonly(
 }
 
 pub fn rebuild_index(root: &Path) -> Result<RebuildReport, String> {
+    crate::import::ensure_no_pending_import(root, "index rebuild")?;
     let (mut connection, _was_created_or_repaired, index_warnings) = open_index(root)?;
     let (documents, mut warnings, skipped_documents, valid_paths, scan_complete) =
         collect_search_documents(root, &connection, true, None)?;
