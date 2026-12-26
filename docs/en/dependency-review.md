@@ -1,6 +1,6 @@
-# Dependency review for the private Linux beta
+# Dependency review: private Linux beta baseline and 1.0 candidate
 
-Status: runtime dependency decisions and Linux footprint measurements recorded. Cargo license metadata inventory generated; selected license expressions and packaged texts inspected. A documentation/source-text follow-up for `r-efi` remains open for any future non-Linux distribution.
+Status: the sections before **1.0 candidate dependency snapshot** are a historical record of the 0.2 private Linux beta lockfile and its measurements. They are not the current 1.0 dependency inventory. The candidate snapshot at the end of this document is authoritative for `audit/final-code-docs`. A documentation/source-text follow-up for `r-efi` remains open for any future non-Linux distribution.
 
 ## Direct dependencies
 
