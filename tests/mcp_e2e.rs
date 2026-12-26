@@ -1009,7 +1009,11 @@ fn specialized_note_types_are_valid_searchable_and_readable_through_mcp() {
         &[
             call(1, "validate_instance", json!({})),
             call(2, "read_note", json!({"path":"reference/operations.md"})),
-            call(3, "read_note", json!({"path":"reference/incident-review.md"})),
+            call(
+                3,
+                "read_note",
+                json!({"path":"reference/incident-review.md"}),
+            ),
             call(
                 4,
                 "read_note",
